@@ -31,3 +31,22 @@ module "chrisn_xyz_gcp_backups_secret" {
   k8s_service_account_name = "chrisn-xyz-gcp-backups"
   vault_role_name          = "chrisn-xyz-gcp-backups"
 }
+
+# Media uploads, in S3 rather than on a volume mounted into WordPress, so more than one pod can run at once and deploys
+# can roll without downtime. The S3 Uploads plugin writes from inside the cluster, and the site links to the files on
+# media.chrisn.xyz, where anyone can fetch them but not list the bucket
+module "chrisn_xyz_object_store" {
+  source = "../../tfmodules/object-store"
+
+  name                        = "chrisn-xyz"
+  namespace                   = module.chrisn_xyz_namespace.name
+  buckets                     = ["uploads"]
+  longhorn_recurring_job_name = local.nightly_backup_job
+
+  public_api = {
+    host                = "media.chrisn.xyz"
+    cluster_issuer      = "letsencrypt"
+    buckets             = ["uploads"]
+    public_read_buckets = ["uploads"]
+  }
+}

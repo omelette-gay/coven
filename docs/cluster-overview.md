@@ -97,7 +97,8 @@ Between them, they manage:
   RustFS object store for attachments, and agentgateway in front of its MCP server for OAuth (see ADR 008)
 - `minecraft-<server_id>` namespaces - Minecraft servers
 - `factorio-<server_id>` namespaces - Factorio servers
-- A namespace per self-deploying app, with Vault access for its GitHub repo, and any secrets and Keycloak client it needs
+- A namespace per self-deploying app, with Vault access for its GitHub repo, and any secrets, Keycloak client or object
+  store it needs
 - `luna-multiplayer` namespace - Luna Multiplayer (Kerbal Space Program) servers, installed from the Helm chart published
   by [luna-multiplayer-helm-chart](https://github.com/omelette-gay/luna-multiplayer-helm-chart). Renovate bumps the
   chart version in `tfmodules/luna-multiplayer/main.tf`
@@ -196,7 +197,7 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 | TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab                  |
 | DNS                  | Hetzner DNS; zones in Terraform, records from Ingresses created by external-dns                 |
 | Block storage        | Longhorn, 2 replicas by default (one per node), best-effort data locality, replica timeout increased to 30s because replication goes over the internet, snapshots checksummed on creation (fast-check) and fast replica rebuild enabled |
-| Object storage       | RustFS (S3-compatible), for Loki, GlitchTip and Vikunja. Each store sends metrics to Prometheus over OTLP |
+| Object storage       | RustFS (S3-compatible), for Loki, GlitchTip, Vikunja and chrisn.xyz. Each store sends metrics to Prometheus over OTLP |
 | PostgreSQL           | CloudNativePG clusters, backed up to GCS via barman-cloud                                       |
 | MySQL                | MariaDB operator, physical backups to GCS                                                       |
 | Secrets              | Vault (manual unseal, no auto-unseal), synced into k8s by External Secrets Operator             |
