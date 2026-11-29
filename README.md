@@ -152,6 +152,9 @@ To access Keycloak, Vault and Grafana locally, add the following to `/etc/hosts`
     192.168.57.100 vault.coven.local
     192.168.57.100 monitoring.coven.local
 
+If you're testing an app on the testlab, add its hosts too, e.g. `records.coven.local` for Grist, or `docs.coven.local`
+and `docs-files.coven.local` for Outline.
+
 On first run, see [the bootstrapping doc](./docs/bootstrapping.md) for information on first deploying this, remembering
 to specify the inventory as `testlab/inventory`. Following this, you can specify the following:
 

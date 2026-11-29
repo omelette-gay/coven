@@ -32,6 +32,9 @@ resource "keycloak_openid_client" "this" {
   standard_flow_enabled = true
   valid_redirect_uris   = var.valid_redirect_uris
 
+  # Null leaves Keycloak's setting alone, so clients that don't set it don't change
+  valid_post_logout_redirect_uris = length(var.valid_post_logout_redirect_uris) > 0 ? var.valid_post_logout_redirect_uris : null
+
   client_secret_wo         = ephemeral.random_password.client_secret.result
   client_secret_wo_version = tostring(var.secret_revision)
 }

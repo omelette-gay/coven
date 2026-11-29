@@ -95,6 +95,8 @@ Between them, they manage:
 - `glitchtip` namespace - GlitchTip error tracking (errors.omelette.gay)
 - `vikunja` namespace - Vikunja task lists and kanban boards (tasks.omelette.gay), with its Postgres cluster, a
   RustFS object store for attachments, and agentgateway in front of its MCP server for OAuth (see ADR 008)
+- `outline` namespace - Outline wiki (docs.omelette.gay), with its Postgres cluster, Valkey, and a RustFS object store
+  for attachments, served to browsers at docs-files.omelette.gay
 - `minecraft-<server_id>` namespaces - Minecraft servers
 - `factorio-<server_id>` namespaces - Factorio servers
 - A namespace per self-deploying app, with Vault access for its GitHub repo, and any secrets, Keycloak client or object
@@ -197,7 +199,7 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 | TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab                  |
 | DNS                  | Hetzner DNS; zones in Terraform, records from Ingresses created by external-dns                 |
 | Block storage        | Longhorn, 2 replicas by default (one per node), best-effort data locality, replica timeout increased to 30s because replication goes over the internet, snapshots checksummed on creation (fast-check) and fast replica rebuild enabled |
-| Object storage       | RustFS (S3-compatible), for Loki, GlitchTip, Vikunja and chrisn.xyz. Each store sends metrics to Prometheus over OTLP |
+| Object storage       | RustFS (S3-compatible), for Loki, GlitchTip, Vikunja, Grist, Outline and chrisn.xyz. Each store sends metrics to Prometheus over OTLP |
 | PostgreSQL           | CloudNativePG clusters, backed up to GCS via barman-cloud                                       |
 | MySQL                | MariaDB operator, physical backups to GCS                                                       |
 | Secrets              | Vault (manual unseal, no auto-unseal), synced into k8s by External Secrets Operator             |

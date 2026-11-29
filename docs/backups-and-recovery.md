@@ -78,9 +78,12 @@ to tell it to restore from the backup on create:
 You will then want to tidy this up by reverting the values file to the previous version, and once you are confident
 that the restore has completed, you can delete the old backup folder (as it will no longer be auto expired).
 
-If the database's archive isn't in a folder named after the cluster (Keycloak's, GlitchTip's, Vikunja's and Grist's are
-named after their major version, see below), also set `recovery.clusterName` to the folder's name inside the path,
-e.g. `db-cluster-pg18`.
+If the database's archive isn't in a folder named after the cluster (Keycloak's, GlitchTip's, Vikunja's, Grist's and
+Outline's are named after their major version, see below), also set `recovery.clusterName` to the folder's name inside
+the path, e.g. `db-cluster-pg18`.
+
+Outline encrypts some of what it keeps in its database with its `SECRET_KEY`, which is in Vault at
+`outline/secret-key`. A restored database is only usable with the same key, so never rotate it.
 
 ### Major upgrades
 
