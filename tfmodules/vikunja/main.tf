@@ -20,6 +20,10 @@ terraform {
 locals {
   namespace = kubernetes_namespace_v1.this.metadata[0].name
 
+  # Vikunja's PostgreSQL major version. Changing it upgrades the database in place, with downtime: read "Major upgrades"
+  # in docs/backups-and-recovery.md first
+  postgresql_major = "18"
+
   # Created by the CNPG cluster chart (release `db`), with the app user's credentials and connection details
   db_secret_name = "db-cluster-app"
 
@@ -51,8 +55,8 @@ locals {
   ]
 }
 
-# Names that are global rather than per namespace (Vault paths and roles, the Keycloak client ID and the default backup
-# path) are built from the namespace, so a second install in another namespace doesn't clash with the first
+# Names that are global rather than per namespace (Vault paths and roles, the Keycloak client ID and the backup path) are
+# built from the namespace, so a second install in another namespace doesn't clash with the first
 resource "kubernetes_namespace_v1" "this" {
   metadata {
     name = var.namespace
@@ -90,12 +94,19 @@ module "keycloak_client" {
 # The GCP service account key the Barman Cloud plugin uses to write backups and WAL to GCS, as for Keycloak
 module "backup_credentials" {
   source = "../vault-k8s-secret"
+  count  = var.backup_bucket != null ? 1 : 0
 
   vault_secret_name        = "backups/service-account-key"
   k8s_secret_name          = "vikunja-gcp-backup-creds"
   k8s_namespace            = local.namespace
   k8s_service_account_name = "vikunja-gcp-backup-creds"
   vault_role_name          = "${local.namespace}-gcp-backup-creds"
+}
+
+# Backups used to be unconditional
+moved {
+  from = module.backup_credentials
+  to   = module.backup_credentials[0]
 }
 
 resource "helm_release" "db" {
@@ -107,11 +118,10 @@ resource "helm_release" "db" {
   atomic     = true
   wait       = true
 
-  values = [
-    yamlencode({
-      # Vikunja's major version, with its image from the shared catalog (see ADR 009). Changing the major upgrades the
-      # database in place
-      version = { postgresql = "18" }
+  # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
+  values = concat(
+    [yamlencode({
+      version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
         imageCatalogRef = {
@@ -128,7 +138,19 @@ resource "helm_release" "db" {
           enabled = true
         }
       }
-
+    })],
+    # with no backup bucket (the testlab), the database isn't backed up
+    var.backup_bucket == null ? [] : [yamlencode({
+      cluster = {
+        plugins = [{
+          name = "barman-cloud.cloudnative-pg.io"
+          parameters = {
+            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same
+            # archive, so each major archives under its own name (see docs/backups-and-recovery.md)
+            serverName = "db-cluster-pg${local.postgresql_major}"
+          }
+        }]
+      }
       backups = {
         enabled = true
         method  = "plugin"
@@ -138,11 +160,11 @@ resource "helm_release" "db" {
         provider = "google"
         google = {
           bucket = var.backup_bucket
-          path   = coalesce(var.backup_path, "/cnpg/${local.namespace}/")
+          path   = "/cnpg/${local.namespace}/"
         }
         secret = {
           create = false
-          name   = module.backup_credentials.k8s_secret_name
+          name   = module.backup_credentials[0].k8s_secret_name
         }
         # Staggered from Keycloak (08:30 and 20:30)
         scheduledBackups = [{
@@ -155,8 +177,8 @@ resource "helm_release" "db" {
           }
         }]
       }
-    })
-  ]
+    })]
+  )
 }
 
 # Task attachments, avatars and backgrounds, in S3 rather than on a volume mounted into Vikunja, so the app itself keeps

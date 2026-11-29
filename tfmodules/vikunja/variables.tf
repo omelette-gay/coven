@@ -1,5 +1,5 @@
 variable "namespace" {
-  description = "Kubernetes namespace to create and install Vikunja into. Also used for the Vault secret path and roles, the Keycloak client ID and the default backup path, so a second install in another namespace doesn't clash with the first. Changing it on an existing install creates a new, empty one"
+  description = "Kubernetes namespace to create and install Vikunja into. Also used for the Vault secret path and roles, the Keycloak client ID and the backup path, so a second install in another namespace doesn't clash with the first. Changing it on an existing install creates a new, empty one"
   type        = string
   default     = "vikunja"
   validation {
@@ -13,7 +13,7 @@ variable "host" {
   type        = string
   validation {
     condition     = can(regex("^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]*[a-z0-9])?$", var.host))
-    error_message = "domain must be a bare hostname, without https:// or a trailing slash."
+    error_message = "host must be a bare hostname, without https:// or a trailing slash."
   }
 }
 
@@ -67,19 +67,9 @@ variable "postgresql_storage_size" {
 }
 
 variable "backup_bucket" {
-  description = "GCS bucket the database's base backups and WAL are archived to"
-  type        = string
-  default     = "coven-backups"
-}
-
-variable "backup_path" {
-  description = "Path in backup_bucket for the database's backups. Barman won't archive into a path that already holds another cluster's backups, so each environment and install needs its own. Defaults to /cnpg/<namespace>/"
+  description = "GCS bucket the database's base backups and WAL are archived to, or null for no backups (as on the testlab)"
   type        = string
   default     = null
-  validation {
-    condition     = var.backup_path == null || (startswith(coalesce(var.backup_path, "/"), "/") && endswith(coalesce(var.backup_path, "/"), "/"))
-    error_message = "backup_path must start and end with a slash, e.g. /cnpg/vikunja/."
-  }
 }
 
 variable "attachments_storage_size" {
@@ -117,7 +107,7 @@ variable "host_aliases" {
 }
 
 variable "trusted_ca_secret_name" {
-  description = "Secret in the vikunja namespace whose ca.crt Vikunja should trust as well as the image's CA bundle. Only for the testlab, where Keycloak's certificate comes from Vault's private CA"
+  description = "Secret in Vikunja's namespace whose ca.crt Vikunja should trust as well as the image's CA bundle. Only for the testlab, where Keycloak's certificate comes from Vault's private CA"
   type        = string
   default     = null
 }

@@ -20,9 +20,6 @@
 #   # Installed by the bootstrap stack
 #   postgresql_image_catalog = "postgresql"
 #
-#   # Keep the testlab's backups apart from coven's, which will use /cnpg/vikunja/
-#   backup_path = "/testlab/cnpg/vikunja/"
-#
 #   # Cluster DNS can't resolve the testlab's Keycloak, and its certificate is from Vault's CA, which the ingress
 #   # certificate's Secret carries in ca.crt
 #   host_aliases           = [{ ip = "192.168.57.100", hostnames = ["auth.coven.local"] }]

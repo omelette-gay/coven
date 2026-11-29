@@ -87,11 +87,17 @@ locals {
   keycloak_base_path = "/auth"
   keycloak_realm     = "omelette.gay"
 
+  # The cert-manager ClusterIssuer for public hostnames, installed by the bootstrap stack
+  cluster_issuer = "letsencrypt"
+
   # The cluster's workload identity pool provider, in the platform stack, for the gcp-workload-identity module
   coven_workload_identity_provider = "projects/211831137824/locations/global/workloadIdentityPools/coven/providers/coven-k3s"
 
   # The Longhorn recurring job that backs volumes up off-site
   nightly_backup_job = "nightly-backup"
+
+  # The GCS bucket CNPG databases back up to
+  backup_bucket = "coven-backups"
 
   # The ClusterImageCatalog PostgreSQL clusters take their image from, installed by the bootstrap stack
   postgresql_image_catalog = "postgresql"

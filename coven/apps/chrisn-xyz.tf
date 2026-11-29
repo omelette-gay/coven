@@ -46,7 +46,7 @@ module "chrisn_xyz_object_store" {
 
   public_api = {
     host                = "media.chrisn.xyz"
-    cluster_issuer      = "letsencrypt"
+    cluster_issuer      = local.cluster_issuer
     buckets             = ["app"]
     public_read_buckets = ["app"]
   }
