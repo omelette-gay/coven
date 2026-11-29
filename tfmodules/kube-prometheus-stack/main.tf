@@ -73,7 +73,7 @@ resource "helm_release" "kube_prometheus_stack" {
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "kube-prometheus-stack"
   # Keep the Prometheus Operator CRDs in step with this (see the README)
-  version = "93.3.0"
+  version = "94.1.0"
   atomic  = true
   wait    = true
   timeout = 900
