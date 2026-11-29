@@ -22,6 +22,16 @@ variable "valid_redirect_uris" {
   }
 }
 
+variable "valid_post_logout_redirect_uris" {
+  description = "Addresses Keycloak may send someone back to after logging out, for apps that log out of Keycloak too (RP-initiated logout). Keycloak refuses the logout if the app asks for one that isn't listed"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for uri in var.valid_post_logout_redirect_uris : startswith(uri, "https://")])
+    error_message = "valid_post_logout_redirect_uris must each start with https://."
+  }
+}
+
 variable "client_roles" {
   description = "Client roles to create"
   type        = list(string)

@@ -59,6 +59,7 @@ That can be acceptable, but it should be a deliberate choice.
 | GlitchTip | `tfmodules/glitchtip` (via `tfmodules/keycloak-client`) | Everything is inside organizations. New users belong to none, and only superusers can create them (`ENABLE_ORGANIZATION_CREATION` defaults to false) | An account that can't see anything until invited to an organization (2) |
 | Vikunja | `tfmodules/vikunja` (via `tfmodules/keycloak-client`) | Nothing: Vikunja's OpenID login can't require a role or group claim | Their own empty account, which can create projects but sees nobody else's unless they're shared with it (3). Accepted |
 | Grist | `tfmodules/grist` (via `tfmodules/keycloak-client`) | Nothing: Grist's OIDC login can't require a role or group claim | A personal site, and they can create team sites, but they see nobody else's documents unless they're shared with them (3). Accepted |
+| Outline | `tfmodules/outline` (via `tfmodules/keycloak-client`) | Nothing: Outline's OIDC login can't require a role or group claim. "Require invites" is a workspace setting, set by hand | Refused unless invited, with require invites on (1). Otherwise a member of the workspace with its default role (3). Accepted |
 | Vikunja MCP (claude.ai) | `tfmodules/vikunja` (via `tfmodules/keycloak-client`) | Nothing in Keycloak. The gateway refuses tokens without a `vikunja_mcp_token` claim, and Vikunja checks the token's own permissions | Login works, but every MCP request is refused until they set a Vikunja token on their account page (1) |
 
 Things to know about these:
@@ -72,6 +73,10 @@ Things to know about these:
   marks an email unverified when it changes, so nobody can take over an account by switching to its address. Someone
   who changes their own email gets a new, empty Grist account. Grist's MCP server is behind Grist's own OAuth server,
   not a Keycloak client. See [tfmodules/grist](../tfmodules/grist/README.md).
+- **Any realm user can log in to Outline, but only invited users can join the workspace,** once "require invites" is
+  turned on in its settings, which is a manual step on first deploy. Outline matches accounts by `sub`. Admins are set
+  in Outline, not Keycloak. Its MCP server is behind Outline's own OAuth server, not a Keycloak client. See
+  [tfmodules/outline](../tfmodules/outline/README.md).
 - **The Vikunja MCP client puts a secret in access tokens.** Its user attribute mapper copies each person's
   `vikunja_mcp_token` attribute into the access tokens for that client only, so the gateway can send it to Vikunja.
   Never add that mapper to a shared client scope, or every app would get everyone's Vikunja token. See
