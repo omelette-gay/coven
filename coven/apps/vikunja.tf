@@ -3,7 +3,7 @@ module "vikunja" {
   source = "../../tfmodules/vikunja"
 
   host            = "tasks.omelette.gay"
-  cluster_issuer  = "letsencrypt"
+  cluster_issuer  = local.cluster_issuer
   keycloak_url    = "${local.keycloak_url}${local.keycloak_base_path}"
   keycloak_realm  = local.keycloak_realm
   sender_email    = "vikunja@coven.omelette.gay"

@@ -3,7 +3,7 @@ module "grist" {
   source = "../../tfmodules/grist"
 
   host            = "records.omelette.gay"
-  cluster_issuer  = "letsencrypt"
+  cluster_issuer  = local.cluster_issuer
   keycloak_url    = "${local.keycloak_url}${local.keycloak_base_path}"
   keycloak_realm  = local.keycloak_realm
   admin_username  = "chris"
