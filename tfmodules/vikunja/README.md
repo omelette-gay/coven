@@ -15,8 +15,8 @@ or take over an account.
 ## Backups
 
 - **Database:** the CNPG Barman Cloud plugin archives WAL continuously and takes a base backup at 09:00 and 21:00 to
-  `gs://<backup_bucket><backup_path>` (`/cnpg/<namespace>/` by default). Each environment needs its own
-  `backup_path`. See [backups and recovery](../../docs/backups-and-recovery.md).
+  `gs://<backup_bucket>/cnpg/<namespace>/`. With no `backup_bucket` (the testlab) it isn't backed up. See
+  [backups and recovery](../../docs/backups-and-recovery.md).
 - **Attachments:** these are stored in the `vikunja` bucket of a RustFS object store in the namespace (the
   [object-store](../object-store/) module). RustFS's volume is backed up by the Longhorn recurring job in
   `longhorn_recurring_job_name`, which has to be set before first deploying.

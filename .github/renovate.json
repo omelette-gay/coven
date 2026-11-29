@@ -170,7 +170,9 @@
         "minecraft",
         "ghcr.io/lunamultiplayer/lunamultiplayer/server",
         "luna-multiplayer",
-        "factorio-server-charts"
+        "factorio-server-charts",
+        "vikunja",
+        "glitchtip"
       ],
       "groupName": "Apps (non-major)",
       "schedule": [
@@ -189,7 +191,9 @@
         "minecraft",
         "ghcr.io/lunamultiplayer/lunamultiplayer/server",
         "luna-multiplayer",
-        "factorio-server-charts"
+        "factorio-server-charts",
+        "vikunja",
+        "glitchtip"
       ],
       "groupName": "Apps (non-major)",
       "schedule": [

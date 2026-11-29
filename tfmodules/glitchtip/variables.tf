@@ -3,7 +3,7 @@ variable "host" {
   type        = string
   validation {
     condition     = can(regex("^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]*[a-z0-9])?$", var.host))
-    error_message = "domain must be a bare hostname, without https:// or a trailing slash."
+    error_message = "host must be a bare hostname, without https:// or a trailing slash."
   }
 }
 

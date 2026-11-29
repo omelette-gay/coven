@@ -93,6 +93,9 @@ locals {
   # The Longhorn recurring job that backs volumes up off-site
   nightly_backup_job = "nightly-backup"
 
+  # The GCS bucket CNPG databases back up to
+  backup_bucket = "coven-backups"
+
   # The ClusterImageCatalog PostgreSQL clusters take their image from, installed by the bootstrap stack
   postgresql_image_catalog = "postgresql"
 
