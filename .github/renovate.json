@@ -172,7 +172,10 @@
         "luna-multiplayer",
         "factorio-server-charts",
         "vikunja",
-        "glitchtip"
+        "glitchtip",
+        "gristlabs/grist",
+        "app-template",
+        "valkey"
       ],
       "groupName": "Apps (non-major)",
       "schedule": [
@@ -193,7 +196,10 @@
         "luna-multiplayer",
         "factorio-server-charts",
         "vikunja",
-        "glitchtip"
+        "glitchtip",
+        "gristlabs/grist",
+        "app-template",
+        "valkey"
       ],
       "groupName": "Apps (non-major)",
       "schedule": [

@@ -58,6 +58,7 @@ That can be acceptable, but it should be a deliberate choice.
 | Wedding | `coven/apps/wedding.tf`; gate in `omelette-gay/wedding` | Django admin requires `is_staff`, which SSO-created users don't have. RSVPs use invite codes, not login | An account that can't see anything (2) |
 | GlitchTip | `tfmodules/glitchtip` (via `tfmodules/keycloak-client`) | Everything is inside organizations. New users belong to none, and only superusers can create them (`ENABLE_ORGANIZATION_CREATION` defaults to false) | An account that can't see anything until invited to an organization (2) |
 | Vikunja | `tfmodules/vikunja` (via `tfmodules/keycloak-client`) | Nothing: Vikunja's OpenID login can't require a role or group claim | Their own empty account, which can create projects but sees nobody else's unless they're shared with it (3). Accepted |
+| Grist | `tfmodules/grist` (via `tfmodules/keycloak-client`) | Nothing: Grist's OIDC login can't require a role or group claim | A personal site, and they can create team sites, but they see nobody else's documents unless they're shared with them (3). Accepted |
 | Vikunja MCP (claude.ai) | `tfmodules/vikunja` (via `tfmodules/keycloak-client`) | Nothing in Keycloak. The gateway refuses tokens without a `vikunja_mcp_token` claim, and Vikunja checks the token's own permissions | Login works, but every MCP request is refused until they set a Vikunja token on their account page (1) |
 
 Things to know about these:
@@ -67,6 +68,10 @@ Things to know about these:
 - **Any realm user can use Vikunja.** It has no setting to require a role or group claim (checked at v2.8.0), so
   everyone in `omelette.gay` gets an account. That account only sees projects it creates or that are shared with it,
   so it can't see Chris and Meg's tasks. Accounts are linked to Keycloak by issuer and `sub`, not email.
+- **Any realm user can use Grist, and Grist matches accounts by email.** It only accepts a verified email, and Keycloak
+  marks an email unverified when it changes, so nobody can take over an account by switching to its address. Someone
+  who changes their own email gets a new, empty Grist account. Grist's MCP server is behind Grist's own OAuth server,
+  not a Keycloak client. See [tfmodules/grist](../tfmodules/grist/README.md).
 - **The Vikunja MCP client puts a secret in access tokens.** Its user attribute mapper copies each person's
   `vikunja_mcp_token` attribute into the access tokens for that client only, so the gateway can send it to Vikunja.
   Never add that mapper to a shared client scope, or every app would get everyone's Vikunja token. See

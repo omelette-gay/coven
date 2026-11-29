@@ -12,3 +12,11 @@ output "credentials_secret_name" {
   description = "Kubernetes Secret containing the RustFS credentials"
   value       = module.credentials.k8s_secret_name
 }
+
+output "pod_labels" {
+  description = "Labels of RustFS's pods, for the app's NetworkPolicy egress rules"
+  value = {
+    "app.kubernetes.io/name"     = "rustfs"
+    "app.kubernetes.io/instance" = helm_release.this.name
+  }
+}
