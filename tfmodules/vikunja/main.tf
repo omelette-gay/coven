@@ -103,12 +103,6 @@ module "backup_credentials" {
   vault_role_name          = "${local.namespace}-gcp-backup-creds"
 }
 
-# Backups used to be unconditional
-moved {
-  from = module.backup_credentials
-  to   = module.backup_credentials[0]
-}
-
 resource "helm_release" "db" {
   name       = "db"
   namespace  = local.namespace
