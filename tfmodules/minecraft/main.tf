@@ -22,9 +22,9 @@ locals {
   # `java25-alpine` variant is what `latest` is (Java 25) on a much smaller Alpine base, so it has fewer packages to
   # carry vulnerabilities
   # renovate: datasource=docker depName=itzg/minecraft-server
-  server_image_tag = "2026.11.0-java25-alpine"
+  server_image_tag = "2026.11.1-java25-alpine"
   # renovate: datasource=docker depName=itzg/mc-backup
-  backup_image_tag = "2026.11.1"
+  backup_image_tag = "2026.11.2"
 }
 
 resource "kubernetes_namespace_v1" "this" {
@@ -75,7 +75,7 @@ resource "helm_release" "minecraft" {
   namespace  = resource.kubernetes_namespace_v1.this.metadata[0].name
   repository = "https://itzg.github.io/minecraft-server-charts/"
   chart      = "minecraft"
-  version    = "5.3.1"
+  version    = "5.4.0"
   atomic     = true
   values = [
     yamlencode({
