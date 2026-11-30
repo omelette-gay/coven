@@ -9,8 +9,9 @@ ourselves is fine. There's no official Helm chart, and the community one bundles
 
 ## SSO
 
-Logging in is only through Keycloak, and Outline can't require a role or group claim, so anyone in the realm can log
-in. See [single sign-on](../../docs/sso.md).
+Logging in is only through Keycloak, and Outline can't require a role or group claim or an invite, so anyone in the
+realm can log in. They join the workspace as Viewers, so they can read every collection open to the workspace. Keep
+anything only for us in private collections. See [single sign-on](../../docs/sso.md).
 
 - **Accounts are matched by `sub`,** falling back to email only when Keycloak says it's verified.
 - **There's no SMTP,** on purpose. With SMTP set, signing in by emailed link becomes a workspace setting, which we
@@ -28,8 +29,8 @@ Outline keeps these in its database, not in code, so they're set by hand on firs
 2. **The other logs in once,** and the first promotes them to admin under **Settings → Members**. Admin is a role per
    user in Outline's database. Outline can't take roles from Keycloak, so it can't be granted in `sso-groups.tf`.
 3. Under **Settings → Security**:
-   - Turn on **require invites**, so a realm user who isn't invited can't join the workspace. If it's off, check the
-     **default role** for new members.
+   - Set the **default role** for new members to **Viewer**. Outline 1.13.0 has no setting to require invites, so this
+     is what anyone else in the realm gets.
    - Turn **passkeys** off: they're on by default in a new workspace. Logging in should only be through Keycloak.
 4. Under **Settings → Workspace → AI**, turn on **MCP** (see below).
 
