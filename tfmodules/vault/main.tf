@@ -45,7 +45,7 @@ resource "helm_release" "vault" {
   namespace  = kubernetes_namespace_v1.vault.metadata[0].name
   repository = "https://helm.releases.hashicorp.com"
   chart      = "vault"
-  version    = "0.34.1"
+  version    = "0.35.0"
   atomic     = true
   wait       = true
 
