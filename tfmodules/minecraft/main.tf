@@ -24,7 +24,7 @@ locals {
   # renovate: datasource=docker depName=itzg/minecraft-server
   server_image_tag = "2026.11.1-java25-alpine"
   # renovate: datasource=docker depName=itzg/mc-backup
-  backup_image_tag = "2026.11.2"
+  backup_image_tag = "2026.12.0"
 }
 
 resource "kubernetes_namespace_v1" "this" {
