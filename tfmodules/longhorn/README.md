@@ -8,5 +8,4 @@ need Vault and Longhorn's CRDs (see [backups and recovery](../../docs/backups-an
 bucket, so it only takes local snapshots.
 
 k3s's own local-path storage class is disabled in the Ansible inventory (`disable: [local-storage]`), so Longhorn's is
-the only one. This module used to annotate local-path as not the default, but k3s put the annotation back every time it
-restarted.
+the only one.
