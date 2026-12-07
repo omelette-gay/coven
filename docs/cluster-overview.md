@@ -157,6 +157,9 @@ that only affect one node, or that started after an OS update on one node.
   block the drain.
 - Workloads that must use a datacentre IP (e.g. outbound mail, the Minecraft and Factorio servers) are pinned or prefer
   `coven.omelette.gay/location=xdc`.
+- Each node also has the standard `topology.kubernetes.io/zone` label, set to the same value as its location. CNPG's
+  pod anti-affinity uses it to keep each database's primary and replica in different locations, and Longhorn and the
+  scheduler read it too.
 - See [names and numbers](./names-and-numbers.md) for naming conventions and IP ranges.
 
 The inventory for these hosts is in [coven/inventory/](../coven/inventory/).
@@ -336,7 +339,8 @@ These are worth knowing about as they can explain alerts and restarts:
 
 - **OS updates** are applied automatically by `dnf-automatic`. Nodes are not rebooted automatically; when one needs
   rebooting, `NodeNeedsRestarting` fires and a human runs [plays/rolling-reboot.yml](../plays/rolling-reboot.yml)
-  (which switches over CNPG primaries, drains, reboots and uncordons each node in turn).
+  (which switches over CNPG primaries, drains, reboots and uncordons each node in turn, then moves CNPG replicas off
+  their primary's node).
 - **Longhorn backups** of labelled volumes run at 07:30 and 19:30 UTC, keeping 14.
 - **Longhorn snapshots** of every volume that has no recurring job of its own (Longhorn's `default` group) are
   taken by the `daily-snapshot` job at 03:00 UTC, keeping 2. This is so that replica rebuilds after a node reboot

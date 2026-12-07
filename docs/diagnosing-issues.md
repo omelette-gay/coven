@@ -174,7 +174,7 @@ port-forward above (`logcli --addr=http://localhost:3100 query '<LogQL>'`). The 
 |----------------------|----------------------------------------------------------------------------------|
 | Pod logs             | `namespace`, `pod`, `container`, `app`, `instance`, `component`, `node_name`, `job` (`<namespace>/<app>`) |
 | Host systemd journal | `service="systemd-journal"`, `unit`, `node_name`                                  |
-| Kubernetes events    | `job="kubernetes-events"`, `namespace`, `reason`, `type`                          |
+| Kubernetes events    | `job="loki.source.kubernetes_events"`, `namespace` (filter on `reason=` and `type=` in the line) |
 
 Example queries:
 
@@ -186,7 +186,7 @@ Example queries:
 {service="systemd-journal", node_name="strix.xdc.omelette.gay"} | json | _SYSTEMD_UNIT =~ "k3s.*"
 
 # warning events across the cluster
-{job="kubernetes-events", type="Warning"}
+{job="loki.source.kubernetes_events"} |= "type=Warning"
 ```
 
 Kubernetes only keeps events for about an hour, so Loki is the place to look for events from earlier incidents.

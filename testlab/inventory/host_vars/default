@@ -12,3 +12,4 @@ k3s_agent:
   node-label:
     # As on strix, so Traefik's nodeSelector matches (see tfmodules/stack-bootstrap/traefik.tf)
     - svccontroller.k3s.cattle.io/enablelb=true
+    - topology.kubernetes.io/zone=testlab
