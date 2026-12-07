@@ -98,8 +98,8 @@ Once it's merged and the labels are on the nodes, delete each co-located replica
 
 - Steps that swallow their own errors hide failures. A step that's meant to restore redundancy should fail loudly.
 - The chart's anti-affinity looked like it was working, but nothing checked that the label it relies on existed.
-- `CNPGClusterInstancesOnSameNode` did fire and was the right alert. But `CNPGClusterHAWarning` fires all the time for
-  two-instance clusters (it wants at least two streaming replicas), so CNPG alerts are easy to dismiss as noise.
+- `CNPGClusterInstancesOnSameNode` fired and was the right alert. (`CNPGClusterHAWarning` also fired, but it fires all
+  the time for two-instance clusters, as it wants at least two streaming replicas, so it's silenced.)
 - We got lucky that grimhilde stayed up.
 
 ## Follow-up actions
@@ -107,7 +107,6 @@ Once it's merged and the labels are on the nodes, delete each co-located replica
 - [ ] Check that the zone labels appear on both nodes after the host configuration run. If k3s only applies
       `node-label` when a node registers, add them by hand with `kubectl label node`
 - [ ] Move the six co-located replicas back to strix, and check `CNPGClusterInstancesOnSameNode` clears
-- [ ] Stop `CNPGClusterHAWarning` firing for every two-instance cluster, or raise its threshold, so it means something
 
 ## References
 
