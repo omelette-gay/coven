@@ -8,5 +8,9 @@ k3s_server:
   kube-scheduler-arg:
     - "bind-address=0.0.0.0"
   etcd-expose-metrics: true
+  # Longhorn is our storage. k3s re-applies its packaged manifests on every start, so local-path kept becoming the
+  # default storage class again until it was disabled.
+  disable:
+    - local-storage
 
 k3s_backup_gcp_service_account_json: "{{ lookup('hashivault', 'backups/service-account-key', 'APPLICATION_CREDENTIALS', mount_point='secret', version=2, url=vault_url|default('vault.' + cluster_domain), verify=kubeconfig_require_secure|default(true)) }}"
