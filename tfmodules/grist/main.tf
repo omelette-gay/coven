@@ -256,7 +256,7 @@ resource "helm_release" "grist" {
               image = {
                 repository = "gristlabs/grist"
                 # renovate: datasource=docker depName=gristlabs/grist
-                tag = "1.7.22"
+                tag = "1.7.23"
               }
 
               env = merge(
