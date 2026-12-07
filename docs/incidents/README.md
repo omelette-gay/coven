@@ -86,4 +86,4 @@ Links to pull requests, ADRs and docs.
 | 2026-11-22 | [The new Vikunja database couldn't archive WAL to GCS, so it was never backed up and its disk filled](./2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md) | Resolved |
 | 2026-11-27 | [Keycloak's database replica failed to start on the minimal image, which lacks the locale its config names](./2026-11-27-keycloak-replica-failed-to-start-on-minimal-image-missing-locale.md) | Resolved |
 | 2026-11-27 | [Vikunja exhausted its database's connections during a bulk update and restarted](./2026-11-27-vikunja-exhausted-postgres-connections-during-bulk-update.md) | Resolved |
-| 2026-12-07 | [A rolling reboot left every CNPG database's primary and replica on grimhilde](./2026-12-07-rolling-reboot-left-all-cnpg-instances-on-one-node.md) | Mitigated |
+| 2026-12-07 | [A rolling reboot left every CNPG database's primary and replica on grimhilde](./2026-12-07-rolling-reboot-left-all-cnpg-instances-on-one-node.md) | Resolved |

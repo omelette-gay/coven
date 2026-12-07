@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Mitigated |
+| **Status** | Resolved |
 | **Detected** | 2026-12-07 ~21:56 UTC, when Chris noticed after the rolling reboot finished |
 | **Impact started** | 2026-12-07 21:46 UTC, when strix was drained |
-| **Resolved** | Not yet |
+| **Resolved** | 2026-12-07 ~22:10 UTC, when the replicas were moved back to strix |
 | **Severity** | Minor (a near miss: no outage, but no database could fail over if grimhilde went down) |
 | **Alerts** | `CNPGClusterInstancesOnSameNode`, `CNPGClusterHAWarning`, `CNPGClusterHACritical` |
 
