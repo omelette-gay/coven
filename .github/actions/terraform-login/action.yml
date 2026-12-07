@@ -26,7 +26,7 @@ runs:
 
     - name: log in to k8s
       id: k8s_auth
-      uses: omelette-gay/vault-k8s-login-action@26c0418f9db1fbb00424af775ffa04ef72dc21c4 # v1.1.1
+      uses: omelette-gay/vault-k8s-login-action@00a08addb5774843140d40a439252416109aefe3 # v1.2.1
       with:
         vault-github-role: ${{ inputs.kubernetes-role }}
         vault-k8s-role: ${{ inputs.kubernetes-role }}
