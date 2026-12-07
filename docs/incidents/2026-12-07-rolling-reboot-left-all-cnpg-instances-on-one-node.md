@@ -42,6 +42,7 @@ rebalance step.
 | 2026-12-07 21:54 | `CNPGClusterInstancesOnSameNode` fires for the other six clusters |
 | 2026-12-07 ~21:56 | Chris notices all the CNPG pods on grimhilde and starts investigating |
 | 2026-12-07 ~21:58 | All seven clusters are healthy, six of them on grimhilde only |
+| 2026-12-07 ~22:10 | Zone labels added to the nodes by hand, and the new rebalance script moves the six replicas to strix. `CNPGClusterInstancesOnSameNode` clears |
 
 ## Root cause
 
@@ -92,7 +93,9 @@ The timeline came from Kubernetes events in Loki:
   aren't the current primary, moves them one at a time, and fails if one can't be moved
 - fixes the Kubernetes events labels in [diagnosing issues](../diagnosing-issues.md), which were wrong
 
-Once it's merged and the labels are on the nodes, delete each co-located replica pod so CNPG recreates it on strix.
+Before it was merged, we added the zone labels by hand with `kubectl label node`, with the values the inventory sets,
+and ran the new rebalance step's script on its own. It moved the six co-located replicas to strix one at a time, and
+`CNPGClusterInstancesOnSameNode` cleared.
 
 ## Lessons
 
@@ -104,9 +107,9 @@ Once it's merged and the labels are on the nodes, delete each co-located replica
 
 ## Follow-up actions
 
-- [ ] Check that the zone labels appear on both nodes after the host configuration run. If k3s only applies
-      `node-label` when a node registers, add them by hand with `kubectl label node`
-- [ ] Move the six co-located replicas back to strix, and check `CNPGClusterInstancesOnSameNode` clears
+- [ ] In the testlab, check that k3s applies a `node-label` added after the node registered. coven's nodes were
+      labelled by hand, so the host configuration run can't show it there
+- [x] Move the six co-located replicas back to strix, and check `CNPGClusterInstancesOnSameNode` clears
 
 ## References
 
