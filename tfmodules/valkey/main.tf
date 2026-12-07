@@ -30,7 +30,7 @@ resource "helm_release" "valkey" {
   namespace  = var.namespace
   repository = "https://valkey.io/valkey-helm/"
   chart      = "valkey"
-  version    = "1.0.0"
+  version    = "1.1.0"
   atomic     = true
   wait       = true
 

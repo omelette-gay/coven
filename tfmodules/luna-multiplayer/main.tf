@@ -55,7 +55,7 @@ resource "helm_release" "this" {
       # release tags, and the running build doesn't match any release tag, so we track master.
       image = {
         # renovate: datasource=docker depName=ghcr.io/lunamultiplayer/lunamultiplayer/server
-        tag        = "master@sha256:c8fc0c526e7f4c337488478ea827300d64fca3e886db111a997090e4875a550e"
+        tag        = "master@sha256:f7a004e16c39663f98982a15991f0cc828db93ff5bffb64a6a41ead4ba2ce1cc"
         pullPolicy = "IfNotPresent"
       }
 
