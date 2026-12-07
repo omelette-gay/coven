@@ -84,7 +84,7 @@ The timeline came from Kubernetes events in Loki:
 
 ## Resolution
 
-[Pull request TBC] does three things:
+[Pull request #207](https://github.com/omelette-gay/coven/pull/207) does three things:
 
 - adds `topology.kubernetes.io/zone=gs` and `=xdc` to the nodes' `node-label` in the inventory, so CNPG's anti-affinity
   works
@@ -111,5 +111,6 @@ Once it's merged and the labels are on the nodes, delete each co-located replica
 
 ## References
 
+- [Pull request #207](https://github.com/omelette-gay/coven/pull/207)
 - [plays/rolling-reboot.yml](../../plays/rolling-reboot.yml)
 - [Cluster overview: nodes](../cluster-overview.md#nodes)
