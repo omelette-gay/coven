@@ -363,7 +363,7 @@ kubectl -n external-secrets logs deploy/external-secrets
 Usually Vault is sealed, the Vault role/policy for that namespace is missing, or the secret doesn't exist in Vault.
 The roles are created by the `vault-k8s-secret` Terraform module.
 
-### `CertManagerCertNotReady` / `CertManagerCertExpirySoon` / `TraefikTLSCertificatesExpiring`
+### `CertManagerCertNotReady` / `CertManagerCertRenewalOverdue` / `TraefikTLSCertificatesExpiring`
 
 ```shell
 kubectl get certificates -A
