@@ -33,6 +33,7 @@ module "example_namespace" {
 
   name             = "example-app"
   ghcr_secret_name = "ghcr-credentials"           # optional: creates this Secret for imagePullSecrets
+  pod_security     = "baseline"                   # optional: baseline (the default), restricted or host-network
 }
 
 module "example_deployment" {
@@ -68,6 +69,11 @@ module "example_sso" {                            # optional
 ```
 
 The values in Vault aren't in the repo: write them with the Vault UI or CLI before the app uses them.
+
+The namespace's [Pod Security](./cluster-overview.md#pod-security) level is `baseline` unless `pod_security` says
+otherwise, so pods that are privileged, use host networking or mount host paths are refused. If the app's pods need
+host networking, set `pod_security = "host-network"`, with a comment saying why. Nothing above that is available to
+self-deploying apps. The app can't change the level itself, because its deploy role can't edit its `Namespace`.
 
 The Keycloak client's Secret has the same keys for every app: `client_id`, `client_secret`, `authorization_endpoint`,
 `token_endpoint`, `userinfo_endpoint` and `jwks_endpoint` (see the [module](../tfmodules/keycloak-client/)). The client's

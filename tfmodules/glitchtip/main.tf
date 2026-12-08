@@ -16,6 +16,9 @@ terraform {
 resource "kubernetes_namespace_v1" "this" {
   metadata {
     name = "glitchtip"
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "baseline"
+    }
   }
 }
 

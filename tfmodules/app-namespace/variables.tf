@@ -40,3 +40,13 @@ variable "vault_server" {
   type        = string
   default     = "http://vault.vault.svc.cluster.local:8200"
 }
+
+variable "pod_security" {
+  description = "Pod Security level for the namespace: `baseline`, `restricted`, or `host-network` for apps whose pods need host networking (baseline otherwise, enforced by the policy in tfmodules/pod-security)"
+  type        = string
+  default     = "baseline"
+  validation {
+    condition     = contains(["baseline", "restricted", "host-network"], var.pod_security)
+    error_message = "pod_security must be baseline, restricted or host-network."
+  }
+}

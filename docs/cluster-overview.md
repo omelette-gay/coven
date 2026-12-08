@@ -124,6 +124,26 @@ addresses: see [Nodes](#nodes)). k3s's local-path provisioner is disabled (`disa
 inventory), because k3s re-applies its packaged manifests on every start and kept making local-path the default storage
 class again. Longhorn is the only storage class.
 
+### Pod Security
+
+Every namespace has a [Pod Security](https://kubernetes.io/docs/concepts/security/pod-security-standards/) level,
+which Pod Security Admission enforces when pods are created. Terraform sets it as a label where it creates the
+namespace, and [tfmodules/pod-security](../tfmodules/pod-security/) labels the namespaces k3s creates.
+
+- **`baseline`** is the default. Trivy's `k8s-pss-restricted` compliance report shows how far each workload is from
+  `restricted`.
+- **`privileged`** is for software that needs access to the host, with a comment by the label saying why:
+  `kube-system` (ServiceLB), `longhorn-system`, `monitoring` (node-exporter and Alloy), `trivy-system` (node-collector)
+  and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these.
+- **`host-network`** is for self-deploying apps that need host networking (`home-assistant`). Pod Security can't allow
+  host networking without allowing everything, so the namespace is `privileged` and a ValidatingAdmissionPolicy
+  enforces the rest of `baseline`. Apps never get plain `privileged`, because their repos can create pods.
+
+A new namespace gets `baseline` unless there's a reason it can't. To check what a level would reject before setting
+it, run `kubectl label --dry-run=server --overwrite ns <namespace> pod-security.kubernetes.io/enforce=baseline`, which
+changes nothing and lists the running pods that would be refused. It only sees pods that exist now, so think about
+Jobs and Helm hooks that come and go.
+
 ## Nodes
 
 The cluster has two nodes, both with swap disabled:

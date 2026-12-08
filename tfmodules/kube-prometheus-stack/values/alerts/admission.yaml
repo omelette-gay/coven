@@ -1,0 +1,43 @@
+# A refused pod never exists, so nothing else alerts on it directly: a Deployment only shows as a replica mismatch after
+# 15 minutes, and a Job not at all for hours. k3s serves the API server's metrics from the kubelet's endpoint too, so
+# job="apiserver" stops each denial being counted twice. The metrics don't say which namespace the pod was in (their
+# namespace label is the API server's), so the alerts point at the FailedCreate events. The API server only creates a
+# counter at its first denial, so it starts at 1, which increase() doesn't see: the `unless ... offset` part counts
+# series that didn't exist 10 minutes ago. A `--dry-run=server` that's refused counts too.
+groups:
+  - name: admission
+    rules:
+      - alert: PodSecurityAdmissionDenied
+        annotations:
+          description: |-
+            Pod Security Admission refused to create a pod at the {{ $labels.policy_level }} level. Find it with:
+            kubectl get events -A --field-selector reason=FailedCreate
+          summary: A pod was refused by Pod Security Admission
+        labels:
+          severity: warning
+        expr: |
+          sum by (policy_level) (
+            increase(pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"}[10m])
+            or
+            (
+              pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"}
+              unless pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"} offset 10m
+            )
+          ) > 0
+      - alert: AdmissionPolicyDenied
+        annotations:
+          description: |-
+            The ValidatingAdmissionPolicy {{ $labels.policy }} refused a request. If it was a pod, find it with:
+            kubectl get events -A --field-selector reason=FailedCreate
+          summary: A request was refused by the admission policy {{ $labels.policy }}
+        labels:
+          severity: warning
+        expr: |
+          sum by (policy) (
+            increase(apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"}[10m])
+            or
+            (
+              apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"}
+              unless apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"} offset 10m
+            )
+          ) > 0

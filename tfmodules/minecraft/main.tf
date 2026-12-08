@@ -30,6 +30,9 @@ locals {
 resource "kubernetes_namespace_v1" "this" {
   metadata {
     name = "minecraft-${var.server_id}"
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "baseline"
+    }
   }
 }
 

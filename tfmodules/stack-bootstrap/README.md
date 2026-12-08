@@ -11,7 +11,7 @@ services are installed here.
 
 ## Layout
 
-Each service is a module: [longhorn](../longhorn/), [kube-prometheus-stack](../kube-prometheus-stack/),
+Each service is a module: [pod-security](../pod-security/), [longhorn](../longhorn/), [kube-prometheus-stack](../kube-prometheus-stack/),
 [cert-manager](../cert-manager/), [cnpg](../cnpg/), [vault](../vault/), [external-secrets](../external-secrets/) and
 [keycloak](../keycloak/). This stack holds what they share: the `monitoring` namespace and the Prometheus Operator CRDs
 (installed first, as Longhorn needs them and kube-prometheus-stack needs Longhorn), and Traefik's config and HTTPS

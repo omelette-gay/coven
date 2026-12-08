@@ -363,6 +363,22 @@ kubectl -n external-secrets logs deploy/external-secrets
 Usually Vault is sealed, the Vault role/policy for that namespace is missing, or the secret doesn't exist in Vault.
 The roles are created by the `vault-k8s-secret` Terraform module.
 
+### `PodSecurityAdmissionDenied` / `AdmissionPolicyDenied`
+
+A pod was refused because its namespace's [Pod Security](./cluster-overview.md#pod-security) level doesn't allow
+something it asks for. The metrics don't say which namespace, so find the workload from its events:
+
+```shell
+kubectl get events -A --field-selector reason=FailedCreate
+kubectl -n <namespace> describe replicaset <name>      # or the Job, StatefulSet or DaemonSet
+kubectl get ns <namespace> --show-labels
+```
+
+The event names the check that failed (e.g. `hostPath volumes`, or the policy's message). Either the workload changed
+and asks for more than it needs, which is fixed in the chart values or the app's repo, or it needs an exception, which
+is a reviewed change to the namespace's level in this repo, with a comment saying why. A refused
+`kubectl --dry-run=server` also fires these, and they clear 10 minutes after the last refusal.
+
 ### `CertManagerCertNotReady` / `CertManagerCertRenewalOverdue` / `TraefikTLSCertificatesExpiring`
 
 ```shell

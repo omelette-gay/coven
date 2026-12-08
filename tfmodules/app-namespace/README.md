@@ -6,3 +6,7 @@ private images.
 
 Several repos can deploy into one namespace, so the namespace is separate from [github-deployment-role](../github-deployment-role/),
 which is per repo.
+
+`pod_security` sets the namespace's Pod Security level, `baseline` by default. An app whose pods need host networking
+gets `host-network`, which allows that and nothing else (see [pod-security](../pod-security/)). Apps can't change it
+themselves, as they can't edit their `Namespace`.
