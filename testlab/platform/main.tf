@@ -108,6 +108,7 @@ locals {
   longhorn_backup_credentials_secret = "gcp-backup-creds"
   keycloak_backup_credentials_secret = "keycloak-gcp-backup-creds"
   grafana_oauth_secret               = "grafana-keycloak-creds"
+  discord_webhook_secret             = "discord-alerting-webhook"
 }
 
 provider "keycloak" {
@@ -134,6 +135,7 @@ module "platform" {
   longhorn_backup_credentials_secret = local.longhorn_backup_credentials_secret
   keycloak_backup_credentials_secret = local.keycloak_backup_credentials_secret
   grafana_oauth_secret               = local.grafana_oauth_secret
+  discord_webhook_secret             = local.discord_webhook_secret
 
   cluster_issuer = "vault"
 

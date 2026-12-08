@@ -29,3 +29,9 @@ be older than this chart's operator: Renovate puts major updates to the two in o
 Grafana logs people in through Keycloak only. Its client and the `grafana-keycloak-creds` Secret are made by the platform
 stack; until then the Secret is missing and SSO doesn't work, but Grafana still starts. Grafana reads the Secret when it starts; the platform stack
 restarts it when the client secret rotates.
+
+Grafana's sidecars provision dashboards, datasources, alerts and notifiers from labelled ConfigMaps in any namespace,
+but never from Secrets: as Grafana is reachable from the internet, its service account can't read them. The chart's
+ClusterRole, which allows Secrets in every namespace whenever a sidecar is on, is turned off (`rbac.create: false`), and
+`extraObjects` makes a ClusterRole for ConfigMaps only and binds Grafana's service account to it. Anything secret that a provisioning file needs goes into the pod as an environment
+variable instead, which the file refers to, as the Discord contact point does with `$DISCORD_WEBHOOK_URL`.

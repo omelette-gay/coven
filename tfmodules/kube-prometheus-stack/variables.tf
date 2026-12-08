@@ -32,6 +32,11 @@ variable "grafana_oauth_secret" {
   type        = string
 }
 
+variable "discord_webhook_secret" {
+  description = "Secret holding the Discord webhook URL (key webhook_url), which the platform stack makes where Discord alerts are on. Grafana reads it into DISCORD_WEBHOOK_URL, and starts without it"
+  type        = string
+}
+
 variable "insecure_tls" {
   description = "Whether Grafana should skip checking Keycloak's certificate, as on the testlab, where it comes from Vault's CA"
   type        = bool

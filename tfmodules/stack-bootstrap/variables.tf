@@ -138,6 +138,11 @@ variable "grafana_oauth_secret" {
   type        = string
 }
 
+variable "discord_webhook_secret" {
+  description = "Secret holding the Discord webhook URL, which the platform stack makes where Discord alerts are on"
+  type        = string
+}
+
 variable "postgresql_image_catalog" {
   description = "Name of the ClusterImageCatalog every PostgreSQL cluster takes its image from (see ADR 009). The cnpg module makes it, and the apps stack and self-deploying apps reference it by this name"
   type        = string

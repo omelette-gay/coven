@@ -200,6 +200,11 @@ variable "grafana_oauth_secret" {
   type        = string
 }
 
+variable "discord_webhook_secret" {
+  description = "Secret to write the Discord webhook URL into, where Discord alerts are on. The bootstrap stack gives it to Grafana"
+  type        = string
+}
+
 variable "postgresql_image_catalog" {
   description = "Name of the ClusterImageCatalog PostgreSQL clusters take their image from, which the bootstrap stack makes (see ADR 009)"
   type        = string
