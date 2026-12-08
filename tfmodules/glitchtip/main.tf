@@ -328,6 +328,27 @@ resource "helm_release" "this" {
       postgresql = {
         enabled = false
       }
+
+      # The affinity below puts every replica on the primary's node, so a second one wouldn't survive that node going
+      # down. With one, the chart doesn't make a PodDisruptionBudget, and a rollout still starts the new pod first
+      replicaCount = 1
+
+      # Run in the same location as the database's primary, so queries don't cross the link between the nodes. Helm
+      # merges this with the chart's default anti-affinity. Only checked at scheduling, so after a failover the pods
+      # stay put until they next restart
+      affinity = {
+        podAffinity = {
+          requiredDuringSchedulingIgnoredDuringExecution = [{
+            labelSelector = {
+              matchLabels = {
+                "cnpg.io/cluster"      = "${helm_release.db.name}-cluster"
+                "cnpg.io/instanceRole" = "primary"
+              }
+            }
+            topologyKey = "topology.kubernetes.io/zone"
+          }]
+        }
+      }
     })
   ]
 

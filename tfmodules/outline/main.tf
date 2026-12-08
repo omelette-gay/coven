@@ -239,6 +239,22 @@ resource "helm_release" "outline" {
             }
             labels      = module.valkey.client_pod_labels
             hostAliases = var.host_aliases
+
+            # Run in the same location as the database's primary, so queries don't cross the link between the nodes.
+            # Only checked at scheduling, so after a failover Outline stays put until it next restarts
+            affinity = {
+              podAffinity = {
+                requiredDuringSchedulingIgnoredDuringExecution = [{
+                  labelSelector = {
+                    matchLabels = {
+                      "cnpg.io/cluster"      = "${helm_release.db.name}-cluster"
+                      "cnpg.io/instanceRole" = "primary"
+                    }
+                  }
+                  topologyKey = "topology.kubernetes.io/zone"
+                }]
+              }
+            }
           }
 
           containers = {
