@@ -16,6 +16,7 @@ k3s_agent:
     - svccontroller.k3s.cattle.io/enablelb=true
     
     - coven.omelette.gay/location=xdc
+    - topology.kubernetes.io/zone=xdc
 
 wireguard_private_key: "{% if not bootstrap|default(false) %}{{ lookup('hashivault', 'wireguard/strix', 'private_key', mount_point=vault_kv_mountpoint, version=2, url=vault_url, verify=kubeconfig_require_secure|default(true)) }}{% else %}{{ omit }}{% endif %}"
 wireguard_ipv4_interface: 192.168.178.203/24

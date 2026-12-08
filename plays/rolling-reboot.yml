@@ -111,24 +111,57 @@
           register: uncordon_result
           changed_when: "'uncordoned' in uncordon_result.stdout"
 
-        - name: Rebalance CNPG Standby pods if co-located on the same node
+        # While the node was drained, its CNPG replicas were recreated elsewhere, often next to their primary. Move
+        # them back once each cluster is healthy: replicas can't start while the API server is down, and don't have
+        # their role label until they do, so find them by name rather than label.
+        - name: Move CNPG replicas off their primary's node
           delegate_to: localhost
           become: false
           ansible.builtin.shell: |
-            # Find standby pods running on the same node as their primary and delete them to force rescheduling
-            for cluster in $(kubectl get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}'); do
-              NS=$(echo $cluster | cut -d'/' -f1)
-              NAME=$(echo $cluster | cut -d'/' -f2)
-            
-              # Get node of primary and standby
-              PRIM_NODE=$(kubectl get pods -n $NS -l cnpg.io/cluster=$NAME,cnpg.io/instanceRole=primary -o jsonpath='{.items[0].spec.nodeName}')
-              STDBY_POD=$(kubectl get pods -n $NS -l cnpg.io/cluster=$NAME,cnpg.io/instanceRole=replica -o jsonpath='{.items[0].metadata.name}')
-              STDBY_NODE=$(kubectl get pods -n $NS -l cnpg.io/cluster=$NAME,cnpg.io/instanceRole=replica -o jsonpath='{.items[0].spec.nodeName}')
-            
-              if [ "$PRIM_NODE" = "$STDBY_NODE" ] && [ -n "$STDBY_POD" ]; then
-                echo "Rebalancing standby $STDBY_POD in namespace $NS"
-                kubectl delete pod $STDBY_POD -n $NS
-              fi
+            set -euo pipefail
+
+            wait_until_healthy() {
+              for _ in $(seq 90); do
+                if [ "$(kubectl get clusters.postgresql.cnpg.io "$2" -n "$1" -o jsonpath='{.status.phase}')" = "Cluster in healthy state" ]; then
+                  return 0
+                fi
+                sleep 10
+              done
+              echo "$1/$2 didn't become healthy within 15 minutes" >&2
+              return 1
+            }
+
+            nodes=$(kubectl get nodes --field-selector spec.unschedulable=false -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' | awk '$2 == "True"' | wc -l)
+            if [ "$nodes" -lt 2 ]; then
+              echo "Only $nodes schedulable node is ready, so not moving any replicas" >&2
+              exit 0
+            fi
+
+            for entry in $(kubectl get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}'); do
+              ns=${entry%%/*}
+              cluster=${entry#*/}
+              wait_until_healthy "$ns" "$cluster"
+              primary=$(kubectl get clusters.postgresql.cnpg.io "$cluster" -n "$ns" -o jsonpath='{.status.currentPrimary}')
+              node=$(kubectl get pod "$primary" -n "$ns" -o jsonpath='{.spec.nodeName}')
+              for pod in $(kubectl get pods -n "$ns" -l cnpg.io/cluster="$cluster",cnpg.io/podRole=instance --field-selector spec.nodeName="$node" -o jsonpath='{.items[*].metadata.name}'); do
+                if [ "$pod" = "$primary" ]; then
+                  continue
+                fi
+                kubectl delete pod "$pod" -n "$ns"
+                until kubectl get pod "$pod" -n "$ns" >/dev/null 2>&1; do
+                  sleep 5
+                done
+                kubectl wait pod "$pod" -n "$ns" --for=condition=Ready --timeout=15m
+                wait_until_healthy "$ns" "$cluster"
+                new_node=$(kubectl get pod "$pod" -n "$ns" -o jsonpath='{.spec.nodeName}')
+                if [ "$new_node" = "$node" ]; then
+                  echo "$ns/$pod was recreated on $node again, alongside its primary" >&2
+                  exit 1
+                fi
+                echo "Moved $ns/$pod from $node to $new_node"
+              done
             done
-          failed_when: false
-          changed_when: false
+          args:
+            executable: /bin/bash
+          register: cnpg_rebalance
+          changed_when: cnpg_rebalance.stdout != ""
