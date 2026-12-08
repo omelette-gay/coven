@@ -140,6 +140,11 @@ resource "helm_release" "db" {
         }
         monitoring = {
           enabled = true
+          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it never
+          # stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's no standby
+          prometheusRule = {
+            excludeRules = var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : []
+          }
         }
       }
     })],

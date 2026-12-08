@@ -11,12 +11,14 @@ groups:
         labels:
           severity: critical
   - name: GaleraAlerts
+    # Only for servers with Galera turned on (wsrep_on). Without it, wsrep_ready is always 0, so MySQLGaleraNotReady
+    # fired for good on every MariaDB we run, none of which use Galera
     rules:
       - alert: MySQLGaleraNotReady
         annotations:
           description: "{{$labels.job}} on {{$labels.instance}} is not ready."
           summary: Galera cluster node not ready.
-        expr: mysql_global_status_wsrep_ready != 1
+        expr: mysql_global_status_wsrep_ready != 1 and mysql_global_variables_wsrep_on == 1
         for: 5m
         labels:
           severity: warning
@@ -24,7 +26,7 @@ groups:
         annotations:
           description: "{{$labels.job}} on {{$labels.instance}} is not in sync ({{$value}} != 4)."
           summary: Galera cluster node out of sync.
-        expr: (mysql_global_status_wsrep_local_state != 4 and mysql_global_variables_wsrep_desync == 0)
+        expr: (mysql_global_status_wsrep_local_state != 4 and mysql_global_variables_wsrep_desync == 0) and mysql_global_variables_wsrep_on == 1
         for: 5m
         labels:
           severity: warning
@@ -32,7 +34,7 @@ groups:
         annotations:
           description: "{{$labels.job}} on {{$labels.instance}} is a donor (hotbackup) and is falling behind (queue size {{$value}})."
           summary: XtraDB cluster donor node falling behind.
-        expr: (mysql_global_status_wsrep_local_state == 2 and mysql_global_status_wsrep_local_recv_queue > 100)
+        expr: (mysql_global_status_wsrep_local_state == 2 and mysql_global_status_wsrep_local_recv_queue > 100) and mysql_global_variables_wsrep_on == 1
         for: 5m
         labels:
           severity: warning

@@ -30,6 +30,9 @@ resource "kubernetes_namespace_v1" "keycloak" {
 }
 
 locals {
+  # One primary and one standby, on different nodes
+  postgresql_instances = 2
+
   # Keycloak's PostgreSQL major version. Changing it upgrades the database in place, with downtime: read "Major upgrades"
   # in docs/backups-and-recovery.md first
   postgresql_major = "18"
@@ -53,7 +56,7 @@ resource "helm_release" "keycloak_db" {
       # database in place
       version = { postgresql = local.postgresql_major }
       cluster = {
-        instances = 2
+        instances = local.postgresql_instances
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -72,7 +75,14 @@ resource "helm_release" "keycloak_db" {
             lc_time     = "C.UTF-8"
           }
         }
-        monitoring = { enabled = true }
+        monitoring = {
+          enabled = true
+          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it never
+          # stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's no standby
+          prometheusRule = {
+            excludeRules = local.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : []
+          }
+        }
       }
     })],
     # with no backup bucket (the testlab), the database isn't backed up
