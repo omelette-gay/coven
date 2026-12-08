@@ -46,3 +46,13 @@ variable "postgresql_image_catalog" {
   description = "ClusterImageCatalog the database takes its PostgreSQL image from (see ADR 009)"
   type        = string
 }
+
+variable "postgresql_instances" {
+  description = "Number of CNPG PostgreSQL instances. Keep it at 2 or more on coven, as the cluster chart's alerts expect a standby. The single-node testlab can use 1"
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.postgresql_instances >= 1 && floor(var.postgresql_instances) == var.postgresql_instances
+    error_message = "postgresql_instances must be a whole number of at least 1."
+  }
+}

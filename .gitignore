@@ -12,3 +12,6 @@ __pycache__
 tfplan
 plan.txt
 crash.log
+
+# Modules are locked by the stacks that use them, so a lock file in a module is left over from checking it locally
+/tfmodules/**/.terraform.lock.hcl

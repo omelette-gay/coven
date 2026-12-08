@@ -53,7 +53,7 @@ resource "helm_release" "keycloak_db" {
       # database in place
       version = { postgresql = local.postgresql_major }
       cluster = {
-        instances = 2
+        instances = var.postgresql_instances
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -72,7 +72,14 @@ resource "helm_release" "keycloak_db" {
             lc_time     = "C.UTF-8"
           }
         }
-        monitoring = { enabled = true }
+        monitoring = {
+          enabled = true
+          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it never
+          # stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's no standby
+          prometheusRule = {
+            excludeRules = var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : []
+          }
+        }
       }
     })],
     # with no backup bucket (the testlab), the database isn't backed up

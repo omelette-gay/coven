@@ -102,6 +102,16 @@ variable "keycloak_bootstrap_admin_username" {
   type        = string
 }
 
+variable "keycloak_postgresql_instances" {
+  description = "Number of CNPG PostgreSQL instances for Keycloak. The single-node testlab can use 1"
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.keycloak_postgresql_instances >= 1 && floor(var.keycloak_postgresql_instances) == var.keycloak_postgresql_instances
+    error_message = "keycloak_postgresql_instances must be a whole number of at least 1."
+  }
+}
+
 variable "backup_bucket" {
   description = "GCS bucket Keycloak's database and Longhorn back up to, or null for no backups (as on the testlab)"
   type        = string
