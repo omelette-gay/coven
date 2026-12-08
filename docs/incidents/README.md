@@ -87,3 +87,4 @@ Links to pull requests, ADRs and docs.
 | 2026-11-27 | [Keycloak's database replica failed to start on the minimal image, which lacks the locale its config names](./2026-11-27-keycloak-replica-failed-to-start-on-minimal-image-missing-locale.md) | Resolved |
 | 2026-11-27 | [Vikunja exhausted its database's connections during a bulk update and restarted](./2026-11-27-vikunja-exhausted-postgres-connections-during-bulk-update.md) | Resolved |
 | 2026-12-07 | [A rolling reboot left every CNPG database's primary and replica on grimhilde](./2026-12-07-rolling-reboot-left-all-cnpg-instances-on-one-node.md) | Resolved |
+| 2026-12-08 | [`HelmDeployFailed` missed k3s's `gateway-api-crd` chart failing to upgrade every 6 seconds for three days](./2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md) | Ongoing |
