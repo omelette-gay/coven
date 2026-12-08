@@ -18,21 +18,6 @@ terraform {
 # one data source this stack needs, the controller nodes, is in monitoring.tf), so it's safe here. Keep it that way.
 
 locals {
-  # Namespaces of the services installed here. The platform stack has a copy of the ones it needs (in its main.tf).
-  namespaces = {
-    monitoring       = "monitoring"
-    longhorn         = "longhorn-system"
-    cert_manager     = "cert-manager"
-    cnpg             = "cnpg-system"
-    vault            = "vault"
-    external_secrets = "external-secrets"
-    keycloak         = "keycloak"
-  }
-
-  # The ClusterImageCatalog every PostgreSQL cluster takes its image from (see ADR 009). The platform stack, the apps
-  # stack and self-deploying apps reference it by this name.
-  postgresql_image_catalog = "postgresql"
-
   # The Longhorn recurring job that backs volumes up off-site, which the platform stack creates under the same name
   longhorn_backup_job_name = "nightly-backup"
 

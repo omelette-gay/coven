@@ -26,7 +26,8 @@ terraform {
 }
 
 locals {
-  # Namespaces of the services the bootstrap stack installs (a copy of the ones needed here, from its main.tf)
+  # Namespaces of the services the bootstrap stack installs: a copy of each module's namespace default, and of the
+  # monitoring namespace bootstrap makes in its monitoring.tf
   namespaces = {
     monitoring   = "monitoring"
     longhorn     = "longhorn-system"
@@ -35,7 +36,7 @@ locals {
     keycloak     = "keycloak"
   }
 
-  # The ClusterImageCatalog the bootstrap stack makes (see ADR 009)
+  # The ClusterImageCatalog the bootstrap stack makes (see ADR 009): a copy of the cnpg module's image_catalog_name default
   postgresql_image_catalog = "postgresql"
 
   # The Longhorn recurring job that backs volumes up off-site. The bootstrap stack labels volumes with this name.
