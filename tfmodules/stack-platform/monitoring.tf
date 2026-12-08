@@ -25,12 +25,6 @@ resource "keycloak_group_roles" "admins_grafana" {
   exhaustive = false
 }
 
-# The grant used to be made by the keycloak-client module
-moved {
-  from = module.grafana_sso.keycloak_group_roles.this["admins"]
-  to   = keycloak_group_roles.admins_grafana
-}
-
 # Checks over HTTPS that the services bootstrap installs are up (the HttpProbeFailed alert)
 locals {
   probes = {
@@ -99,11 +93,6 @@ module "discord_webhook" {
   k8s_namespace            = var.namespaces.monitoring
   k8s_service_account_name = "discord-alerting-webhook"
   vault_role_name          = "discord-alerting-webhook"
-}
-
-moved {
-  from = module.alertmanager_discord_webhook
-  to   = module.discord_webhook
 }
 
 # Grafana reads this only when it starts, like the webhook URL
