@@ -127,7 +127,7 @@ a k3s release with the fixed klipper-helm. The issue describes a workaround, a `
 - [ ] Remove the loop once k3s ships klipper-helm `v0.14.1-build20261207` or later, and check that the datastore and
   snapshot sizes fall back ([#213](https://github.com/omelette-gay/coven/issues/213))
 - [ ] Pin the k3s version, and have Renovate raise a pull request when the stable channel moves, so k3s only upgrades
-  when we mean it to
+  when we mean it to ([#215](https://github.com/omelette-gay/coven/pull/215))
 - [ ] Set `failurePolicy = "retry"` in Traefik's `HelmChartConfig`. The HelmChartConfig CRD defaults it to `reinstall`,
   which overrides k3s's `retry`, so a failed Traefik upgrade would uninstall and reinstall Traefik
 
