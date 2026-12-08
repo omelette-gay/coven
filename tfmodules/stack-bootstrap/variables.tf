@@ -123,16 +123,6 @@ variable "longhorn_backup_job_name" {
   type        = string
 }
 
-variable "longhorn_backup_credentials_secret" {
-  description = "Secret holding Longhorn's credentials for backing up to GCS, which the platform stack syncs from Vault"
-  type        = string
-}
-
-variable "keycloak_backup_credentials_secret" {
-  description = "Secret holding the GCP service account key Keycloak's database backs up with, which the platform stack syncs from Vault"
-  type        = string
-}
-
 variable "postgresql_image_catalog" {
   description = "Name of the ClusterImageCatalog every PostgreSQL cluster takes its image from (see ADR 009). The cnpg module makes it, and the apps stack and self-deploying apps reference it by this name"
   type        = string

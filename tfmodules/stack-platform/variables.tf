@@ -185,16 +185,6 @@ variable "longhorn_backup_job_name" {
   type        = string
 }
 
-variable "longhorn_backup_credentials_secret" {
-  description = "Secret to sync Longhorn's GCS backup credentials into. The bootstrap stack points Longhorn at it"
-  type        = string
-}
-
-variable "keycloak_backup_credentials_secret" {
-  description = "Secret to sync the GCP service account key Keycloak's database backs up with into. The bootstrap stack points the database at it"
-  type        = string
-}
-
 variable "postgresql_image_catalog" {
   description = "Name of the ClusterImageCatalog PostgreSQL clusters take their image from, which the bootstrap stack makes (see ADR 009)"
   type        = string

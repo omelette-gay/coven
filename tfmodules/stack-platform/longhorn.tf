@@ -6,10 +6,11 @@ module "longhorn_backup_credentials" {
   vault_secret_name             = "backups/service-account-creds"
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
-  k8s_secret_name               = var.longhorn_backup_credentials_secret
-  k8s_namespace                 = var.namespaces.longhorn
-  k8s_service_account_name      = "longhorn-gcp-backup-creds"
-  vault_role_name               = "longhorn-gcp-backup-creds"
+  # Longhorn reads this Secret by name: see backup_credentials_secret in the longhorn module
+  k8s_secret_name          = "gcp-backup-creds"
+  k8s_namespace            = var.namespaces.longhorn
+  k8s_service_account_name = "longhorn-gcp-backup-creds"
+  vault_role_name          = "longhorn-gcp-backup-creds"
 }
 
 # Backs up volumes labelled for it off-site, such as Vault's (labelled by the bootstrap stack)

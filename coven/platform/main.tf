@@ -128,9 +128,7 @@ locals {
   postgresql_image_catalog = "postgresql"
 
   # Made by platform, used by bootstrap's services
-  longhorn_backup_job_name           = "nightly-backup"
-  longhorn_backup_credentials_secret = "gcp-backup-creds"
-  keycloak_backup_credentials_secret = "keycloak-gcp-backup-creds"
+  longhorn_backup_job_name = "nightly-backup"
 }
 
 provider "keycloak" {
@@ -145,16 +143,14 @@ provider "keycloak" {
 module "platform" {
   source = "../../tfmodules/stack-platform"
 
-  keycloak_url                       = local.keycloak_url
-  namespaces                         = local.namespaces
-  grafana_host                       = local.grafana_host
-  vault_host                         = local.vault_host
-  keycloak_realm                     = local.keycloak_realm
-  backup_bucket                      = local.backup_bucket
-  longhorn_backup_job_name           = local.longhorn_backup_job_name
-  postgresql_image_catalog           = local.postgresql_image_catalog
-  longhorn_backup_credentials_secret = local.longhorn_backup_credentials_secret
-  keycloak_backup_credentials_secret = local.keycloak_backup_credentials_secret
+  keycloak_url             = local.keycloak_url
+  namespaces               = local.namespaces
+  grafana_host             = local.grafana_host
+  vault_host               = local.vault_host
+  keycloak_realm           = local.keycloak_realm
+  backup_bucket            = local.backup_bucket
+  longhorn_backup_job_name = local.longhorn_backup_job_name
+  postgresql_image_catalog = local.postgresql_image_catalog
 
   cluster_issuer = "letsencrypt"
 

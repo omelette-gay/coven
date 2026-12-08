@@ -1,9 +1,8 @@
 module "longhorn" {
   source = "../longhorn"
 
-  namespace                 = var.namespaces.longhorn
-  backup_bucket             = var.backup_bucket
-  backup_credentials_secret = var.longhorn_backup_credentials_secret
+  namespace     = var.namespaces.longhorn
+  backup_bucket = var.backup_bucket
 
   monitoring_namespace         = kubernetes_namespace_v1.monitoring.metadata[0].name
   over_provisioning_percentage = var.longhorn_over_provisioning_percentage

@@ -37,9 +37,9 @@ variable "backup_bucket" {
 }
 
 variable "backup_credentials_secret" {
-  description = "Secret holding the GCP service account key the database backs up with, which the platform stack syncs from Vault. Backups fail until it exists. Only used with a backup_bucket"
+  description = "Secret holding the GCP service account key the database backs up with, which the platform stack syncs from Vault under the same name (in keycloak.tf). Backups fail until it exists. Only used with a backup_bucket"
   type        = string
-  default     = null
+  default     = "keycloak-gcp-backup-creds"
 }
 
 variable "postgresql_image_catalog" {
