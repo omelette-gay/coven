@@ -1,13 +1,19 @@
 groups:
   - name: helm
     rules:
+      # helm-exporter labels each series with the release's revision, so a release that is retried over and over
+      # gets a new series every few seconds, and no single series lasts long enough for `for` to fire. Each rule
+      # aggregates to one series per release. See the 2026-12-08 incident.
       - alert: HelmDeployFailed
         annotations:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) is in the failed state.
           summary: A Helm release is in the failed state
-        expr: helm_chart_info < 0
+        expr: min by (namespace, release) (helm_chart_info) < 0
         for: 1m
+        # A release being retried is briefly pending during each attempt. Without this, the alert would resolve and
+        # fire again on every attempt
+        keep_firing_for: 10m
         labels:
           severity: critical
       - alert: HelmDeployStuck
@@ -15,7 +21,7 @@ groups:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) has been stuck in a pending state for over 15 minutes.
           summary: A Helm release is stuck in a pending state
-        expr: helm_chart_info > 4
+        expr: max by (namespace, release) (helm_chart_info) > 4
         for: 15m
         labels:
           severity: error
@@ -24,7 +30,18 @@ groups:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) is in an unknown state.
           summary: A Helm release is stuck in an unknown state
-        expr: helm_chart_info == 0
+        expr: max by (namespace, release) (helm_chart_info) == 0
+        for: 15m
+        labels:
+          severity: warning
+      # Catches a release that something keeps upgrading, even if every upgrade succeeds. Each revision is a new
+      # series, so this counts revisions. Self-deploying apps reach about 10 an hour while being worked on
+      - alert: HelmReleaseUpgradeLoop
+        annotations:
+          description: |
+            The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) has had {{ $value }} revisions in the last hour, so something is probably upgrading it over and over.
+          summary: A Helm release is being upgraded over and over
+        expr: count by (namespace, release) (count_over_time(helm_chart_info[1h])) > 20
         for: 15m
         labels:
           severity: warning

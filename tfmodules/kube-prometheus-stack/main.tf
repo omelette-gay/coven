@@ -149,7 +149,7 @@ resource "helm_release" "blackbox_exporter" {
   })]
 }
 
-# Reports the state of every Helm release, for the HelmRelease* alerts
+# Reports the state of every Helm release, for the Helm* alerts
 resource "helm_release" "helm_exporter" {
   name       = "helm-exporter"
   namespace  = var.namespace

@@ -394,17 +394,24 @@ A blackbox exporter `Probe` failed for the URL in the `instance` label. Work alo
 4. Is the backing Service's endpoints list empty (`kubectl -n <ns> get endpoints`)? Are the pods ready?
 5. What do the app's logs say? If the pods are on grimhilde, is the tunnel up?
 
-### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown`
+### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`
 
 ```shell
 helm list -A --failed --pending
-helm -n <namespace> history <release>
+helm -n <namespace> history <release> --max 20
 helm -n <namespace> status <release>
 ```
 
 A release left in a `pending-*` state blocks future upgrades, so the next Terraform run will fail. Check the
 GitHub Actions run that did the deploy for the error. Recovery is usually `helm rollback`, but confirm with a human
-first, and check whether the release is owned by Terraform or an app repo.
+first, and check whether the release is owned by Terraform, an app repo or k3s.
+
+Releases in `kube-system` (`traefik`, `traefik-crd`, `gateway-api-crd`) are installed by k3s's helm-controller from
+its packaged manifests, and re-run from a `helm-install-<release>` job whenever helm-controller thinks they need it.
+`HelmReleaseUpgradeLoop` means something is upgrading a release over and over: look at the timestamps and
+descriptions in `helm history`, and for k3s's releases, the job's logs (`kubectl -n kube-system logs
+job/helm-install-<release>`). A k3s upgrade that ships a broken chart or job image can cause this; see the
+[2026-12-08 incident](./incidents/2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md).
 
 ### `NodeNeedsRestarting`
 
