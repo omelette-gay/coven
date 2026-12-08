@@ -87,21 +87,8 @@ resource "helm_release" "factorio" {
         } : {}
       }
 
-      affinity = length(var.required_node_labels) > 0 ? {
-        nodeAffinity = {
-          requiredDuringSchedulingIgnoredDuringExecution = {
-            nodeSelectorTerms = [
-              {
-                matchExpressions = [for key, value in var.required_node_labels : {
-                  key      = key
-                  operator = "In"
-                  values   = [value]
-                }]
-              }
-            ]
-          }
-        }
-      } : {}
+      # The chart documents an affinity value but its template ignores it, so use nodeSelector
+      nodeSelector = var.required_node_labels
 
       factorioServer = {
         save_name        = var.save_name
