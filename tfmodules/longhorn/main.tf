@@ -74,18 +74,12 @@ resource "helm_release" "longhorn" {
   })]
 }
 
-# k3s's own local-path storage class is the default until this marks it otherwise, leaving Longhorn's as the default.
-# k3s puts the annotation back when it restarts, and the next plan sets it again.
-resource "kubernetes_annotations" "local_path_not_default" {
-  api_version = "storage.k8s.io/v1"
-  kind        = "StorageClass"
-  metadata {
-    name = "local-path"
-  }
-  annotations = {
-    "storageclass.kubernetes.io/is-default-class" = "false"
-  }
-  force = true
+# k3s's local-path storage class is now disabled by the Ansible inventory, which deletes it, so stop managing its
+# annotation without touching the class, whichever runs first.
+removed {
+  from = kubernetes_annotations.local_path_not_default
 
-  depends_on = [helm_release.longhorn]
+  lifecycle {
+    destroy = false
+  }
 }
