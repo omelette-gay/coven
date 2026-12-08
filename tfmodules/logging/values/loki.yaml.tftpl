@@ -52,6 +52,23 @@ chunksCache:
   allocatedMemory: ${chunks_cache_memory}
   allocatedCPU: 50m # this is set very low because we're currently only a single node cluster
 
+# The chart's default is a hard anti-affinity, so a rollout's new pod can't start on the node the old one is on, and
+# with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft rule
+# is enough. Helm merges this into the chart's default, so the hard rule has to be removed explicitly.
+gateway:
+  affinity:
+    podAntiAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution: null
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          podAffinityTerm:
+            labelSelector:
+              matchLabels:
+                app.kubernetes.io/component: gateway
+                app.kubernetes.io/name: '{{ include "loki.name" . }}'
+                app.kubernetes.io/instance: '{{ .Release.Name }}'
+            topologyKey: kubernetes.io/hostname
+
 memberlist:
   service:
     publishNotReadyAddresses: true

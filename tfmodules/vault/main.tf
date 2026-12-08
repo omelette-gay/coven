@@ -99,6 +99,28 @@ resource "helm_release" "vault" {
       length(var.host_aliases) > 0 ? { hostAliases = var.host_aliases } : {},
     )
     ui = { enabled = true }
+    # The chart's default is a hard anti-affinity, so a rollout's new pod can't start on the node the old one is on, and
+    # with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft
+    # rule is enough.
+    injector = {
+      affinity = {
+        podAntiAffinity = {
+          preferredDuringSchedulingIgnoredDuringExecution = [{
+            weight = 100
+            podAffinityTerm = {
+              labelSelector = {
+                matchLabels = {
+                  "app.kubernetes.io/name"     = "vault-agent-injector"
+                  "app.kubernetes.io/instance" = "vault"
+                  component                    = "webhook"
+                }
+              }
+              topologyKey = "kubernetes.io/hostname"
+            }
+          }]
+        }
+      }
+    }
     serverTelemetry = {
       serviceMonitor  = { enabled = true }
       prometheusRules = { enabled = true }
