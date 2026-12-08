@@ -56,3 +56,10 @@ variable "postgresql_instances" {
     error_message = "postgresql_instances must be a whole number of at least 1."
   }
 }
+
+variable "memory_request" {
+  description = "Memory Keycloak requests. The default is sized from coven"
+  type        = string
+  default     = "1088Mi"
+  nullable    = false
+}

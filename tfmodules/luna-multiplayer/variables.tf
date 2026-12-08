@@ -56,8 +56,8 @@ variable "longhorn_recurring_job_name" {
   default     = null
 }
 
-variable "preferred_node_labels" {
-  description = "Node labels to prefer running the server on, e.g. { \"coven.omelette.gay/location\" = \"xdc\" }"
+variable "required_node_labels" {
+  description = "Node labels the server must run on, e.g. { \"coven.omelette.gay/location\" = \"xdc\" }. It's a requirement rather than a preference so the server doesn't stay on another node after a drain"
   type        = map(string)
   default     = {}
 }

@@ -32,6 +32,11 @@ resource "kubernetes_manifest" "traefik_config" {
             externalTrafficPolicy: Local
         nodeSelector:
           svccontroller.k3s.cattle.io/enablelb: "true"
+
+        resources:
+          requests:
+            cpu: 10m
+            memory: 240Mi
       EOT
       )
     }

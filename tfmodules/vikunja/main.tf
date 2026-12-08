@@ -121,6 +121,7 @@ resource "helm_release" "db" {
       version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
+        resources = { requests = { cpu = "15m", memory = "176Mi" } }
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -156,6 +157,8 @@ resource "helm_release" "db" {
       backups = {
         enabled = true
         method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }
@@ -224,6 +227,8 @@ resource "helm_release" "this" {
         }
 
         hostAliases = var.host_aliases
+
+        resources = { requests = { cpu = "10m", memory = "144Mi" } }
 
         # Run in the same location as the database's primary, so queries don't cross the link between the nodes. Only
         # checked at scheduling, so after a failover Vikunja stays put until it next restarts

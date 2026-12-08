@@ -140,7 +140,8 @@ resource "helm_release" "minecraft" {
       }
 
       mcbackup = {
-        enabled = var.backups_enabled
+        enabled   = var.backups_enabled
+        resources = { requests = { cpu = "10m", memory = "288Mi" } }
         image = {
           tag = local.backup_image_tag
         }
@@ -156,20 +157,19 @@ resource "helm_release" "minecraft" {
         "external-dns.kubernetes.io/hostname" = "minecraft-svc.${var.dns.hostname}"
       }
 
-      affinity = length(var.preferred_node_labels) > 0 ? {
+      affinity = length(var.required_node_labels) > 0 ? {
         nodeAffinity = {
-          preferredDuringSchedulingIgnoredDuringExecution = [
-            {
-              weight = 100
-              preference = {
-                matchExpressions = [for key, value in var.preferred_node_labels : {
+          requiredDuringSchedulingIgnoredDuringExecution = {
+            nodeSelectorTerms = [
+              {
+                matchExpressions = [for key, value in var.required_node_labels : {
                   key      = key
                   operator = "In"
                   values   = [value]
                 }]
               }
-            }
-          ]
+            ]
+          }
         }
       } : {}
 

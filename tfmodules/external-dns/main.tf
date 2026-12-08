@@ -49,10 +49,12 @@ resource "helm_release" "external_dns" {
   wait       = true
 
   values = [yamlencode({
-    policy = "sync"
+    policy    = "sync"
+    resources = { requests = { cpu = "10m", memory = "64Mi" } }
     provider = {
       name = "webhook"
       webhook = {
+        resources = { requests = { cpu = "10m", memory = "48Mi" } }
         image = {
           repository = "docker.io/hetzner/external-dns-hetzner-webhook"
           tag        = local.webhook_tag

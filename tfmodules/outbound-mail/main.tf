@@ -154,9 +154,11 @@ resource "helm_release" "mail" {
         mountPath = "/etc/opendkim/keys"
         readOnly  = true
       }]
+      resources = { requests = { cpu = "10m", memory = "512Mi" } }
       metrics = {
         enabled        = true
         serviceMonitor = { enabled = true }
+        resources      = { requests = { cpu = "10m", memory = "80Mi" } }
       }
     },
     length(var.node_selector) > 0 ? { nodeSelector = var.node_selector } : {},

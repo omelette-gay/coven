@@ -67,7 +67,8 @@ resource "helm_release" "valkey" {
       extraConfig = var.storage_size == null ? "save \"\"\nappendonly no\n" : "save \"\"\nappendonly yes\n"
 
       metrics = {
-        enabled = true
+        enabled  = true
+        exporter = { resources = { requests = { cpu = "10m", memory = "32Mi" } } }
         serviceMonitor = {
           enabled = true
         }

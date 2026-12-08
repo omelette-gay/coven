@@ -35,11 +35,14 @@ resource "helm_release" "external_secrets" {
 
   values = [yamlencode({
     serviceMonitor = { enabled = true }
+    resources      = { requests = { cpu = "10m", memory = "128Mi" } }
     webhook = {
       serviceMonitor = { enabled = true }
+      resources      = { requests = { cpu = "10m", memory = "80Mi" } }
     }
     certController = {
       serviceMonitor = { enabled = true }
+      resources      = { requests = { cpu = "10m", memory = "144Mi" } }
     }
   })]
 }

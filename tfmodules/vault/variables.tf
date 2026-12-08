@@ -28,3 +28,10 @@ variable "host_aliases" {
   }))
   default = []
 }
+
+variable "memory_request" {
+  description = "Memory the Vault server requests. The default is sized from coven"
+  type        = string
+  default     = "832Mi"
+  nullable    = false
+}

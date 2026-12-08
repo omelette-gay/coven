@@ -132,6 +132,7 @@ resource "helm_release" "db" {
       version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
+        resources = { requests = { cpu = "10m", memory = "160Mi" } }
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -167,6 +168,8 @@ resource "helm_release" "db" {
       backups = {
         enabled = true
         method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "128Mi" } } }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }
@@ -204,6 +207,7 @@ module "object_store" {
   buckets                     = [local.docs_bucket]
   versioned_buckets           = [local.docs_bucket]
   storage_size                = var.documents_storage_size
+  memory_request              = "224Mi"
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
 }
 
@@ -346,10 +350,10 @@ resource "helm_release" "grist" {
                 }
               )
 
-              # About 450Mi with a few documents open, as each open document has its own sandboxed Python process. The
-              # limit stops a runaway formula taking memory from the rest of the node
+              # Each open document has its own sandboxed Python process. The limit stops a runaway formula taking memory
+              # from the rest of the node, as it runs code users supply (see docs/cluster-overview.md#resource-requests)
               resources = {
-                requests = { cpu = "100m", memory = "512Mi" }
+                requests = { cpu = "20m", memory = "480Mi" }
                 limits   = { memory = "2Gi" }
               }
 

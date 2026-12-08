@@ -1,0 +1,18 @@
+groups:
+  - name: oom
+    rules:
+      - alert: KubeContainerOOMKilled
+        # Most containers have no memory limit, so this is usually the node running out of memory and the kernel
+        # killing whatever is furthest over its request. KubePodCrashLooping only catches it if it keeps happening.
+        expr: >-
+          max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total[10m])) > 0
+          and on (namespace, pod, container)
+          max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1
+        annotations:
+          summary: A container was OOM-killed
+          description: >-
+            {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} was killed for running out of memory.
+            If it has a memory limit it hit it; otherwise its node ran short. Check its usage against its request (see
+            docs/cluster-overview.md#resource-requests).
+        labels:
+          severity: warning

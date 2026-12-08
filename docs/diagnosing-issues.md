@@ -281,6 +281,20 @@ Disk usage is over 70%. Longhorn is configured to allow over-provisioning, so vo
 together exceed the available space. Find which volumes are using the space in the Longhorn UI, and check host disk
 usage with `df -h`. Loki (`loki_storage_size`) and Prometheus (20Gi) are common large consumers.
 
+### `KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod
+
+Both usually mean a node is short of memory, or a container's requests no longer match what it uses. See
+[resource requests](./cluster-overview.md#resource-requests).
+
+- **OOM-killed**: if the container has a memory limit, it hit it. Otherwise its node ran out of memory and the kernel
+  killed whatever was furthest over its request. Compare the container's p95 usage with its request, and check
+  `NodeMemoryHighUtilization` for the node.
+- **Above its request**: not urgent. Resize the request from Prometheus as described there, check the node still has
+  room, and change it in the module or app repo that sets it.
+- **`Pending`**: `kubectl describe pod` shows why under Events (`Insufficient memory`, or no node matching its
+  affinity). While strix is drained some pods are expected to wait for it. Otherwise, check what each node has left
+  and whether a request has grown too big.
+
 ### Backup alerts (`LonghornNoRecentBackups`, `MariaDBBackupFailed`, `MariaDBBackupStale`, `LastFailedArchiveTime`)
 
 All backups go to the `coven-backups` GCS bucket. Common causes:

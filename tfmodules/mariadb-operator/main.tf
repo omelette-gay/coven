@@ -42,8 +42,10 @@ resource "helm_release" "mariadb_operator" {
   wait       = true
 
   values = [yamlencode({
-    metrics = { enabled = true }
+    metrics   = { enabled = true }
+    resources = { requests = { cpu = "10m", memory = "512Mi" } }
     webhook = {
+      resources = { requests = { cpu = "10m", memory = "80Mi" } }
       cert = {
         certManager = {
           enabled = true

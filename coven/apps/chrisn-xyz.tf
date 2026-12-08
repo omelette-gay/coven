@@ -42,6 +42,7 @@ module "chrisn_xyz_object_store" {
   name                        = "chrisn-xyz"
   namespace                   = module.chrisn_xyz_namespace.name
   buckets                     = ["app"]
+  memory_request              = "160Mi"
   longhorn_recurring_job_name = local.longhorn_backup_job_name
 
   public_api = {

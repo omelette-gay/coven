@@ -72,3 +72,17 @@ variable "controller_ips" {
     error_message = "controller_ips must contain at least one IP address."
   }
 }
+
+variable "prometheus_memory_request" {
+  description = "Memory Prometheus requests. The default is sized from coven; the testlab keeps far fewer metrics"
+  type        = string
+  default     = "3520Mi"
+  nullable    = false
+}
+
+variable "grafana_memory_request" {
+  description = "Memory Grafana requests. The default is sized from coven"
+  type        = string
+  default     = "736Mi"
+  nullable    = false
+}

@@ -158,6 +158,10 @@ module "logging" {
   storage_size        = var.loki_storage_size
   chunks_cache_memory = var.loki_chunks_cache_memory
 
+  loki_memory_request         = var.memory_requests.loki
+  object_store_memory_request = var.memory_requests.loki_object_store
+  alloy_memory_request        = var.memory_requests.alloy
+
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
 }

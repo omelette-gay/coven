@@ -53,6 +53,7 @@ resource "helm_release" "keycloak_db" {
       version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
+        resources = { requests = { cpu = "15m", memory = "176Mi" } }
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -96,6 +97,8 @@ resource "helm_release" "keycloak_db" {
       backups = {
         enabled = true
         method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }
@@ -186,6 +189,8 @@ resource "helm_release" "keycloak" {
     EOT
 
     dbchecker = { enabled = true }
+
+    resources = { requests = { cpu = "130m", memory = var.memory_request } }
 
     # Run in the same location as the database's primary, so queries don't cross the link between the nodes. Only
     # checked at scheduling, so after a failover Keycloak stays put until it next restarts. The chart takes this as a

@@ -128,9 +128,9 @@ variable "loki_storage_size" {
 }
 
 variable "loki_chunks_cache_memory" {
-  description = "Memory for Loki's chunks cache, in MB"
+  description = "Memory for Loki's chunks cache, in MB. memcached requests all of it and fills it"
   type        = number
-  default     = 4096
+  default     = 1024
 }
 
 variable "dns_zone" {
@@ -170,3 +170,13 @@ variable "backup_bucket" {
   default     = null
 }
 
+
+variable "memory_requests" {
+  description = "Memory requests for the workloads that use much less on the testlab than on coven. Any left out use the module's default, which is sized from coven"
+  type = object({
+    loki              = optional(string)
+    loki_object_store = optional(string)
+    alloy             = optional(string)
+  })
+  default = {}
+}

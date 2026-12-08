@@ -7,7 +7,7 @@ module "girlsclub_minecraft" {
     hostname = "omelette.gay"
     zone     = data.hcloud_zone.omelette_gay
   }
-  preferred_node_labels = local.game_server_preferred_node
+  required_node_labels = local.game_server_node
 
   memory    = "4G"
   disk_size = "10Gi"

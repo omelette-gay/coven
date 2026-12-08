@@ -60,6 +60,8 @@ module "object_store" {
   namespace = kubernetes_namespace_v1.this.metadata[0].name
   buckets   = ["glitchtip"]
 
+  memory_request = "112Mi"
+
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
 }
@@ -121,6 +123,7 @@ resource "helm_release" "db" {
       version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
+        resources = { requests = { cpu = "15m", memory = "208Mi" } }
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -157,6 +160,8 @@ resource "helm_release" "db" {
       backups = {
         enabled = true
         method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }
@@ -217,6 +222,13 @@ resource "helm_release" "this" {
 
   values = [
     yamlencode({
+      # The web pod used up to 469Mi against the chart's 512Mi limit. Keep a memory limit, as GlitchTip sizes its
+      # symbolication cache from it, but drop the CPU limit (see docs/cluster-overview.md#resource-requests)
+      resources = {
+        requests = { cpu = "10m", memory = "544Mi" }
+        limits   = { cpu = null, memory = "1Gi" }
+      }
+
       glitchtip = {
         existingSecret = module.secret_key.k8s_secret_name
         domain         = "https://${var.host}"
@@ -318,9 +330,12 @@ resource "helm_release" "this" {
         enabled = true
       }
 
+      # The chart's default requests are well above what Valkey uses; its default limits stay
       valkey = {
+        resources = { requests = { cpu = "10m", memory = "32Mi" } }
         metrics = {
-          enabled = true
+          enabled  = true
+          exporter = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
           serviceMonitor = {
             enabled = true
           }
