@@ -99,7 +99,6 @@ locals {
   longhorn_backup_job_name           = "nightly-backup"
   longhorn_backup_credentials_secret = "gcp-backup-creds"
   keycloak_backup_credentials_secret = "keycloak-gcp-backup-creds"
-  grafana_oauth_secret               = "grafana-keycloak-creds"
 }
 
 module "bootstrap" {
@@ -119,7 +118,6 @@ module "bootstrap" {
   postgresql_image_catalog           = local.postgresql_image_catalog
   longhorn_backup_credentials_secret = local.longhorn_backup_credentials_secret
   keycloak_backup_credentials_secret = local.keycloak_backup_credentials_secret
-  grafana_oauth_secret               = local.grafana_oauth_secret
   keycloak_bootstrap_admin_username  = local.keycloak_bootstrap_admin_username
 
   # outbound mail, which the platform stack installs

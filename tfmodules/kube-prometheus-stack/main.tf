@@ -83,14 +83,15 @@ resource "helm_release" "kube_prometheus_stack" {
     # the CRDs are installed separately, before Longhorn, which needs them (see the README)
     yamlencode({ crds = { enabled = false } }),
     templatefile("${path.module}/values/grafana.yaml.tftpl", {
-      grafana_host       = var.grafana_host
-      cluster_issuer     = var.cluster_issuer
-      keycloak_realm_url = var.keycloak_realm_url
-      insecure_tls       = var.insecure_tls
-      smtp_relay         = "${var.smtp_host}:${var.smtp_port}"
-      oauth_secret       = var.grafana_oauth_secret
-      cluster_domain     = var.cluster_domain
-      host_aliases       = var.host_aliases
+      grafana_host           = var.grafana_host
+      cluster_issuer         = var.cluster_issuer
+      keycloak_realm_url     = var.keycloak_realm_url
+      insecure_tls           = var.insecure_tls
+      smtp_relay             = "${var.smtp_host}:${var.smtp_port}"
+      oauth_secret           = var.grafana_oauth_secret
+      discord_webhook_secret = var.discord_webhook_secret
+      cluster_domain         = var.cluster_domain
+      host_aliases           = var.host_aliases
     }),
     file("${path.module}/values/prometheus.yaml"),
     yamlencode(local.k3s_components),

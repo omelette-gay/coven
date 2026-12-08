@@ -37,34 +37,75 @@ grafana:
   envFromSecrets:
     - name: ${oauth_secret}
       optional: true
+  # For the Discord contact point, which the platform stack provisions from a ConfigMap. The Secret is made by platform,
+  # and only where Discord alerts are on.
+  envValueFrom:
+    DISCORD_WEBHOOK_URL:
+      secretKeyRef:
+        name: ${discord_webhook_secret}
+        key: webhook_url
+        optional: true
 
   # auto-discover resources installed into the cluster
   # this has to be done at boot
+  # Grafana is reachable from the internet, so its sidecars read only ConfigMaps, never Secrets. Anything secret goes
+  # into the pod as an environment variable, which provisioning files can use (e.g. $DISCORD_WEBHOOK_URL).
   sidecar:
     alerts:
       enabled: true
       searchNamespace: ALL
+      resource: configmap
       skipReload: true
       initAlerts: true
       watchMethod: LIST
     dashboards:
       enabled: true
       searchNamespace: ALL
+      resource: configmap
       skipReload: true
       initDashboards: true
       watchMethod: LIST
     datasources:
       enabled: true
       searchNamespace: ALL
+      resource: configmap
       skipReload: true
       initDatasources: true
       watchMethod: LIST
     notifiers:
       enabled: true
       searchNamespace: ALL
+      resource: configmap
       skipReload: true
       initNotifiers: true
       watchMethod: LIST
+
+  # Our own RBAC instead of the chart's, whose ClusterRole can read Secrets in every namespace whenever a sidecar is on,
+  # whatever the sidecars' resource is. We make the binding too: the chart's rbac.useExistingClusterRole would change its
+  # existing binding's roleRef, which Kubernetes doesn't allow.
+  rbac:
+    create: false
+  extraObjects:
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRole
+      metadata:
+        name: grafana-sidecar-configmaps
+      rules:
+        - apiGroups: [""]
+          resources: ["configmaps"]
+          verbs: ["get", "list", "watch"]
+    - apiVersion: rbac.authorization.k8s.io/v1
+      kind: ClusterRoleBinding
+      metadata:
+        name: grafana-sidecar-configmaps
+      roleRef:
+        apiGroup: rbac.authorization.k8s.io
+        kind: ClusterRole
+        name: grafana-sidecar-configmaps
+      subjects:
+        - kind: ServiceAccount
+          name: '{{ include "grafana.serviceAccountName" . }}'
+          namespace: '{{ include "grafana.namespace" . }}'
 
   # expose Grafana to the web
   ingress:

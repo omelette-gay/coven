@@ -28,8 +28,15 @@ variable "keycloak_realm_url" {
 }
 
 variable "grafana_oauth_secret" {
-  description = "Secret holding Grafana's Keycloak client, which the platform stack makes. Grafana reads client_secret from it, and starts without it"
+  description = "Secret holding Grafana's Keycloak client, which the platform stack makes. Grafana reads client_secret from it, and starts without it. The platform stack uses the same name in monitoring.tf"
   type        = string
+  default     = "grafana-keycloak-creds"
+}
+
+variable "discord_webhook_secret" {
+  description = "Secret holding the Discord webhook URL (key webhook_url), which the platform stack makes where Discord alerts are on. Grafana reads it into DISCORD_WEBHOOK_URL, and starts without it. The platform stack uses the same name in monitoring.tf"
+  type        = string
+  default     = "discord-alerting-webhook"
 }
 
 variable "insecure_tls" {
