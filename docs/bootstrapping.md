@@ -22,7 +22,8 @@ migration, delete them locally first, as there's nothing to import on a fresh cl
        export TF_VAR_keycloak_bootstrap_admin_password=$(openssl rand -hex 24)
        ./terraform.sh --local apply bootstrap
 
-   Keycloak creates a temporary admin, `temp-admin`, in the master realm with that password when it first starts.
+   Keycloak creates a temporary admin, `temp-admin`, in the master realm with that password when it first starts. To
+   use another username, also export `TF_VAR_keycloak_bootstrap_admin_username` in this shell, so platform uses it too.
 
 3. Initialise and unseal Vault, and log in with the root token. On the testlab you may prefer a single unseal key for
    speed (`-key-shares=1 -key-threshold=1`):

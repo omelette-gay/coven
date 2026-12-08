@@ -42,7 +42,7 @@ module "chrisn_xyz_object_store" {
   name                        = "chrisn-xyz"
   namespace                   = module.chrisn_xyz_namespace.name
   buckets                     = ["app"]
-  longhorn_recurring_job_name = local.nightly_backup_job
+  longhorn_recurring_job_name = local.longhorn_backup_job_name
 
   public_api = {
     host                = "media.chrisn.xyz"

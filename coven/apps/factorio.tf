@@ -16,7 +16,7 @@ module "girlsclub_factorio" {
   preferred_node_labels       = local.game_server_preferred_node
   memory                      = "3Gi"
   disk_size                   = "2Gi"
-  longhorn_recurring_job_name = local.nightly_backup_job
+  longhorn_recurring_job_name = local.longhorn_backup_job_name
 }
 
 module "chegsworld_factorio" {
@@ -36,5 +36,5 @@ module "chegsworld_factorio" {
 
   preferred_node_labels       = local.game_server_preferred_node
   memory                      = "1.5Gi"
-  longhorn_recurring_job_name = local.nightly_backup_job
+  longhorn_recurring_job_name = local.longhorn_backup_job_name
 }

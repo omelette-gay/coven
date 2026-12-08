@@ -5,6 +5,12 @@ variable "keycloak_bootstrap_admin_password" {
   sensitive   = true
 }
 
+variable "keycloak_bootstrap_admin_username" {
+  description = "Username of the temporary admin Keycloak creates on a fresh cluster, which platform's first apply logs in as with keycloak_bootstrap_admin_password. Must match bootstrap's (e.g. set both with TF_VAR_keycloak_bootstrap_admin_username)"
+  type        = string
+  default     = "temp-admin"
+}
+
 variable "project_id" {
   description = "The project ID"
   type        = string
@@ -108,8 +114,6 @@ locals {
   keycloak_server    = "https://auth.${local.cluster_domain}"
   keycloak_base_path = "/auth"
   keycloak_url       = "${local.keycloak_server}${local.keycloak_base_path}"
-  # the temporary admin Keycloak creates on a fresh cluster, which platform's first apply logs in as
-  keycloak_bootstrap_admin_username = "temp-admin"
 
   backup_bucket = "coven-backups"
 }
@@ -119,7 +123,7 @@ provider "keycloak" {
   base_path = local.keycloak_base_path
   realm     = "master"
   client_id = "admin-cli"
-  username  = var.keycloak_bootstrap_admin_password == null ? ephemeral.vault_kv_secret_v2.keycloak[0].data["username"] : local.keycloak_bootstrap_admin_username
+  username  = var.keycloak_bootstrap_admin_password == null ? ephemeral.vault_kv_secret_v2.keycloak[0].data["username"] : var.keycloak_bootstrap_admin_username
   password  = var.keycloak_bootstrap_admin_password == null ? ephemeral.vault_kv_secret_v2.keycloak[0].data["password"] : var.keycloak_bootstrap_admin_password
 }
 
