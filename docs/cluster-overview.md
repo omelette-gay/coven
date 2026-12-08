@@ -198,9 +198,10 @@ sum by (node) (cluster:namespace:pod_memory:active:kube_pod_container_resource_r
 ```
 
 When adding a workload, start from the chart's suggested resources or what it used on the testlab, check the node it
-will run on has room, and resize from Prometheus once it has run on coven for a week. Self-deploying apps set their own
-requests in their own repos (see [deploying apps](./deploying-apps.md#resource-requests)); their namespaces have no
-default requests.
+will run on has room, and resize from Prometheus once it has run on coven for a week. `ContainerMemoryAboveRequest`
+fires when a container's weekly p95 is well above its request, as a prompt to resize it. Containers with no requests
+at all show up in Trivy's reports instead. Self-deploying apps set their own requests in their own repos (see
+[deploying apps](./deploying-apps.md#resource-requests)); their namespaces have no default requests.
 
 ## Nodes
 

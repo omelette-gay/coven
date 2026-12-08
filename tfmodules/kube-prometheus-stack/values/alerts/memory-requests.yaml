@@ -1,0 +1,30 @@
+groups:
+  - name: memory-requests
+    # A week's quantile over every container is heavy, and it changes slowly, so evaluate it hourly
+    interval: 1h
+    rules:
+      - alert: ContainerMemoryAboveRequest
+        # The p95 working set over a week is more than 1.5x the memory request, or 64Mi over it if that's bigger, so
+        # small containers don't fire for a few Mi. Containers with no request aren't matched: Trivy reports those.
+        expr: |-
+          max by (namespace, pod, container) (
+            quantile_over_time(0.95, container_memory_working_set_bytes{container!="", container!="POD"}[7d])
+          )
+          > on (namespace, pod, container)
+          (
+            (
+              max by (namespace, pod, container) (kube_pod_container_resource_requests{resource="memory"}) * 1.5
+              > max by (namespace, pod, container) (kube_pod_container_resource_requests{resource="memory"}) + 64 * 2^20
+            )
+            or
+            max by (namespace, pod, container) (kube_pod_container_resource_requests{resource="memory"}) + 64 * 2^20
+          )
+        for: 1d
+        annotations:
+          summary: A container uses much more memory than it requests
+          description: >-
+            {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} has used
+            {{ $value | humanize1024 }}B at p95 over the last week, well above its memory request. Resize the request
+            (see docs/cluster-overview.md#resource-requests), and check its node still has room.
+        labels:
+          severity: warning
