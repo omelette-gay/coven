@@ -50,8 +50,10 @@ resource "kubernetes_annotations" "grafana_sso_revision" {
     namespace = var.namespaces.monitoring
   }
   template_annotations = {
-    "omelette.gay/sso-secret-revision"   = tostring(var.grafana_keycloak_secret_revision)
-    "omelette.gay/discord-contact-point" = sha256(jsonencode(kubernetes_config_map_v1.grafana_discord_contact_point[*].data))
+    "omelette.gay/sso-secret-revision" = tostring(var.grafana_keycloak_secret_revision)
+    # Not named after Discord: "discord" next to a 64-character hash looks like a Discord token to gitleaks, which then
+    # stops CI posting the plan
+    "omelette.gay/contact-point-hash" = sha256(jsonencode(kubernetes_config_map_v1.grafana_discord_contact_point[*].data))
   }
 
   # Restart only once the secrets Grafana reads at startup are in place
