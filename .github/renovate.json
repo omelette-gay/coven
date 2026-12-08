@@ -13,6 +13,15 @@
       "before 6am on monday"
     ]
   },
+  "customDatasources": {
+    "k3s-stable": {
+      "description": "The latest release in k3s's stable channel, the one its installer uses by default",
+      "defaultRegistryUrlTemplate": "https://update.k3s.io/v1-release/channels",
+      "transformTemplates": [
+        "{\"releases\": [{\"version\": data[name = 'stable'].latest}], \"sourceUrl\": \"https://github.com/k3s-io/k3s\"}"
+      ]
+    }
+  },
   "customManagers": [
     {
       "customType": "regex",
@@ -43,6 +52,16 @@
         "(?<depName>rhysd/actionlint|ghcr\\.io/zizmorcore/zizmor):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Versions pinned in the Ansible playbooks, e.g. k3s in configure-hosts.yml",
+      "managerFilePatterns": [
+        "/^plays/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+)\\s+depName=(?<depName>\\S+)\\n\\s*\\w+:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
     }
   ],
   "packageRules": [
@@ -229,6 +248,16 @@
       "schedule": [
         "before 6am on monday"
       ]
+    },
+    {
+      "description": "k3s follows its stable channel, which lags new releases and moves on one Kubernetes minor version at a time (k3s can't skip one), and each upgrade gets its own pull request. k3s versions look like v1.37.3+k3s1, where the number after k3s is a rebuild of the same Kubernetes release",
+      "matchDatasources": [
+        "custom.k3s-stable"
+      ],
+      "matchPackageNames": [
+        "k3s"
+      ],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
     },
     {
       "description": "Tooling: in-range Terraform provider updates only change the lock files, and the plan on the pull request shows their effect",

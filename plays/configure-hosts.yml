@@ -10,6 +10,10 @@
     - role: xanmanning.k3s
       vars:
         k3s_become: true
+        # Pinned, so that k3s only upgrades when this changes, not on whichever run of this playbook comes after a new
+        # release. Renovate raises a pull request when k3s's stable channel moves on
+        # renovate: datasource=custom.k3s-stable depName=k3s
+        k3s_release_version: v1.37.3+k3s1
     - omelette.storage
   become: true
   any_errors_fatal: true
