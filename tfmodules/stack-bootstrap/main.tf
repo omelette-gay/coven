@@ -18,9 +18,12 @@ terraform {
 # one data source this stack needs, the controller nodes, is in monitoring.tf), so it's safe here. Keep it that way.
 
 locals {
+  # The Longhorn recurring job that backs volumes up off-site, which the platform stack creates under the same name
+  longhorn_backup_job_name = "nightly-backup"
+
   # Longhorn volumes with these labels are backed up off-site by the recurring job the platform stack creates
   longhorn_backup_labels = {
-    "recurring-job.longhorn.io/source"                          = "enabled"
-    "recurring-job.longhorn.io/${var.longhorn_backup_job_name}" = "enabled"
+    "recurring-job.longhorn.io/source"                            = "enabled"
+    "recurring-job.longhorn.io/${local.longhorn_backup_job_name}" = "enabled"
   }
 }

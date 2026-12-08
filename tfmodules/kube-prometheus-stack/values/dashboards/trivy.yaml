@@ -1,0 +1,8 @@
+trivy-operator-reports:
+  gnetId: 17214
+  revision: 1
+  datasource: Prometheus
+trivy-operator-dashboard:
+  gnetId: 21398
+  revision: 1
+  datasource: Prometheus

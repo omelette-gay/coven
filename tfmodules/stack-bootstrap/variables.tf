@@ -26,19 +26,6 @@ variable "letsencrypt_server" {
   }
 }
 
-variable "namespaces" {
-  description = "Namespaces for the services installed here, which the platform stack also needs"
-  type = object({
-    monitoring       = string
-    longhorn         = string
-    cert_manager     = string
-    cnpg             = string
-    vault            = string
-    external_secrets = string
-    keycloak         = string
-  })
-}
-
 variable "grafana_host" {
   description = "Hostname for Grafana"
   type        = string
@@ -59,18 +46,21 @@ variable "keycloak_url" {
 }
 
 variable "keycloak_realm" {
-  description = "Keycloak realm Grafana logs people in with. The platform stack makes it"
+  description = "Keycloak realm Grafana logs people in with. The platform stack makes it, so this must match its keycloak_realm"
   type        = string
+  default     = "omelette.gay"
 }
 
 variable "smtp_host" {
-  description = "SMTP relay Grafana and Alertmanager send mail through. The platform stack installs it"
+  description = "SMTP relay Grafana and Alertmanager send mail through. Defaults to the cluster's own relay, which the platform stack installs"
   type        = string
+  default     = "mail.mail.svc.cluster.local"
 }
 
 variable "smtp_port" {
   description = "Port of the SMTP relay"
   type        = number
+  default     = 587
 }
 
 variable "insecure_tls" {
@@ -118,22 +108,3 @@ variable "backup_bucket" {
   default     = null
 }
 
-variable "longhorn_backup_job_name" {
-  description = "Name of the Longhorn recurring job that backs labelled volumes up off-site, which the platform stack makes. Vault's volume is labelled for it"
-  type        = string
-}
-
-variable "longhorn_backup_credentials_secret" {
-  description = "Secret holding Longhorn's credentials for backing up to GCS, which the platform stack syncs from Vault"
-  type        = string
-}
-
-variable "keycloak_backup_credentials_secret" {
-  description = "Secret holding the GCP service account key Keycloak's database backs up with, which the platform stack syncs from Vault"
-  type        = string
-}
-
-variable "postgresql_image_catalog" {
-  description = "Name of the ClusterImageCatalog every PostgreSQL cluster takes its image from (see ADR 009). The cnpg module makes it, and the apps stack and self-deploying apps reference it by this name"
-  type        = string
-}

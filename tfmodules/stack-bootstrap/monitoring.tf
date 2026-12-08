@@ -1,9 +1,11 @@
+# Holds several releases, so the stack makes it rather than a module. The platform stack has a copy of the name (in its
+# main.tf).
 resource "kubernetes_namespace_v1" "monitoring" {
   metadata {
-    name = var.namespaces.monitoring
+    name = "monitoring"
     # added by Helm when it made the namespace, kept so the import doesn't change it
     labels = {
-      name = var.namespaces.monitoring
+      name = "monitoring"
     }
   }
 }

@@ -1,0 +1,17 @@
+# https://github.com/mariadb-operator/mariadb-operator/blob/main/docs/metrics.md#prometheus-reference-installation
+mysql-overview:
+  gnetId: 7362
+  revision: 5
+  datasource: Prometheus
+mysql-replication:
+  gnetId: 7371
+  revision: 1
+  datasource: Prometheus
+mariadb-galera:
+  gnetId: 13106
+  revision: 3
+  datasource: Prometheus
+mysql-quickstart:
+  gnetId: 14057
+  revision: 1
+  datasource: Prometheus

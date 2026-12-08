@@ -26,14 +26,30 @@ terraform {
 }
 
 locals {
+  # Namespaces of the services the bootstrap stack installs: a copy of each module's namespace default, and of the
+  # monitoring namespace bootstrap makes in its monitoring.tf
+  namespaces = {
+    monitoring   = "monitoring"
+    longhorn     = "longhorn-system"
+    cert_manager = "cert-manager"
+    vault        = "vault"
+    keycloak     = "keycloak"
+  }
+
+  # The ClusterImageCatalog the bootstrap stack makes (see ADR 009): a copy of the cnpg module's image_catalog_name default
+  postgresql_image_catalog = "postgresql"
+
+  # The Longhorn recurring job that backs volumes up off-site. The bootstrap stack labels volumes with this name.
+  longhorn_backup_job_name = "nightly-backup"
+
   # the blackbox exporter bootstrap installs, which probes our sites from inside the cluster
   blackbox_prober = {
-    url  = "blackbox-exporter-prometheus-blackbox-exporter.${var.namespaces.monitoring}.svc.cluster.local:9115"
+    url  = "blackbox-exporter-prometheus-blackbox-exporter.${local.namespaces.monitoring}.svc.cluster.local:9115"
     path = "/probe"
   }
 
   # Vault's address inside the cluster
-  vault_internal_url = "http://vault.${var.namespaces.vault}.svc.cluster.local:8200"
+  vault_internal_url = "http://vault.${local.namespaces.vault}.svc.cluster.local:8200"
 
   # Vault's mounts, so that everything using them is made after them on a fresh cluster
   vault = {

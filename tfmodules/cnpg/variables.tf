@@ -27,6 +27,7 @@ variable "instances_rollout_delay" {
 }
 
 variable "image_catalog_name" {
-  description = "Name of the ClusterImageCatalog this module makes, which PostgreSQL clusters reference with cluster.imageCatalogRef (see ADR 009). Self-deploying apps use it too, so changing it means changing every app"
+  description = "Name of the ClusterImageCatalog this module makes, which PostgreSQL clusters reference with cluster.imageCatalogRef (see ADR 009). Self-deploying apps and the platform and apps stacks use it too, so changing it means changing all of them"
   type        = string
+  default     = "postgresql"
 }

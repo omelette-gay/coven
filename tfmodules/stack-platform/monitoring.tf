@@ -11,7 +11,7 @@ module "grafana_sso" {
   valid_redirect_uris = ["https://${var.grafana_host}/login/generic_oauth"]
   client_roles        = ["grafana-admin"]
   keycloak_url        = var.keycloak_url
-  k8s_namespace       = var.namespaces.monitoring
+  k8s_namespace       = local.namespaces.monitoring
   # Grafana reads this Secret by name: see grafana_oauth_secret in the kube-prometheus-stack module
   k8s_secret_name = "grafana-keycloak-creds"
   secret_revision = var.grafana_keycloak_secret_revision
@@ -25,18 +25,12 @@ resource "keycloak_group_roles" "admins_grafana" {
   exhaustive = false
 }
 
-# The grant used to be made by the keycloak-client module
-moved {
-  from = module.grafana_sso.keycloak_group_roles.this["admins"]
-  to   = keycloak_group_roles.admins_grafana
-}
-
 # Checks over HTTPS that the services bootstrap installs are up (the HttpProbeFailed alert)
 locals {
   probes = {
-    keycloak = { namespace = var.namespaces.keycloak, url = "${var.keycloak_url}/realms/master/" }
-    vault    = { namespace = var.namespaces.vault, url = "https://${var.vault_host}/ui/vault/auth" }
-    grafana  = { namespace = var.namespaces.monitoring, url = "https://${var.grafana_host}/login" }
+    keycloak = { namespace = local.namespaces.keycloak, url = "${var.keycloak_url}/realms/master/" }
+    vault    = { namespace = local.namespaces.vault, url = "https://${var.vault_host}/ui/vault/auth" }
+    grafana  = { namespace = local.namespaces.monitoring, url = "https://${var.grafana_host}/login" }
   }
 }
 
@@ -48,7 +42,7 @@ resource "kubernetes_annotations" "grafana_sso_revision" {
   kind        = "Deployment"
   metadata {
     name      = "kube-prometheus-grafana"
-    namespace = var.namespaces.monitoring
+    namespace = local.namespaces.monitoring
   }
   template_annotations = {
     "omelette.gay/sso-secret-revision" = tostring(var.grafana_keycloak_secret_revision)
@@ -96,14 +90,9 @@ module "discord_webhook" {
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
   # Grafana reads this Secret by name: see discord_webhook_secret in the kube-prometheus-stack module
   k8s_secret_name          = "discord-alerting-webhook"
-  k8s_namespace            = var.namespaces.monitoring
+  k8s_namespace            = local.namespaces.monitoring
   k8s_service_account_name = "discord-alerting-webhook"
   vault_role_name          = "discord-alerting-webhook"
-}
-
-moved {
-  from = module.alertmanager_discord_webhook
-  to   = module.discord_webhook
 }
 
 # Grafana reads this only when it starts, like the webhook URL
@@ -112,7 +101,7 @@ resource "kubernetes_config_map_v1" "grafana_discord_contact_point" {
 
   metadata {
     name      = "grafana-discord-contact-point"
-    namespace = var.namespaces.monitoring
+    namespace = local.namespaces.monitoring
     labels    = { grafana_alert = "1" }
   }
 
@@ -141,7 +130,7 @@ resource "kubernetes_manifest" "alertmanager_discord" {
     kind       = "AlertmanagerConfig"
     metadata = {
       name      = "alertmanager-discord-notifier"
-      namespace = var.namespaces.monitoring
+      namespace = local.namespaces.monitoring
     }
     spec = {
       route = {
@@ -165,7 +154,7 @@ resource "kubernetes_manifest" "alertmanager_discord" {
 module "logging" {
   source = "../logging"
 
-  namespace           = var.namespaces.monitoring
+  namespace           = local.namespaces.monitoring
   storage_size        = var.loki_storage_size
   chunks_cache_memory = var.loki_chunks_cache_memory
 

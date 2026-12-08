@@ -56,7 +56,7 @@ module "example_secret" {                        # optional, once per secret
 module "example_sso" {                            # optional
   source = "../../tfmodules/keycloak-client"
 
-  keycloak_url        = "${local.keycloak_url}${local.keycloak_base_path}"
+  keycloak_url        = local.keycloak_url
   keycloak_realm      = local.keycloak_realm
   client_id           = "example-app"
   client_name         = "Example"

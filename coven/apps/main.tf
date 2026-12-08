@@ -74,7 +74,7 @@ ephemeral "vault_kv_secret_v2" "keycloak" {
 }
 
 provider "keycloak" {
-  url       = local.keycloak_url
+  url       = local.keycloak_server
   base_path = local.keycloak_base_path
   realm     = "master"
   client_id = "admin-cli"
@@ -83,8 +83,9 @@ provider "keycloak" {
 }
 
 locals {
-  keycloak_url       = "https://auth.coven.omelette.gay"
+  keycloak_server    = "https://auth.coven.omelette.gay"
   keycloak_base_path = "/auth"
+  keycloak_url       = "${local.keycloak_server}${local.keycloak_base_path}"
   keycloak_realm     = "omelette.gay"
 
   # The cert-manager ClusterIssuer for public hostnames, installed by the bootstrap stack
@@ -94,7 +95,7 @@ locals {
   coven_workload_identity_provider = "projects/211831137824/locations/global/workloadIdentityPools/coven/providers/coven-k3s"
 
   # The Longhorn recurring job that backs volumes up off-site
-  nightly_backup_job = "nightly-backup"
+  longhorn_backup_job_name = "nightly-backup"
 
   # The GCS bucket CNPG databases back up to
   backup_bucket = "coven-backups"

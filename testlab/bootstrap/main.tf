@@ -5,6 +5,12 @@ variable "keycloak_bootstrap_admin_password" {
   sensitive   = true
 }
 
+variable "keycloak_bootstrap_admin_username" {
+  description = "Username of the temporary admin Keycloak creates on a fresh cluster's first apply. Platform's first apply logs in as it, so set the same value there (e.g. with TF_VAR_keycloak_bootstrap_admin_username)"
+  type        = string
+  default     = "temp-admin"
+}
+
 terraform {
   required_version = ">= 1.11.0"
 
@@ -45,30 +51,9 @@ locals {
   keycloak_server    = "https://auth.${local.cluster_domain}"
   keycloak_base_path = "/auth"
   keycloak_url       = "${local.keycloak_server}${local.keycloak_base_path}"
-  keycloak_realm     = "omelette.gay"
-  # the temporary admin Keycloak creates on a fresh cluster, which platform's first apply logs in as
-  keycloak_bootstrap_admin_username = "temp-admin"
-
-  namespaces = {
-    monitoring       = "monitoring"
-    longhorn         = "longhorn-system"
-    cert_manager     = "cert-manager"
-    cnpg             = "cnpg-system"
-    vault            = "vault"
-    external_secrets = "external-secrets"
-    keycloak         = "keycloak"
-  }
 
   # the testlab doesn't back up
   backup_bucket = null
-
-  # The PostgreSQL image catalog, which the apps stack and self-deploying apps also reference by name
-  postgresql_image_catalog = "postgresql"
-
-  # Made by platform, used by bootstrap's services
-  longhorn_backup_job_name           = "nightly-backup"
-  longhorn_backup_credentials_secret = "gcp-backup-creds"
-  keycloak_backup_credentials_secret = "keycloak-gcp-backup-creds"
 }
 
 module "bootstrap" {
@@ -77,21 +62,11 @@ module "bootstrap" {
   cluster_domain = local.cluster_domain
   cluster_issuer = "vault"
 
-  namespaces                         = local.namespaces
-  grafana_host                       = local.grafana_host
-  vault_host                         = local.vault_host
-  keycloak_url                       = local.keycloak_url
-  keycloak_realm                     = local.keycloak_realm
-  backup_bucket                      = local.backup_bucket
-  longhorn_backup_job_name           = local.longhorn_backup_job_name
-  postgresql_image_catalog           = local.postgresql_image_catalog
-  longhorn_backup_credentials_secret = local.longhorn_backup_credentials_secret
-  keycloak_backup_credentials_secret = local.keycloak_backup_credentials_secret
-  keycloak_bootstrap_admin_username  = local.keycloak_bootstrap_admin_username
-
-  # outbound mail, which the platform stack installs
-  smtp_host = "mail.mail.svc.cluster.local"
-  smtp_port = 587
+  grafana_host                      = local.grafana_host
+  vault_host                        = local.vault_host
+  keycloak_url                      = local.keycloak_url
+  backup_bucket                     = local.backup_bucket
+  keycloak_bootstrap_admin_username = var.keycloak_bootstrap_admin_username
 
   # Keycloak's certificate comes from Vault's CA, which Grafana doesn't trust
   insecure_tls = true

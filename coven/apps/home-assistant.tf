@@ -16,7 +16,7 @@ module "home_assistant_deployment" {
 module "home_assistant_sso" {
   source = "../../tfmodules/keycloak-client"
 
-  keycloak_url        = "${local.keycloak_url}${local.keycloak_base_path}"
+  keycloak_url        = local.keycloak_url
   keycloak_realm      = local.keycloak_realm
   client_id           = "home-assistant"
   client_name         = "Home Assistant"

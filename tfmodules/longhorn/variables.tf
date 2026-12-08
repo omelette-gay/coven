@@ -32,7 +32,7 @@ variable "backup_bucket" {
 }
 
 variable "backup_credentials_secret" {
-  description = "Secret holding the credentials for backing up to GCS, which the platform stack syncs from Vault. Backups fail until it exists. Only used with a backup_bucket"
+  description = "Secret holding the credentials for backing up to GCS, which the platform stack syncs from Vault under the same name (in longhorn.tf). Backups fail until it exists. Only used with a backup_bucket"
   type        = string
-  default     = null
+  default     = "gcp-backup-creds"
 }
