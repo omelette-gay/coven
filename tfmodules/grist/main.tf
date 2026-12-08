@@ -132,6 +132,7 @@ resource "helm_release" "db" {
       version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
+        resources = { requests = { cpu = "10m", memory = "160Mi" } }
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -167,6 +168,8 @@ resource "helm_release" "db" {
       backups = {
         enabled = true
         method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "128Mi" } } }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }
@@ -204,6 +207,7 @@ module "object_store" {
   buckets                     = [local.docs_bucket]
   versioned_buckets           = [local.docs_bucket]
   storage_size                = var.documents_storage_size
+  memory_request              = "224Mi"
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
 }
 

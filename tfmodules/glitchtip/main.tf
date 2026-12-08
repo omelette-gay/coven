@@ -60,6 +60,8 @@ module "object_store" {
   namespace = kubernetes_namespace_v1.this.metadata[0].name
   buckets   = ["glitchtip"]
 
+  memory_request = "112Mi"
+
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
 }
@@ -121,6 +123,7 @@ resource "helm_release" "db" {
       version = { postgresql = local.postgresql_major }
       cluster = {
         instances = var.postgresql_instances
+        resources = { requests = { cpu = "15m", memory = "208Mi" } }
         imageCatalogRef = {
           kind = "ClusterImageCatalog"
           name = var.postgresql_image_catalog
@@ -157,6 +160,8 @@ resource "helm_release" "db" {
       backups = {
         enabled = true
         method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }

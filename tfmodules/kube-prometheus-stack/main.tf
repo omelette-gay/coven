@@ -60,6 +60,22 @@ locals {
     }
   }
 
+  # The config reloader setting covers both Prometheus's and Alertmanager's
+  resources = {
+    prometheus   = { prometheusSpec = { resources = { requests = { cpu = "70m", memory = var.prometheus_memory_request } } } }
+    alertmanager = { alertmanagerSpec = { resources = { requests = { cpu = "10m", memory = "64Mi" } } } }
+    prometheusOperator = {
+      resources                = { requests = { cpu = "10m", memory = "80Mi" } }
+      prometheusConfigReloader = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
+    }
+    grafana            = { resources = { requests = { cpu = "20m", memory = var.grafana_memory_request } } }
+    kube-state-metrics = { resources = { requests = { cpu = "20m", memory = "320Mi" } } }
+    prometheus-node-exporter = {
+      resources     = { requests = { cpu = "10m", memory = "96Mi" } }
+      kubeRBACProxy = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
+    }
+  }
+
   # Our own alert rules, one file per group in values/alerts/, named after the file
   alert_rules = {
     for file in fileset("${path.module}/values/alerts", "*.yaml") :
@@ -102,8 +118,8 @@ resource "helm_release" "kube_prometheus_stack" {
   wait    = true
   timeout = 900
 
-  # Helm merges these in order. None of them set the same keys (the Grafana file and the dashboards are both under
-  # grafana, but set different keys in it).
+  # Helm merges these in order. None of them set the same keys (some share a parent, such as the Grafana file, the
+  # dashboards and the resources all being under grafana, but they set different keys in it).
   values = [
     # the CRDs are installed separately, before Longhorn, which needs them (see the README)
     yamlencode({ crds = { enabled = false } }),
@@ -127,6 +143,7 @@ resource "helm_release" "kube_prometheus_stack" {
     }),
     file("${path.module}/values/kube-state-metrics.yaml"),
     yamlencode({ additionalPrometheusRulesMap = local.alert_rules }),
+    yamlencode(local.resources),
     yamlencode({ grafana = { dashboards = local.dashboards, dashboardProviders = local.dashboard_providers } }),
   ]
 }
@@ -146,6 +163,7 @@ resource "helm_release" "blackbox_exporter" {
       enabled     = true
       selfMonitor = { enabled = true }
     }
+    resources = { requests = { cpu = "10m", memory = "64Mi" } }
   })]
 }
 
@@ -162,5 +180,6 @@ resource "helm_release" "helm_exporter" {
   values = [yamlencode({
     serviceMonitor   = { create = true }
     grafanaDashboard = { enabled = true }
+    resources        = { requests = { cpu = "200m", memory = "416Mi" } }
   })]
 }

@@ -22,6 +22,9 @@ module "object_store" {
   storage_size = var.storage_size
   buckets      = ["loki-chunks", "loki-ruler", "loki-admin"]
 
+  memory_request = var.object_store_memory_request
+  cpu_request    = "200m"
+
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
 }
@@ -36,11 +39,25 @@ resource "helm_release" "loki" {
   wait       = true
   timeout    = 600
 
-  values = [templatefile("${path.module}/values/loki.yaml.tftpl", {
-    object_store_secret   = module.object_store.credentials_secret_name
-    object_store_endpoint = module.object_store.endpoint
-    chunks_cache_memory   = var.chunks_cache_memory
-  })]
+  values = [
+    templatefile("${path.module}/values/loki.yaml.tftpl", {
+      object_store_secret   = module.object_store.credentials_secret_name
+      object_store_endpoint = module.object_store.endpoint
+      chunks_cache_memory   = var.chunks_cache_memory
+    }),
+    # The caches' memcached containers are sized by allocatedMemory in the values file. memcachedExporter covers both
+    # caches' exporters
+    yamlencode({
+      singleBinary      = { resources = { requests = { cpu = "20m", memory = var.loki_memory_request } } }
+      sidecar           = { resources = { requests = { cpu = "10m", memory = "112Mi" } } }
+      lokiCanary        = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
+      memcachedExporter = { resources = { requests = { cpu = "10m", memory = "32Mi" } } }
+      gateway = {
+        resources = { requests = { cpu = "10m", memory = "32Mi" } }
+        metrics   = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
+      }
+    }),
+  ]
 }
 
 # Adds Loki to Grafana, through Grafana's sidecar
@@ -77,7 +94,13 @@ resource "helm_release" "alloy" {
   atomic     = true
   wait       = true
 
-  values = [file("${path.module}/values/alloy.yaml")]
+  values = [
+    file("${path.module}/values/alloy.yaml"),
+    yamlencode({
+      alloy          = { resources = { requests = { cpu = "25m", memory = var.alloy_memory_request } } }
+      configReloader = { resources = { requests = { cpu = "10m", memory = "64Mi" } } }
+    }),
+  ]
 
   depends_on = [helm_release.loki]
 }

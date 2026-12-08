@@ -65,6 +65,11 @@ resource "helm_release" "longhorn" {
     metrics = {
       serviceMonitor = { enabled = true }
     }
+    # The only requests the chart sets: Longhorn creates the CSI, engine image and instance manager pods itself. The
+    # instance managers' CPU request is the guaranteedInstanceManagerCPU setting, left at its default, and they have no
+    # memory request
+    longhornManager       = { resources = { requests = { cpu = "50m", memory = "512Mi" } } }
+    longhornGlobalManager = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
     networkPolicies = {
       metricsScrapeSources = [{
         namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = var.monitoring_namespace } }

@@ -59,6 +59,9 @@ module "kube_prometheus_stack" {
   host_aliases       = var.host_aliases
   controller_ips     = local.controller_ips
 
+  prometheus_memory_request = var.memory_requests.prometheus
+  grafana_memory_request    = var.memory_requests.grafana
+
   # Prometheus, Alertmanager and Grafana's volumes must get Longhorn's storage class, which is the default only once
   # Longhorn is installed. Grafana's ingress uses cert-manager and the HTTPS redirect.
   depends_on = [

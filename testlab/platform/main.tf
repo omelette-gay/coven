@@ -122,6 +122,12 @@ module "platform" {
   kubernetes_api_url = "https://192.168.57.100:6443"
   insecure_tls       = true
 
+  # The testlab takes far fewer logs than coven, and has only 14 GB of memory. Sized from its own usage.
+  memory_requests = {
+    loki              = "512Mi"
+    loki_object_store = "256Mi"
+    alloy             = "256Mi"
+  }
 
   # 2 after the migration rehearsal left Keycloak with different client secrets to Vault and Grafana: the first apply
   # wrote some of them and then failed (see the Keycloak certificate check in tfmodules/stack-platform/vault.tf), and

@@ -35,3 +35,24 @@ variable "vault_kubernetes_auth_backend" {
   type        = string
   default     = "kubernetes"
 }
+
+variable "loki_memory_request" {
+  description = "Memory Loki requests. The default is sized from coven; the testlab takes far fewer logs"
+  type        = string
+  default     = "992Mi"
+  nullable    = false
+}
+
+variable "object_store_memory_request" {
+  description = "Memory Loki's RustFS object store requests. The default is sized from coven"
+  type        = string
+  default     = "3328Mi"
+  nullable    = false
+}
+
+variable "alloy_memory_request" {
+  description = "Memory each node's Alloy requests. The default is sized from coven"
+  type        = string
+  default     = "864Mi"
+  nullable    = false
+}

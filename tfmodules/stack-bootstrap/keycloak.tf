@@ -2,6 +2,7 @@ module "keycloak" {
   source = "../keycloak"
 
   url                      = var.keycloak_url
+  memory_request           = var.memory_requests.keycloak
   cluster_issuer           = var.cluster_issuer
   backup_bucket            = var.backup_bucket
   postgresql_image_catalog = module.cnpg.image_catalog_name

@@ -69,6 +69,8 @@ resource "helm_release" "vault" {
         dataStorage = {
           labels = var.data_storage_labels
         }
+        # The server updates OnDelete, so a change only takes effect when Vault next restarts (and needs unsealing)
+        resources = { requests = { cpu = "20m", memory = var.memory_request } }
         standalone = {
           config = <<-EOT
             ui = true
@@ -102,6 +104,7 @@ resource "helm_release" "vault" {
     # with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft
     # rule is enough.
     injector = {
+      resources = { requests = { cpu = "10m", memory = "80Mi" } }
       affinity = {
         podAntiAffinity = {
           preferredDuringSchedulingIgnoredDuringExecution = [{

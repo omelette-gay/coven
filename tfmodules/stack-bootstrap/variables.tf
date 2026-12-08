@@ -118,3 +118,14 @@ variable "backup_bucket" {
   default     = null
 }
 
+
+variable "memory_requests" {
+  description = "Memory requests for the workloads that use much less on the testlab than on coven. Any left out use the module's default, which is sized from coven"
+  type = object({
+    prometheus = optional(string)
+    grafana    = optional(string)
+    vault      = optional(string)
+    keycloak   = optional(string)
+  })
+  default = {}
+}

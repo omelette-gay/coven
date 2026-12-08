@@ -170,3 +170,13 @@ variable "backup_bucket" {
   default     = null
 }
 
+
+variable "memory_requests" {
+  description = "Memory requests for the workloads that use much less on the testlab than on coven. Any left out use the module's default, which is sized from coven"
+  type = object({
+    loki              = optional(string)
+    loki_object_store = optional(string)
+    alloy             = optional(string)
+  })
+  default = {}
+}

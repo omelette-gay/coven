@@ -90,3 +90,17 @@ variable "vault_kubernetes_auth_backend" {
   type        = string
   default     = "kubernetes"
 }
+
+variable "memory_request" {
+  description = "Memory RustFS requests"
+  type        = string
+  default     = "128Mi"
+  nullable    = false
+}
+
+variable "cpu_request" {
+  description = "CPU RustFS requests. There's no CPU limit"
+  type        = string
+  default     = "10m"
+  nullable    = false
+}
