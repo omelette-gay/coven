@@ -67,6 +67,7 @@ module "bootstrap" {
   keycloak_url                      = local.keycloak_url
   backup_bucket                     = local.backup_bucket
   keycloak_bootstrap_admin_username = var.keycloak_bootstrap_admin_username
+  keycloak_postgresql_instances     = 1
 
   # Keycloak's certificate comes from Vault's CA, which Grafana doesn't trust
   insecure_tls = true

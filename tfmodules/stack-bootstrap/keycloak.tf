@@ -5,6 +5,7 @@ module "keycloak" {
   cluster_issuer           = var.cluster_issuer
   backup_bucket            = var.backup_bucket
   postgresql_image_catalog = module.cnpg.image_catalog_name
+  postgresql_instances     = var.keycloak_postgresql_instances
   bootstrap_admin_username = var.keycloak_bootstrap_admin_username
   bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 
