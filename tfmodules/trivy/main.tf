@@ -16,6 +16,11 @@ terraform {
 resource "kubernetes_namespace_v1" "trivy_system" {
   metadata {
     name = "trivy-system"
+    labels = {
+      # Trivy's node-collector Jobs, which check node configuration for the CIS compliance report, use the host PID
+      # namespace and mount host paths
+      "pod-security.kubernetes.io/enforce" = "privileged"
+    }
   }
 }
 

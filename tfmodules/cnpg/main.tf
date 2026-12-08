@@ -20,9 +20,8 @@ terraform {
 resource "kubernetes_namespace_v1" "cnpg" {
   metadata {
     name = var.namespace
-    # added by Helm when it made the namespace, kept so the import doesn't change it
     labels = {
-      name = var.namespace
+      "pod-security.kubernetes.io/enforce" = "baseline"
     }
   }
 }

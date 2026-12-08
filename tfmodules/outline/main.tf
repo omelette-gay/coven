@@ -51,6 +51,9 @@ locals {
 resource "kubernetes_namespace_v1" "outline" {
   metadata {
     name = var.namespace
+    labels = {
+      "pod-security.kubernetes.io/enforce" = "baseline"
+    }
   }
 }
 

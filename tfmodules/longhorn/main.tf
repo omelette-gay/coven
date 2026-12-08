@@ -16,9 +16,9 @@ terraform {
 resource "kubernetes_namespace_v1" "longhorn" {
   metadata {
     name = var.namespace
-    # added by Helm when it made the namespace, kept so the import doesn't change it
     labels = {
-      name = var.namespace
+      # Longhorn's manager, engine and CSI pods are privileged and mount host paths, to manage disks on the node
+      "pod-security.kubernetes.io/enforce" = "privileged"
     }
   }
 }

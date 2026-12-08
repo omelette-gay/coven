@@ -3,9 +3,10 @@
 resource "kubernetes_namespace_v1" "monitoring" {
   metadata {
     name = "monitoring"
-    # added by Helm when it made the namespace, kept so the import doesn't change it
     labels = {
-      name = "monitoring"
+      # node-exporter uses the host's namespaces and mounts host paths to report on the node, and Alloy mounts host
+      # paths to read pod logs
+      "pod-security.kubernetes.io/enforce" = "privileged"
     }
   }
 }

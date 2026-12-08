@@ -65,6 +65,10 @@ locals {
 resource "kubernetes_namespace_v1" "grist" {
   metadata {
     name = var.namespace
+    labels = {
+      # Grist's sandbox (gVisor) needs SYS_PTRACE, which `baseline` doesn't allow
+      "pod-security.kubernetes.io/enforce" = "privileged"
+    }
   }
 }
 

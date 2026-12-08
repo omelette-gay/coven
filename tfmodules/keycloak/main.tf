@@ -22,9 +22,8 @@ locals {
 resource "kubernetes_namespace_v1" "keycloak" {
   metadata {
     name = var.namespace
-    # set by Ansible on coven, kept so the import doesn't change it
     labels = {
-      name = var.namespace
+      "pod-security.kubernetes.io/enforce" = "baseline"
     }
   }
 }
