@@ -139,8 +139,9 @@ variable "grafana_oauth_secret" {
 }
 
 variable "discord_webhook_secret" {
-  description = "Secret holding the Discord webhook URL, which the platform stack makes where Discord alerts are on"
+  description = "Secret holding the Discord webhook URL, which the platform stack makes where Discord alerts are on. Must match the platform stack's discord_webhook_secret"
   type        = string
+  default     = "discord-alerting-webhook"
 }
 
 variable "postgresql_image_catalog" {
