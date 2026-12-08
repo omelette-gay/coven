@@ -140,7 +140,8 @@ resource "helm_release" "minecraft" {
       }
 
       mcbackup = {
-        enabled = var.backups_enabled
+        enabled   = var.backups_enabled
+        resources = { requests = { cpu = "10m", memory = "288Mi" } }
         image = {
           tag = local.backup_image_tag
         }

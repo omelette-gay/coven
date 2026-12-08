@@ -37,6 +37,7 @@ resource "helm_release" "cnpg" {
   wait       = true
 
   values = [yamlencode({
+    resources = { requests = { cpu = "10m", memory = "112Mi" } }
     monitoring = {
       podMonitorEnabled = true
       grafanaDashboard  = { create = true }
@@ -108,6 +109,10 @@ resource "helm_release" "plugin_barman_cloud" {
   version    = "0.9.0"
   atomic     = true
   wait       = true
+
+  values = [yamlencode({
+    resources = { requests = { cpu = "10m", memory = "64Mi" } }
+  })]
 
   depends_on = [helm_release.cnpg]
 }

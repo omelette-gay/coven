@@ -330,9 +330,12 @@ resource "helm_release" "this" {
         enabled = true
       }
 
+      # The chart's default requests are well above what Valkey uses; its default limits stay
       valkey = {
+        resources = { requests = { cpu = "10m", memory = "32Mi" } }
         metrics = {
-          enabled = true
+          enabled  = true
+          exporter = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
           serviceMonitor = {
             enabled = true
           }

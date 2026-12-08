@@ -320,8 +320,7 @@ resource "helm_release" "outline" {
               )
 
               resources = {
-                requests = { cpu = "100m", memory = "512Mi" }
-                limits   = { memory = "1536Mi" }
+                requests = { cpu = "15m", memory = "384Mi" }
               }
 
               # Keep serving while Traefik stops routing to the pod, so a rolling update doesn't drop requests

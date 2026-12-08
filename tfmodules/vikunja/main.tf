@@ -228,6 +228,8 @@ resource "helm_release" "this" {
 
         hostAliases = var.host_aliases
 
+        resources = { requests = { cpu = "10m", memory = "144Mi" } }
+
         # Run in the same location as the database's primary, so queries don't cross the link between the nodes. Only
         # checked at scheduling, so after a failover Vikunja stays put until it next restarts
         affinity = {

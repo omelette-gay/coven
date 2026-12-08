@@ -350,10 +350,10 @@ resource "helm_release" "grist" {
                 }
               )
 
-              # About 450Mi with a few documents open, as each open document has its own sandboxed Python process. The
-              # limit stops a runaway formula taking memory from the rest of the node
+              # Each open document has its own sandboxed Python process. The limit stops a runaway formula taking memory
+              # from the rest of the node, as it runs code users supply (see docs/cluster-overview.md#resource-requests)
               resources = {
-                requests = { cpu = "100m", memory = "512Mi" }
+                requests = { cpu = "20m", memory = "480Mi" }
                 limits   = { memory = "2Gi" }
               }
 

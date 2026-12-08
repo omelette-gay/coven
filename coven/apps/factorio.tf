@@ -14,7 +14,7 @@ module "girlsclub_factorio" {
   password_protected = true
 
   required_node_labels        = local.game_server_node
-  memory                      = "3Gi"
+  memory                      = "3.5Gi"
   disk_size                   = "2Gi"
   longhorn_recurring_job_name = local.longhorn_backup_job_name
 }
