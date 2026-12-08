@@ -15,9 +15,9 @@ variable "storage_size" {
 }
 
 variable "chunks_cache_memory" {
-  description = "Memory for Loki's chunks cache, in MB"
+  description = "Memory for Loki's chunks cache, in MB. memcached requests all of it and fills it"
   type        = number
-  default     = 4096
+  default     = 1024
   validation {
     condition     = var.chunks_cache_memory > 0 && floor(var.chunks_cache_memory) == var.chunks_cache_memory
     error_message = "chunks_cache_memory must be a whole number of MB."

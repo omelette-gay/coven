@@ -100,20 +100,19 @@ resource "helm_release" "this" {
 
       existingConfigSecret = module.secret_store.k8s_secret_name != null ? module.secret_store.k8s_secret_name : ""
 
-      affinity = length(var.preferred_node_labels) > 0 ? {
+      affinity = length(var.required_node_labels) > 0 ? {
         nodeAffinity = {
-          preferredDuringSchedulingIgnoredDuringExecution = [
-            {
-              weight = 100
-              preference = {
-                matchExpressions = [for key, value in var.preferred_node_labels : {
+          requiredDuringSchedulingIgnoredDuringExecution = {
+            nodeSelectorTerms = [
+              {
+                matchExpressions = [for key, value in var.required_node_labels : {
                   key      = key
                   operator = "In"
                   values   = [value]
                 }]
               }
-            }
-          ]
+            ]
+          }
         }
       } : {}
     })

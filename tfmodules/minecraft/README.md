@@ -8,5 +8,5 @@ Deploys a Minecraft server, with optional world backups and an optional SRV reco
   volume up off-site.
   The backup sidecar's RCON password is generated and kept in Vault (`minecraft/<server_id>/rcon`), and synced into the
   `<server_id>-rcon-password` Secret by External Secrets Operator, so it isn't in Terraform state.
-- Set `preferred_node_labels` to `{ "coven.omelette.gay/location" = "xdc" }` to keep the server on strix, where the
+- Set `required_node_labels` to `{ "coven.omelette.gay/location" = "xdc" }` to keep the server on strix, where the
   public IP is.

@@ -217,6 +217,13 @@ resource "helm_release" "this" {
 
   values = [
     yamlencode({
+      # The web pod used up to 469Mi against the chart's 512Mi limit. Keep a memory limit, as GlitchTip sizes its
+      # symbolication cache from it, but drop the CPU limit (see docs/cluster-overview.md#resource-requests)
+      resources = {
+        requests = { cpu = "10m", memory = "544Mi" }
+        limits   = { cpu = null, memory = "1Gi" }
+      }
+
       glitchtip = {
         existingSecret = module.secret_key.k8s_secret_name
         domain         = "https://${var.host}"

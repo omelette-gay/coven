@@ -122,7 +122,6 @@ module "platform" {
   kubernetes_api_url = "https://192.168.57.100:6443"
   insecure_tls       = true
 
-  loki_chunks_cache_memory = 1024
 
   # 2 after the migration rehearsal left Keycloak with different client secrets to Vault and Grafana: the first apply
   # wrote some of them and then failed (see the Keycloak certificate check in tfmodules/stack-platform/vault.tf), and

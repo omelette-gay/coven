@@ -114,6 +114,9 @@ There's no test suite. Before proposing a change:
   unless it uses write-only arguments or ephemeral resources itself (1.11, with a comment). Name resources after what
   they are (e.g. `helm_release.keycloak`); older modules use `this`, which can stay. Every `helm_release` sets
   `atomic = true`.
+- Give every container CPU and memory requests sized from observed usage, with no CPU limit and normally no memory
+  limit, and check the node it runs on has room (see
+  [resource requests](./cluster-overview.md#resource-requests)).
 - Renovate bundles updates using explicit lists in `.github/renovate.json`. When adding an app, add its charts and
   images to the Apps rules, and follow [ADR 004](./adr/004-bundle-renovate-updates-weekly.md) to decide whether a new
   chart or image belongs in a bundle or needs its own pull request.

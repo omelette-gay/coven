@@ -128,9 +128,9 @@ variable "loki_storage_size" {
 }
 
 variable "loki_chunks_cache_memory" {
-  description = "Memory for Loki's chunks cache, in MB"
+  description = "Memory for Loki's chunks cache, in MB. memcached requests all of it and fills it"
   type        = number
-  default     = 4096
+  default     = 1024
 }
 
 variable "dns_zone" {

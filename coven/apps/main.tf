@@ -113,6 +113,7 @@ locals {
     path = "/probe"
   }
 
-  # Game servers need a datacentre IP, so prefer running them on the xdc node
-  game_server_preferred_node = { "coven.omelette.gay/location" = "xdc" }
+  # Game servers are reached through strix's load balancer IP, so run them on the xdc node. A requirement rather than
+  # a preference, so they come back to strix after a drain instead of staying on grimhilde
+  game_server_node = { "coven.omelette.gay/location" = "xdc" }
 }

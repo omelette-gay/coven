@@ -35,3 +35,9 @@ prometheus:
           resources:
             requests:
               storage: 20Gi
+
+defaultRules:
+  disabled:
+    # Fires whenever everything's requests wouldn't fit after losing the biggest node, which on coven is always: strix
+    # has twice grimhilde's memory. See docs/cluster-overview.md#resource-requests.
+    KubeMemoryOvercommit: true

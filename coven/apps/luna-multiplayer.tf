@@ -7,7 +7,7 @@ module "luna_multiplayer_girlsclub" {
   # No hostname, so no web ingress: the web server only returns the server's status as JSON, and we've never used it
 
   longhorn_recurring_job_name = local.longhorn_backup_job_name
-  preferred_node_labels       = local.game_server_preferred_node
+  required_node_labels        = local.game_server_node
 
   config = {
     # {{ .server_password }} is an External Secrets template, filled in from Vault
