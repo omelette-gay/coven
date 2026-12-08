@@ -196,8 +196,9 @@ variable "keycloak_backup_credentials_secret" {
 }
 
 variable "grafana_oauth_secret" {
-  description = "Secret to write Grafana's Keycloak client into. The bootstrap stack points Grafana at it"
+  description = "Secret to write Grafana's Keycloak client into. The bootstrap stack points Grafana at it, so this must match its grafana_oauth_secret"
   type        = string
+  default     = "grafana-keycloak-creds"
 }
 
 variable "discord_webhook_secret" {

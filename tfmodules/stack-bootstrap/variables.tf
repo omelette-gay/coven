@@ -134,8 +134,9 @@ variable "keycloak_backup_credentials_secret" {
 }
 
 variable "grafana_oauth_secret" {
-  description = "Secret holding Grafana's Keycloak client, which the platform stack makes"
+  description = "Secret holding Grafana's Keycloak client, which the platform stack makes. Must match the platform stack's grafana_oauth_secret"
   type        = string
+  default     = "grafana-keycloak-creds"
 }
 
 variable "discord_webhook_secret" {
