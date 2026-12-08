@@ -55,7 +55,6 @@ Everything runs against the nodes themselves, as root:
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
 - `xanmanning.k3s` - installs and configures k3s, at the version pinned in `plays/configure-hosts.yml`
-  ([ADR 011](./adr/011-pin-k3s-and-follow-its-stable-channel-with-renovate.md))
 - `omelette.storage` - iSCSI tools needed by Longhorn
 
 ### What Terraform manages
@@ -359,8 +358,7 @@ These are worth knowing about as they can explain alerts and restarts:
   External Secrets Operator then syncs them into k8s.
 - **Renovate** raises PRs for new chart, provider and Ansible collection versions, and for k3s when its stable channel
   moves on; once merged these deploy straight away. A k3s PR upgrades Kubernetes and everything k3s packages (Traefik,
-  CoreDNS, helm-controller), so read its release notes and open issues first
-  ([ADR 011](./adr/011-pin-k3s-and-follow-its-stable-channel-with-renovate.md)).
+  CoreDNS, helm-controller), so read its release notes and open issues first.
 
 ## Testlab
 

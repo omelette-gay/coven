@@ -250,7 +250,7 @@
       ]
     },
     {
-      "description": "k3s follows its stable channel, and each upgrade gets its own pull request (see ADR 011). k3s versions look like v1.37.3+k3s1, where the number after k3s is a rebuild of the same Kubernetes release",
+      "description": "k3s follows its stable channel, which lags new releases and moves on one Kubernetes minor version at a time (k3s can't skip one), and each upgrade gets its own pull request. k3s versions look like v1.37.3+k3s1, where the number after k3s is a rebuild of the same Kubernetes release",
       "matchDatasources": [
         "custom.k3s-stable"
       ],
