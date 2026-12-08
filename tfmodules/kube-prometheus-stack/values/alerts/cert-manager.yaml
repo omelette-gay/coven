@@ -14,18 +14,20 @@ groups:
           severity: critical
   - name: certificates
     rules:
-      - alert: CertManagerCertExpirySoon
+      # Alerts when renewal is late, rather than at a fixed time before expiry, so it suits every certificate's lifetime.
+      # Let's Encrypt certificates renew 30 days before expiry, but barman-cloud's only 15, so a fixed threshold either
+      # fired for every barman-cloud renewal or would be too late for Let's Encrypt. The renewal time is 0 for a few
+      # minutes while a certificate is first issued, so that's ignored
+      - alert: CertManagerCertRenewalOverdue
         annotations:
-          description: The domain that this cert covers will be unavailable after {{ $value
-            | humanizeDuration }}. Clients using endpoints that this cert protects will
-            start to fail in {{ $value | humanizeDuration }}.
-          runbook_url: https://github.com/imusmanmalik/cert-manager-mixin/blob/main/RUNBOOK.md#certmanagercertexpirysoon
-          summary: The cert `{{ $labels.name }}` is {{ $value | humanizeDuration }} from
-            expiry, it should have renewed over a week ago.
+          description: cert-manager should have renewed the cert `{{ $labels.name }}` (namespace {{
+            $labels.exported_namespace }}) {{ $value | humanizeDuration }} ago. Check its CertificateRequest and
+            cert-manager's logs. It will expire if renewal keeps failing.
+          summary: The cert `{{ $labels.name }}` is overdue for renewal.
         expr: |
-          avg by (exported_namespace, namespace, name) (
-            certmanager_certificate_expiration_timestamp_seconds - time()
-          ) < (21 * 24 * 3600) # 21 days in seconds
+          max by (exported_namespace, namespace, name) (
+            time() - (certmanager_certificate_renewal_timestamp_seconds > 0)
+          ) > 0
         for: 1h
         labels:
           severity: warning
