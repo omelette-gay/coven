@@ -8,8 +8,9 @@ Called by the bootstrap stack.
 
 The chart's values are split by section in [values/](./values/): Grafana, Prometheus, node-exporter, Alertmanager and
 kube-state-metrics each have a file, and the k3s components (API server, kubelet, controller manager, scheduler, proxy
-and DNS) are in `main.tf`, as they share a list of metrics to drop. Helm merges them in order, and no two set the same
-key.
+and DNS) are in `main.tf`, as they share a list of metrics to drop. Alerts and dashboards have folders of their own
+(below). Helm merges them in order, and no two set the same key (the Grafana file and the dashboards both set keys under
+`grafana`, but different ones).
 
 ## Alerts
 
@@ -17,6 +18,15 @@ Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule
 `PrometheusRule` spec (`groups: [...]`), and its name (without `.yaml`) becomes the group's key in
 `additionalPrometheusRulesMap`. To add alerts, add a file. Alerts that come with a chart, such as Loki's, stay in that
 chart.
+
+## Dashboards
+
+Dashboards that Grafana downloads (from grafana.com by `gnetId`, or by `url`) are in
+[values/dashboards/](./values/dashboards/), grouped into files by what they're for. Each file is a map of dashboards in
+the Grafana chart's `dashboards` format, and `main.tf` makes a dashboard provider for each file, named after it (without
+`.yaml`). The dashboards all appear in Grafana's General folder. To add a dashboard, add it to a file, or add a file.
+Dashboards that come with a chart, or that an app ships as a labelled ConfigMap, are loaded by Grafana's sidecar instead
+(see Grafana below).
 
 ## CRDs
 

@@ -65,6 +65,30 @@ locals {
     for file in fileset("${path.module}/values/alerts", "*.yaml") :
     trimsuffix(file, ".yaml") => yamldecode(file("${path.module}/values/alerts/${file}"))
   }
+
+  # Grafana dashboards to download, grouped into files in values/dashboards/, each named after its file
+  dashboards = {
+    for file in fileset("${path.module}/values/dashboards", "*.yaml") :
+    trimsuffix(file, ".yaml") => yamldecode(file("${path.module}/values/dashboards/${file}"))
+  }
+
+  # Grafana loads each file's dashboards through a provider of its own. They all go in Grafana's General folder.
+  dashboard_providers = {
+    "dashboardproviders.yaml" = {
+      apiVersion = 1
+      providers = [
+        for group in sort(keys(local.dashboards)) : {
+          name            = group
+          orgId           = 1
+          folder          = ""
+          type            = "file"
+          disableDeletion = false
+          editable        = true
+          options         = { path = "/var/lib/grafana/dashboards/${group}" }
+        }
+      ]
+    }
+  }
 }
 
 resource "helm_release" "kube_prometheus_stack" {
@@ -78,7 +102,8 @@ resource "helm_release" "kube_prometheus_stack" {
   wait    = true
   timeout = 900
 
-  # Helm merges these in order. None of them set the same keys.
+  # Helm merges these in order. None of them set the same keys (the Grafana file and the dashboards are both under
+  # grafana, but set different keys in it).
   values = [
     # the CRDs are installed separately, before Longhorn, which needs them (see the README)
     yamlencode({ crds = { enabled = false } }),
@@ -102,6 +127,7 @@ resource "helm_release" "kube_prometheus_stack" {
     }),
     file("${path.module}/values/kube-state-metrics.yaml"),
     yamlencode({ additionalPrometheusRulesMap = local.alert_rules }),
+    yamlencode({ grafana = { dashboards = local.dashboards, dashboardProviders = local.dashboard_providers } }),
   ]
 }
 

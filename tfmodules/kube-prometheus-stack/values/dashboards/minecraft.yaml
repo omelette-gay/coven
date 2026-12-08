@@ -1,0 +1,6 @@
+minecraft-server:
+  url: https://raw.githubusercontent.com/sladkoff/minecraft-prometheus-exporter/master/dashboards/minecraft-server-dashboard.json
+  datasource: Prometheus
+minecraft-players:
+  url: https://raw.githubusercontent.com/sladkoff/minecraft-prometheus-exporter/master/dashboards/minecraft-players-dashboard.json
+  datasource: Prometheus
