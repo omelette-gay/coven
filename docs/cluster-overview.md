@@ -32,7 +32,7 @@ Ansible configures the hosts, and Terraform everything on the cluster (see
 | Layer                                  | Tool          | Where                                                                  |
 |----------------------------------------|---------------|------------------------------------------------------------------------|
 | Host OS configuration                  | Ansible       | [plays/configure-hosts.yml](../plays/configure-hosts.yml)              |
-| k3s installation                       | Ansible       | `xanmanning.k3s` role (external, see [requirements.yml](../requirements.yml)) |
+| k3s installation                       | Ansible       | `xanmanning.k3s` role (external, see [requirements.yml](../requirements.yml)), at the version pinned in [plays/configure-hosts.yml](../plays/configure-hosts.yml) |
 | Operators and base services (Longhorn, monitoring, cert-manager, CNPG, Vault, ESO, Keycloak) | Terraform | `coven/bootstrap/`, using [tfmodules/stack-bootstrap/](../tfmodules/stack-bootstrap/) |
 | Vault and Keycloak configuration, and services apps depend on | Terraform | `coven/platform/`, using [tfmodules/stack-platform/](../tfmodules/stack-platform/) |
 | Apps                                   | Terraform     | `coven/apps/`, using modules in [tfmodules/](../tfmodules/)            |
@@ -54,7 +54,8 @@ Everything runs against the nodes themselves, as root:
   textfile exporter for handshake metrics
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
-- `xanmanning.k3s` - installs and configures k3s
+- `xanmanning.k3s` - installs and configures k3s, at the version pinned in `plays/configure-hosts.yml`
+  ([ADR 011](./adr/011-pin-k3s-and-follow-its-stable-channel-with-renovate.md))
 - `omelette.storage` - iSCSI tools needed by Longhorn
 
 ### What Terraform manages
@@ -356,8 +357,10 @@ These are worth knowing about as they can explain alerts and restarts:
   minutes of random delay), and kept for 14 days.
 - **Backup service account keys** are rotated every 30 days by Terraform, which rewrites the secrets in Vault; the
   External Secrets Operator then syncs them into k8s.
-- **Renovate** raises PRs for new chart, provider and Ansible collection versions; once merged these deploy
-  straight away.
+- **Renovate** raises PRs for new chart, provider and Ansible collection versions, and for k3s when its stable channel
+  moves on; once merged these deploy straight away. A k3s PR upgrades Kubernetes and everything k3s packages (Traefik,
+  CoreDNS, helm-controller), so read its release notes and open issues first
+  ([ADR 011](./adr/011-pin-k3s-and-follow-its-stable-channel-with-renovate.md)).
 
 ## Testlab
 
