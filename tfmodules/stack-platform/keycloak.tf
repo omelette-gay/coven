@@ -80,7 +80,7 @@ module "keycloak_backup_credentials" {
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
   # Keycloak's database reads this Secret by name: see backup_credentials_secret in the keycloak module
   k8s_secret_name          = "keycloak-gcp-backup-creds"
-  k8s_namespace            = var.namespaces.keycloak
+  k8s_namespace            = local.namespaces.keycloak
   k8s_service_account_name = "keycloak-gcp-backup-creds"
   vault_role_name          = "keycloak-gcp-backup-creds"
 }

@@ -8,7 +8,7 @@ module "longhorn_backup_credentials" {
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
   # Longhorn reads this Secret by name: see backup_credentials_secret in the longhorn module
   k8s_secret_name          = "gcp-backup-creds"
-  k8s_namespace            = var.namespaces.longhorn
+  k8s_namespace            = local.namespaces.longhorn
   k8s_service_account_name = "longhorn-gcp-backup-creds"
   vault_role_name          = "longhorn-gcp-backup-creds"
 }
@@ -21,8 +21,8 @@ resource "kubernetes_manifest" "longhorn_backup_job" {
     apiVersion = "longhorn.io/v1beta2"
     kind       = "RecurringJob"
     metadata = {
-      name      = var.longhorn_backup_job_name
-      namespace = var.namespaces.longhorn
+      name      = local.longhorn_backup_job_name
+      namespace = local.namespaces.longhorn
     }
     spec = {
       cron        = "30 7,19 * * *"
@@ -44,7 +44,7 @@ resource "kubernetes_manifest" "longhorn_snapshot_job" {
     kind       = "RecurringJob"
     metadata = {
       name      = "daily-snapshot"
-      namespace = var.namespaces.longhorn
+      namespace = local.namespaces.longhorn
     }
     spec = {
       cron        = "0 3 * * *"

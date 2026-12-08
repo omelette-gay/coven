@@ -6,11 +6,11 @@ module "glitchtip" {
   keycloak_url             = var.keycloak_url
   keycloak_secret_revision = var.glitchtip_keycloak_secret_revision
   postgresql_instances     = var.glitchtip_postgresql_instances
-  postgresql_image_catalog = var.postgresql_image_catalog
+  postgresql_image_catalog = local.postgresql_image_catalog
 
   # backed up only where there's a backup bucket, like Keycloak
   backup_bucket               = var.backup_bucket
-  longhorn_recurring_job_name = var.backup_bucket != null ? var.longhorn_backup_job_name : null
+  longhorn_recurring_job_name = var.backup_bucket != null ? local.longhorn_backup_job_name : null
   sender_email                = var.glitchtip_sender_email
   keycloak_realm              = keycloak_realm.omelette_gay.realm
   smtp_host                   = module.outbound_mail.smtp_host

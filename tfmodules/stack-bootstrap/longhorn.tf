@@ -1,7 +1,7 @@
 module "longhorn" {
   source = "../longhorn"
 
-  namespace     = var.namespaces.longhorn
+  namespace     = local.namespaces.longhorn
   backup_bucket = var.backup_bucket
 
   monitoring_namespace         = kubernetes_namespace_v1.monitoring.metadata[0].name

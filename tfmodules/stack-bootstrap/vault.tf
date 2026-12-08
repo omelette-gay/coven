@@ -1,7 +1,7 @@
 module "vault" {
   source = "../vault"
 
-  namespace           = var.namespaces.vault
+  namespace           = local.namespaces.vault
   host                = var.vault_host
   cluster_issuer      = var.cluster_issuer
   data_storage_labels = local.longhorn_backup_labels

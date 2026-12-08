@@ -26,19 +26,9 @@ variable "keycloak_url" {
 }
 
 variable "keycloak_realm" {
-  description = "Name of the Keycloak realm everyone logs in to apps with, which this stack makes"
+  description = "Name of the Keycloak realm everyone logs in to apps with, which this stack makes. The bootstrap stack's keycloak_realm must match"
   type        = string
-}
-
-variable "namespaces" {
-  description = "Namespaces of the services the bootstrap stack installs"
-  type = object({
-    monitoring   = string
-    longhorn     = string
-    cert_manager = string
-    vault        = string
-    keycloak     = string
-  })
+  default     = "omelette.gay"
 }
 
 variable "grafana_host" {
@@ -180,12 +170,3 @@ variable "backup_bucket" {
   default     = null
 }
 
-variable "longhorn_backup_job_name" {
-  description = "Name of the Longhorn recurring job that backs labelled volumes up off-site. The bootstrap stack labels Vault's volume for it"
-  type        = string
-}
-
-variable "postgresql_image_catalog" {
-  description = "Name of the ClusterImageCatalog PostgreSQL clusters take their image from, which the bootstrap stack makes (see ADR 009)"
-  type        = string
-}

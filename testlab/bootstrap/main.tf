@@ -45,28 +45,11 @@ locals {
   keycloak_server    = "https://auth.${local.cluster_domain}"
   keycloak_base_path = "/auth"
   keycloak_url       = "${local.keycloak_server}${local.keycloak_base_path}"
-  keycloak_realm     = "omelette.gay"
   # the temporary admin Keycloak creates on a fresh cluster, which platform's first apply logs in as
   keycloak_bootstrap_admin_username = "temp-admin"
 
-  namespaces = {
-    monitoring       = "monitoring"
-    longhorn         = "longhorn-system"
-    cert_manager     = "cert-manager"
-    cnpg             = "cnpg-system"
-    vault            = "vault"
-    external_secrets = "external-secrets"
-    keycloak         = "keycloak"
-  }
-
   # the testlab doesn't back up
   backup_bucket = null
-
-  # The PostgreSQL image catalog, which the apps stack and self-deploying apps also reference by name
-  postgresql_image_catalog = "postgresql"
-
-  # Made by platform, used by bootstrap's services
-  longhorn_backup_job_name = "nightly-backup"
 }
 
 module "bootstrap" {
@@ -75,19 +58,11 @@ module "bootstrap" {
   cluster_domain = local.cluster_domain
   cluster_issuer = "vault"
 
-  namespaces                        = local.namespaces
   grafana_host                      = local.grafana_host
   vault_host                        = local.vault_host
   keycloak_url                      = local.keycloak_url
-  keycloak_realm                    = local.keycloak_realm
   backup_bucket                     = local.backup_bucket
-  longhorn_backup_job_name          = local.longhorn_backup_job_name
-  postgresql_image_catalog          = local.postgresql_image_catalog
   keycloak_bootstrap_admin_username = local.keycloak_bootstrap_admin_username
-
-  # outbound mail, which the platform stack installs
-  smtp_host = "mail.mail.svc.cluster.local"
-  smtp_port = 587
 
   # Keycloak's certificate comes from Vault's CA, which Grafana doesn't trust
   insecure_tls = true
