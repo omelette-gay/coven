@@ -73,13 +73,3 @@ resource "helm_release" "longhorn" {
     }
   })]
 }
-
-# k3s's local-path storage class is now disabled by the Ansible inventory, which deletes it, so stop managing its
-# annotation without touching the class, whichever runs first.
-removed {
-  from = kubernetes_annotations.local_path_not_default
-
-  lifecycle {
-    destroy = false
-  }
-}
