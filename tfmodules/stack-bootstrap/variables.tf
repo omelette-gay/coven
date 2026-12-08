@@ -133,18 +133,6 @@ variable "keycloak_backup_credentials_secret" {
   type        = string
 }
 
-variable "grafana_oauth_secret" {
-  description = "Secret holding Grafana's Keycloak client, which the platform stack makes. Must match the platform stack's grafana_oauth_secret"
-  type        = string
-  default     = "grafana-keycloak-creds"
-}
-
-variable "discord_webhook_secret" {
-  description = "Secret holding the Discord webhook URL, which the platform stack makes where Discord alerts are on. Must match the platform stack's discord_webhook_secret"
-  type        = string
-  default     = "discord-alerting-webhook"
-}
-
 variable "postgresql_image_catalog" {
   description = "Name of the ClusterImageCatalog every PostgreSQL cluster takes its image from (see ADR 009). The cnpg module makes it, and the apps stack and self-deploying apps reference it by this name"
   type        = string

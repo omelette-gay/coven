@@ -195,18 +195,6 @@ variable "keycloak_backup_credentials_secret" {
   type        = string
 }
 
-variable "grafana_oauth_secret" {
-  description = "Secret to write Grafana's Keycloak client into. The bootstrap stack points Grafana at it, so this must match its grafana_oauth_secret"
-  type        = string
-  default     = "grafana-keycloak-creds"
-}
-
-variable "discord_webhook_secret" {
-  description = "Secret to write the Discord webhook URL into, where Discord alerts are on. The bootstrap stack gives it to Grafana, so this must match its discord_webhook_secret"
-  type        = string
-  default     = "discord-alerting-webhook"
-}
-
 variable "postgresql_image_catalog" {
   description = "Name of the ClusterImageCatalog PostgreSQL clusters take their image from, which the bootstrap stack makes (see ADR 009)"
   type        = string

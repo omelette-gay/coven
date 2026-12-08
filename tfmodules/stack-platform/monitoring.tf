@@ -12,8 +12,9 @@ module "grafana_sso" {
   client_roles        = ["grafana-admin"]
   keycloak_url        = var.keycloak_url
   k8s_namespace       = var.namespaces.monitoring
-  k8s_secret_name     = var.grafana_oauth_secret
-  secret_revision     = var.grafana_keycloak_secret_revision
+  # Grafana reads this Secret by name: see grafana_oauth_secret in the kube-prometheus-stack module
+  k8s_secret_name = "grafana-keycloak-creds"
+  secret_revision = var.grafana_keycloak_secret_revision
 }
 
 # Not exhaustive, as the apps stack's sso-groups.tf manages the full list of the group's roles (see docs/sso.md)
@@ -93,10 +94,11 @@ module "discord_webhook" {
   vault_secret_name             = "gitops/grafana-discord-notifier"
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
-  k8s_secret_name               = var.discord_webhook_secret
-  k8s_namespace                 = var.namespaces.monitoring
-  k8s_service_account_name      = "discord-alerting-webhook"
-  vault_role_name               = "discord-alerting-webhook"
+  # Grafana reads this Secret by name: see discord_webhook_secret in the kube-prometheus-stack module
+  k8s_secret_name          = "discord-alerting-webhook"
+  k8s_namespace            = var.namespaces.monitoring
+  k8s_service_account_name = "discord-alerting-webhook"
+  vault_role_name          = "discord-alerting-webhook"
 }
 
 moved {
