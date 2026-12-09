@@ -40,7 +40,7 @@ resource "helm_release" "this_is_fine" {
   namespace  = var.namespace
   repository = "oci://ghcr.io/omelette-gay/charts"
   chart      = "this-is-fine"
-  version    = "0.2.0"
+  version    = "1.0.0"
   atomic     = true
   wait       = true
 
