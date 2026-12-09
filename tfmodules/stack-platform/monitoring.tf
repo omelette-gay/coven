@@ -134,6 +134,8 @@ resource "kubernetes_manifest" "alertmanager_discord" {
     }
     spec = {
       route = {
+        # Watchdog always fires: it goes to this-is-fine instead, as its heartbeat (see below)
+        matchers       = [{ name = "alertname", value = "Watchdog", matchType = "!=" }]
         groupBy        = ["namespace", "alertname"]
         receiver       = "discord-receiver"
         repeatInterval = "7d"
@@ -149,6 +151,20 @@ resource "kubernetes_manifest" "alertmanager_discord" {
       }]
     }
   }
+}
+
+# A dead man's switch for the alerting chain: posts to Discord when Alertmanager's Watchdog heartbeats stop
+module "this_is_fine" {
+  source = "../this-is-fine"
+  count  = var.dead_mans_switch == null ? 0 : 1
+
+  namespace              = local.namespaces.monitoring
+  source_name            = var.dead_mans_switch.source_name
+  required_node_labels   = var.dead_mans_switch.node_labels
+  discord_webhook_secret = { name = module.discord_webhook[0].k8s_secret_name, key = "webhook_url" }
+
+  vault_kv_mountpoint           = local.vault.kv_mountpoint
+  vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
 }
 
 module "logging" {

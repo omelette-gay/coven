@@ -1,0 +1,25 @@
+# this-is-fine, the dead man's switch on grimhilde that posts to Discord when Alertmanager's Watchdog heartbeats stop
+# (see tfmodules/this-is-fine). It posts directly, so these only cover it not being able to do that. When the WireGuard
+# link is down, Prometheus can't scrape it either, and WireguardPeerDown says why.
+groups:
+  - name: this-is-fine
+    rules:
+      - alert: ThisIsFineDown
+        annotations:
+          description: |-
+            Prometheus can't scrape this-is-fine, so nothing would notice if Alertmanager stopped sending alerts.
+            See docs/diagnosing-issues.md#thisisfinedown.
+          summary: The dead man's switch, this-is-fine, is down
+        labels:
+          severity: warning
+        expr: up{job="this-is-fine", namespace="monitoring"} == 0
+        for: 10m
+      - alert: ThisIsFineNotificationFailed
+        annotations:
+          description: |-
+            this-is-fine couldn't post to Discord, so a message about the Watchdog heartbeats may not have arrived. Its
+            logs say why. See docs/diagnosing-issues.md#thisisfinenotificationfailed.
+          summary: The dead man's switch, this-is-fine, couldn't post to Discord
+        labels:
+          severity: warning
+        expr: increase(this_is_fine_notification_failures_total{job="this-is-fine", namespace="monitoring"}[15m]) > 0
