@@ -387,6 +387,10 @@ separate updates and rebases. Before approving, from the run's page (**Review de
 
 ### Plan output
 
+Plans run on the pull request merged with `main`, so `tfplan.yml` first waits for any deploy of `main` to finish.
+Otherwise a merge that's still deploying shows up in every plan. After an hour it plans anyway, with a warning. A plan
+made before a merge doesn't include it until the pull request is updated.
+
 Plans are public, as they're posted on pull requests. The plan job writes the plan to a file rather than the log, and
 scans it with a pinned gitleaks. If gitleaks finds anything, only the changed resource addresses and actions are posted,
 and the job fails: look at the plan locally (`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
