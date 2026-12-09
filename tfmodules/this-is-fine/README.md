@@ -20,4 +20,5 @@ if it crashes, but nothing can reschedule it or change its config until strix is
 - Prometheus scrapes it through the chart's ServiceMonitor. Its alerts are in the kube-prometheus-stack module's
   `values/alerts/this-is-fine.yaml`.
 
+Why we run our own rather than a hosted service: [ADR 011](../../docs/adr/011-watch-alerting-with-our-own-dead-mans-switch-on-grimhilde.md).
 See [docs/diagnosing-issues.md](../../docs/diagnosing-issues.md) for what to do when it posts.

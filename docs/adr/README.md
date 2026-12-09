@@ -71,3 +71,4 @@ What we gain, what we give up, and what we'll need to watch for.
 | [008](./008-put-an-oauth-gateway-in-front-of-vikunjas-mcp-server.md) | Put an OAuth gateway in front of Vikunja's MCP server, with each person's Vikunja token in their access token | Accepted |
 | [009](./009-take-postgres-images-from-a-shared-image-catalog.md) | Take every PostgreSQL image from a shared ClusterImageCatalog | Accepted |
 | [010](./010-run-grists-full-edition-with-a-gvisor-formula-sandbox.md) | Run Grist's full edition for its MCP server, with formulas sandboxed by gVisor | Accepted |
+| [011](./011-watch-alerting-with-our-own-dead-mans-switch-on-grimhilde.md) | Watch alerting with our own dead man's switch, this-is-fine, on grimhilde | Accepted |
