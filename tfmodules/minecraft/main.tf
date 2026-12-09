@@ -25,6 +25,8 @@ locals {
   server_image_tag = "2026.11.1-java25-alpine"
   # renovate: datasource=docker depName=itzg/mc-backup
   backup_image_tag = "2026.12.0"
+  # renovate: datasource=docker depName=busybox
+  init_image_tag = "1.38.0"
 }
 
 resource "kubernetes_namespace_v1" "this" {
@@ -204,7 +206,7 @@ resource "helm_release" "minecraft" {
       initContainers = [
         {
           name  = "init-prometheus-config"
-          image = "busybox:latest"
+          image = "busybox:${local.init_image_tag}"
           command = [
             "sh",
             "-c",
