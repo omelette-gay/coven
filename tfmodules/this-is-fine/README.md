@@ -15,6 +15,7 @@ if it crashes, but nothing can reschedule it or change its config until strix is
 - **Never silence `Watchdog`**: a silence stops the heartbeats too, so this-is-fine reports them missing.
 - Alertmanager sends a random token with each heartbeat, generated into Vault at `gitops/this-is-fine-webhook-token`
   (see [generated-secret](../generated-secret/)), so nothing else that can reach the Service can keep the alarm quiet.
+- Its NetworkPolicy only lets in Alertmanager and Prometheus.
 - It reuses the Discord webhook Secret Alertmanager uses.
 - Prometheus scrapes it through the chart's ServiceMonitor. Its alerts are in the kube-prometheus-stack module's
   `values/alerts/this-is-fine.yaml`.
