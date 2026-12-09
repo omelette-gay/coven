@@ -18,7 +18,7 @@ locals {
   # The chart's Service, which Alertmanager sends heartbeats to
   webhook_url = "http://${local.name}.${var.namespace}.svc:8080/webhook"
   # renovate: datasource=docker depName=ghcr.io/omelette-gay/this-is-fine
-  image_tag = "0.2.0@sha256:b5981bedf65ee622d48a70672aac49ae617c35400ca752f491cf5fa660cbc60d"
+  image_tag = "1.0.0@sha256:00325a8f9d562c99b51ffebf7ce15d78e61ed2dd99fbf257352c3b684db31a90"
 }
 
 # The token Alertmanager sends with each heartbeat, so nothing else that can reach the Service can keep the alarm quiet
@@ -40,7 +40,7 @@ resource "helm_release" "this_is_fine" {
   namespace  = var.namespace
   repository = "oci://ghcr.io/omelette-gay/charts"
   chart      = "this-is-fine"
-  version    = "0.2.0"
+  version    = "1.0.0"
   atomic     = true
   wait       = true
 
@@ -59,6 +59,14 @@ resource "helm_release" "this_is_fine" {
     }
     image          = { tag = local.image_tag }
     serviceMonitor = { enabled = true }
+    # Only Alertmanager, to send heartbeats, and Prometheus, to scrape the metrics, can connect. They use the same port
+    networkPolicy = {
+      enabled = true
+      from = [for name in ["alertmanager", "prometheus"] : {
+        namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = var.namespace } }
+        podSelector       = { matchLabels = { "app.kubernetes.io/name" = name } }
+      }]
+    }
     # Sized from observed usage, about 26Mi
     resources    = { requests = { cpu = "5m", memory = "32Mi" } }
     nodeSelector = var.required_node_labels
@@ -80,11 +88,13 @@ resource "kubernetes_manifest" "watchdog_route" {
     }
     spec = {
       route = {
-        matchers       = [{ name = "alertname", value = "Watchdog", matchType = "=" }]
-        receiver       = "this-is-fine"
-        groupWait      = "0s"
-        groupInterval  = "1m"
-        repeatInterval = "1m"
+        matchers      = [{ name = "alertname", value = "Watchdog", matchType = "=" }]
+        receiver      = "this-is-fine"
+        groupWait     = "0s"
+        groupInterval = "1m"
+        # Shorter than groupInterval, so every group interval sends one. Alertmanager only repeats at a group interval,
+        # once repeatInterval has fully passed, so with both at 1m each repeat falls just short and they come every 2m
+        repeatInterval = "30s"
       }
       receivers = [{
         name = "this-is-fine"
