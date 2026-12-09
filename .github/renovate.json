@@ -186,6 +186,7 @@
       "matchPackageNames": [
         "itzg/minecraft-server",
         "itzg/mc-backup",
+        "busybox",
         "minecraft",
         "ghcr.io/lunamultiplayer/lunamultiplayer/server",
         "luna-multiplayer",
@@ -211,6 +212,7 @@
       "matchPackageNames": [
         "itzg/minecraft-server",
         "itzg/mc-backup",
+        "busybox",
         "minecraft",
         "ghcr.io/lunamultiplayer/lunamultiplayer/server",
         "luna-multiplayer",
