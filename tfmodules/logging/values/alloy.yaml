@@ -19,6 +19,15 @@ alloy:
       discovery.relabel "kubernetes_pods" {
         targets = discovery.kubernetes.kubernetes_pods.targets
 
+        // Trivy's scan jobs print their report as compressed base64, which the operator reads from the pod's logs and
+        // stores as a VulnerabilityReport. In Loki it can't be read or searched. When a scan fails, the operator logs
+        // the end of the scan's output itself ("Scan job container").
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_managed_by"]
+          regex         = "trivy-operator"
+          action        = "drop"
+        }
+
         rule {
           source_labels = ["__meta_kubernetes_pod_controller_name"]
           regex         = "([0-9a-z-.]+?)(-[0-9a-f]{8,10})?"
