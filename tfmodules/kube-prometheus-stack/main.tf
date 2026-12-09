@@ -60,6 +60,21 @@ locals {
     }
   }
 
+  # Keeps Prometheus and Alertmanager on the nodes with these labels, if any (see required_node_labels)
+  node_affinity = length(var.required_node_labels) > 0 ? {
+    nodeAffinity = {
+      requiredDuringSchedulingIgnoredDuringExecution = {
+        nodeSelectorTerms = [{
+          matchExpressions = [for key, value in var.required_node_labels : { key = key, operator = "In", values = [value] }]
+        }]
+      }
+    }
+  } : null
+  placement = local.node_affinity == null ? {} : {
+    prometheus   = { prometheusSpec = { affinity = local.node_affinity } }
+    alertmanager = { alertmanagerSpec = { affinity = local.node_affinity } }
+  }
+
   # The config reloader setting covers both Prometheus's and Alertmanager's
   resources = {
     prometheus   = { prometheusSpec = { resources = { requests = { cpu = "70m", memory = var.prometheus_memory_request } } } }
@@ -144,6 +159,7 @@ resource "helm_release" "kube_prometheus_stack" {
     file("${path.module}/values/kube-state-metrics.yaml"),
     yamlencode({ additionalPrometheusRulesMap = local.alert_rules }),
     yamlencode(local.resources),
+    yamlencode(local.placement),
     yamlencode({ grafana = { dashboards = local.dashboards, dashboardProviders = local.dashboard_providers } }),
   ]
 }

@@ -237,6 +237,12 @@ that only affect one node, or that started after an OS update on one node.
   block the drain.
 - Workloads that must use a datacentre IP (e.g. outbound mail and the game servers) are pinned to
   `coven.omelette.gay/location=xdc`.
+- **Monitoring is pinned to strix too**: Prometheus, Alertmanager, Loki (with its gateway, caches and RustFS store),
+  through `observability_node_labels` in both stacks. With only two sites, nothing can tell whether the other node or
+  just the WireGuard link died, so when the link breaks strix's side wins: the cluster is down without strix anyway.
+  Monitoring then keeps running and alerting from strix, and grimhilde's logs and metrics are missing until the link
+  is back. It's a requirement rather than a preference, so it comes back to strix after a drain instead of staying on
+  grimhilde; the cost is that monitoring is down while strix is drained or rebooting, as public sites already are.
 - Each node also has the standard `topology.kubernetes.io/zone` label, set to the same value as its location. CNPG's
   pod anti-affinity uses it to keep each database's primary and replica in different locations, and Longhorn and the
   scheduler read it too.

@@ -87,5 +87,9 @@ module "bootstrap" {
     keycloak   = "864Mi"
   }
 
+  # As on coven, so a drain shows what happens there. The testlab's only node has no location label, so this uses its
+  # zone. Keep this the same as in ../platform/main.tf.
+  observability_node_labels = { "topology.kubernetes.io/zone" = "testlab" }
+
   keycloak_bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 }

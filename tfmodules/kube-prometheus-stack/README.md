@@ -12,6 +12,9 @@ and DNS) are in `main.tf`, as they share a list of metrics to drop. Alerts and d
 (below). Helm merges them in order, and no two set the same key (the Grafana file and the dashboards both set keys under
 `grafana`, but different ones).
 
+`required_node_labels` keeps Prometheus and Alertmanager on nodes with those labels. On coven that's strix, so alerts
+still go out when the WireGuard link is down (see [the cluster overview](../../docs/cluster-overview.md#nodes)).
+
 ## Alerts
 
 Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule group. Each file is a
