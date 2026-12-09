@@ -7,8 +7,33 @@ on:
 permissions: {}
 
 jobs:
+  # The plan runs on the pull request merged with main, so while a merge to main is still deploying, the plan would show
+  # its changes as well. Wait for main's deploys to finish first. After an hour, plan anyway. No credentials, no code.
+  wait-for-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: wait for deploys of main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for _ in $(seq 120); do
+            running=$(gh run list --workflow tfapply.yml --branch main --limit 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+            if [ "$running" -eq 0 ]; then
+              exit 0
+            fi
+            echo "Waiting for $running deploy run(s) of main to finish"
+            sleep 30
+          done
+          echo "::warning::main is still deploying after an hour, so this plan may include changes that aren't applied yet"
+
   # Always main's copy of tfplan-stack.yml: only that copy gets credentials, and it chooses its own environment (ADR 006)
   plan:
+    needs: wait-for-deploy
+    # Plan even if the wait failed, as it would have before
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
