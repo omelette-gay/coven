@@ -129,10 +129,6 @@ module "platform" {
     alloy             = "256Mi"
   }
 
-  # As on coven, so a drain shows what happens there. The testlab's only node has no location label, so this uses its
-  # zone. Keep this the same as in ../bootstrap/main.tf.
-  observability_node_labels = { "topology.kubernetes.io/zone" = "testlab" }
-
   # 2 after the migration rehearsal left Keycloak with different client secrets to Vault and Grafana: the first apply
   # wrote some of them and then failed (see the Keycloak certificate check in tfmodules/stack-platform/vault.tf), and
   # the second wrote new ones to only the other side
