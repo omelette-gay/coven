@@ -7,6 +7,9 @@ stack.
 
 Logs are kept for 12 weeks. Loki's volume isn't backed up, as losing logs is acceptable.
 
+Alloy skips Trivy's scan pods: their output is the scan report as compressed base64, which ends up in a
+`VulnerabilityReport` anyway. The operator logs the end of a failed scan's output itself (`Scan job container`).
+
 `required_node_labels` keeps Loki, its gateway, its caches and its object store on nodes with those labels. On coven
 that's strix, so logging keeps working there when the WireGuard link is down (see
 [the cluster overview](../../docs/cluster-overview.md#nodes)). Alloy and Loki's canary run on every node regardless.
