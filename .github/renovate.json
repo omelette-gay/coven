@@ -158,7 +158,7 @@
       ]
     },
     {
-      "description": "Platform: this-is-fine's image is rebuilt under the same tag when its base image is updated, and coven pins it by digest, so those digest updates and patch releases are bundled weekly",
+      "description": "Platform: this-is-fine's image is rebuilt under the same tag when its base image is updated, and coven pins it by digest, so those digest updates and patch releases are bundled weekly. Its chart's are bundled by the Helm rules above",
       "matchPackageNames": [
         "ghcr.io/omelette-gay/this-is-fine"
       ],
@@ -172,13 +172,26 @@
       ]
     },
     {
-      "description": "this-is-fine's chart and image share a version, so a new minor or major version of both comes in one pull request",
+      "description": "Platform: this-is-fine's image's minor updates at 1.0.0 or above, which come with its chart's",
+      "matchPackageNames": [
+        "ghcr.io/omelette-gay/this-is-fine"
+      ],
+      "matchUpdateTypes": [
+        "minor"
+      ],
+      "matchCurrentVersion": ">=1.0.0",
+      "groupName": "Platform (non-major)",
+      "schedule": [
+        "before 6am on monday"
+      ]
+    },
+    {
+      "description": "this-is-fine's chart and image share a version, so a major update of both comes in one pull request",
       "matchPackageNames": [
         "this-is-fine",
         "ghcr.io/omelette-gay/this-is-fine"
       ],
       "matchUpdateTypes": [
-        "minor",
         "major"
       ],
       "groupName": "this-is-fine"
