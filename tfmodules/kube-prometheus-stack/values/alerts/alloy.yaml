@@ -1,0 +1,13 @@
+groups:
+  - name: alloy
+    rules:
+      # Alloy retries indefinitely while Loki can't be reached (see tfmodules/logging/values/alloy.yaml), so it only drops
+      # entries that Loki refuses outright, e.g. lines that are too long or too old. Each one is a log lost for good.
+      # This doesn't see what Alloy loses when it restarts during an outage (see the logging module's README).
+      - alert: AlloyDroppingLogs
+        expr: sum by (pod, reason) (increase(loki_write_dropped_entries_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: Alloy is dropping logs
+          description: Alloy {{ $labels.pod }} dropped {{ $value | humanize }} log entries in the last 15 minutes ({{ $labels.reason }}), which Loki will never get. Its logs say why ("final error sending batch").

@@ -13,3 +13,25 @@ Alloy skips Trivy's scan pods: their output is the scan report as compressed bas
 `required_node_labels` keeps Loki, its gateway, its caches and its object store on nodes with those labels. On coven
 that's strix, so logging keeps working there when the WireGuard link is down (see
 [the cluster overview](../../docs/cluster-overview.md#nodes)). Alloy and Loki's canary run on every node regardless.
+
+## When Loki can't be reached
+
+grimhilde's Alloy can't reach Loki while the home link is down, and neither node's can while Loki itself is down. Alloy
+keeps retrying (`max_backoff_retries = 0`) rather than dropping logs, and keeps its read positions on the node, in
+`/var/lib/alloy`. Tested on the testlab with Loki unreachable for 35 minutes, nothing was lost or duplicated, and Alloy
+caught up within a minute of Loki coming back. In more detail:
+
+- Alloy keeps reading for about the first 10 minutes, until its queue in memory is full, then stops reading until it
+  can send again. Everything after that waits in the log files and the journal.
+- **If Alloy restarts during the outage, what it had read but not sent is lost**, as it saves its read positions when
+  it reads, not when Loki accepts the logs. That's up to the first 10 minutes or so of the outage. Alloy's write-ahead
+  log would fix this, but it's experimental; we'll revisit it when it's stable.
+- **Log files the kubelet rotates while Alloy has stopped reading are lost**: Alloy only reads each container's current
+  file, and doesn't go back to rotated ones. So the kubelet rotates at 100Mi rather than 10Mi (`kubelet-arg` in each
+  host's inventory), which takes days for most containers and hours for the chattiest.
+- Logs of pods deleted while Alloy has stopped reading are lost with their files. Pods on grimhilde can't be deleted
+  while the link is down, so in practice this only affects short-lived pods on strix while Loki is down.
+- Loki refuses entries more than 7 days old, or more than an hour older than the newest one it has for that stream.
+  Alloy sends each stream in order, so only the 7-day limit matters for catching up.
+
+`AlloyDroppingLogs` fires if Alloy drops logs that Loki refuses. It can't see what a restart loses.

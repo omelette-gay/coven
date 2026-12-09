@@ -173,14 +173,25 @@ alloy:
       loki.write "default" {
         endpoint {
           url = "http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push"
+
+          // Keep retrying while Loki can't be reached (e.g. grimhilde during a home outage), rather than dropping each
+          // batch after 10 retries. Alloy stops reading while a batch is stuck, so the rest waits on disk. 0 means
+          // indefinitely from Alloy v1.20 (checked on v1.22.0); before that it meant no retries.
+          max_backoff_retries = 0
+          // Retry at least every minute, so logs flow again soon after Loki is back
+          max_backoff_period  = "1m"
         }
       }
+  # Keep read positions on the node, so a restart carries on where Alloy left off rather than re-reading every log
+  storagePath: /var/lib/alloy
   mounts:
     varlog: true
     extra:
       - name: run-log-journal
         mountPath: /run/log/journal
         readOnly: true
+      - name: storage
+        mountPath: /var/lib/alloy
   # clustering ensures k8s events are de-duped
   clustering:
     enabled: true
@@ -190,5 +201,9 @@ controller:
       - name: run-log-journal
         hostPath:
           path: /run/log/journal
+      - name: storage
+        hostPath:
+          path: /var/lib/alloy
+          type: DirectoryOrCreate
 serviceMonitor:
   enabled: true
