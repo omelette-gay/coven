@@ -150,6 +150,13 @@ module "platform" {
   discord_alerts    = true
   loki_storage_size = "50Gi"
 
+  # On grimhilde, so it notices when strix, Prometheus, Alertmanager or the WireGuard link stops, and can still post to
+  # Discord over the home internet connection
+  dead_mans_switch = {
+    source_name = "coven"
+    node_labels = { "coven.omelette.gay/location" = "gs" }
+  }
+
   # Keep monitoring on strix's side of the WireGuard link, which wins when the link breaks: strix runs the only k3s
   # server and Traefik, so the cluster is down without it anyway. Keep this the same as in ../bootstrap/main.tf.
   observability_node_labels = { "coven.omelette.gay/location" = "xdc" }

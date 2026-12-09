@@ -255,6 +255,42 @@ WireGuard tunnel to janus to reach grimhilde.
 Expect Longhorn volumes to go degraded and HTTP probes for anything running on grimhilde to fail at the same time.
 Once connectivity is restored, Longhorn will rebuild replicas on its own.
 
+### "🔥 No Watchdog heartbeat from coven" in Discord
+
+[this-is-fine](../tfmodules/this-is-fine/) on grimhilde hasn't had Alertmanager's `Watchdog` alert for 5 minutes, so
+**other alerts may not be getting through**. It posts directly to Discord, not through Alertmanager, and says
+"✅ … have resumed" when they come back. Work along the chain:
+
+- **strix**: is it up, and can you reach it? If not, that's the outage, and nothing on the cluster can be changed
+  until it's back. grimhilde keeps running what's already on it.
+- **The WireGuard link**: from home, check strix and the tunnel as for `WireguardPeerDown` above. Alertmanager on
+  strix reaches this-is-fine over it.
+- **Prometheus and Alertmanager**: `kubectl get pods -n monitoring`. `Watchdog` should be firing in Prometheus
+  (`ALERTS{alertname="Watchdog"}`), and in Alertmanager (port-forward above) without a silence. A silence on `Watchdog`
+  stops the heartbeats too, so expire any.
+- **The route**: Alertmanager's logs (`kubectl logs -n monitoring alertmanager-kube-prometheus-kube-prome-alertmanager-0`)
+  say if it can't send to the `this-is-fine` receiver. A `401` means the token Alertmanager sends doesn't match
+  this-is-fine's: both read the `this-is-fine-webhook-token` Secret, so restart this-is-fine if the Secret changed.
+
+`this_is_fine_seconds_since_last_heartbeat` and `this_is_fine_heartbeats_total` show what it's had, when the link is
+up. To check it can post to Discord, ask a human to approve running
+`kubectl exec -n monitoring deploy/this-is-fine -- this-is-fine test-notify`.
+
+### `ThisIsFineDown`
+
+Prometheus can't scrape this-is-fine, so nothing would notice if alerting stopped. If `WireguardPeerDown` is firing
+too, that's the cause. Otherwise check the pod with `kubectl get pods -n monitoring -l app.kubernetes.io/name=this-is-fine`
+and its logs, which say if its configuration is wrong. If the `this-is-fine-webhook-token` or
+`discord-alerting-webhook` Secret is missing, the pod is stuck in `CreateContainerConfigError` (see
+`ExternalSecretSyncError`). It only runs on grimhilde, so it stays `Pending` while grimhilde is down.
+
+### `ThisIsFineNotificationFailed`
+
+this-is-fine couldn't post to Discord, so a "missing" or "resumed" message may not have arrived. It retries every
+check. Its logs (`kubectl logs -n monitoring deploy/this-is-fine`) say why, without the webhook URL: usually the home
+internet connection, or the Discord webhook having been deleted, in which case update the URL in Vault at
+`gitops/grafana-discord-notifier`, which Alertmanager and Grafana use too.
+
 ### `LonghornVolumeStatusWarning` / `LonghornVolumeStatusCritical`
 
 A degraded volume has lost one of its two replicas; a faulted one has lost all of them. Check whether a node is

@@ -81,7 +81,8 @@ Between them, they manage:
   plugin and PostgreSQL image catalog (`cnpg-system`), Vault (`vault`), External Secrets Operator (`external-secrets`), and Keycloak and its
   Postgres cluster (`keycloak`)
 - Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
-  realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; Loki (with a
+  realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
+  this-is-fine, the dead man's switch for alerting; Loki (with a
   RustFS object store) and Alloy; Longhorn's backup credentials and its nightly backup and daily snapshot jobs;
   external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
   records; the MariaDB operator (`mariadb-system`)
@@ -415,6 +416,10 @@ requests from outside contributors must also need approval to run (Settings → 
   namespace.
 - Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
   Grafana-managed alerts also go to the same Discord channel.
+- The exception is the always-firing `Watchdog` alert, which Alertmanager sends every minute to
+  [this-is-fine](../tfmodules/this-is-fine/) on grimhilde instead, as a heartbeat. If the heartbeats stop for 5
+  minutes, this-is-fine posts to Discord itself, so we hear when strix, Prometheus, Alertmanager or the WireGuard link
+  stops, which nothing else would tell us. **Never silence `Watchdog`**: that stops the heartbeats too.
 - Host-level metrics that aren't available from a normal exporter are written by systemd timers into
   `/run/node-exporter/*.prom` on each host and read by node-exporter's textfile collector (`node_reboot_required`,
   `wireguard_*`, `k3s_datastore_backup_*`).

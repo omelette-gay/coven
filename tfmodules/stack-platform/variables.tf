@@ -187,3 +187,17 @@ variable "observability_node_labels" {
   default     = {}
   nullable    = false
 }
+
+variable "dead_mans_switch" {
+  description = "Where to run this-is-fine, which posts to Discord when Alertmanager's Watchdog heartbeats stop, and the name it gives what it watches. Needs discord_alerts. Leave it null not to run it. On coven, grimhilde, the other side of the WireGuard link from Prometheus and Alertmanager"
+  type = object({
+    source_name = string
+    node_labels = map(string)
+  })
+  default = null
+
+  validation {
+    condition     = var.dead_mans_switch == null || var.discord_alerts
+    error_message = "dead_mans_switch posts to the Discord webhook, so it needs discord_alerts."
+  }
+}
