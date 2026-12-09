@@ -9,6 +9,11 @@ k3s_agent:
   node-name: "{{ hostname }}"
   node-ip: 192.168.57.100
 
+  # Rotate pods' logs at 100Mi rather than the kubelet's 10Mi. Alloy loses the logs of files rotated while it can't
+  # reach Loki, so this keeps rotation from happening during an outage (see tfmodules/logging/README.md)
+  kubelet-arg:
+    - container-log-max-size=100Mi
+
   node-label:
     # As on strix, so Traefik's nodeSelector matches (see tfmodules/stack-bootstrap/traefik.tf)
     - svccontroller.k3s.cattle.io/enablelb=true

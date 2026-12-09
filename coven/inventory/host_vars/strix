@@ -9,6 +9,11 @@ k3s_agent:
   node-external-ip: 168.119.4.112
   flannel-iface: wg0
 
+  # Rotate pods' logs at 100Mi rather than the kubelet's 10Mi. Alloy loses the logs of files rotated while it can't
+  # reach Loki, so this keeps rotation from happening during an outage (see tfmodules/logging/README.md)
+  kubelet-arg:
+    - container-log-max-size=100Mi
+
   node-label:
     # this means that only strix will have load balancers created on it - which means that all external traffic will
     # come through strix and there's no risk of accidentally having the only external IP of something be the internal
