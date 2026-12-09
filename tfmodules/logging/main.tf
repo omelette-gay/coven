@@ -22,11 +22,30 @@ module "object_store" {
   storage_size = var.storage_size
   buckets      = ["loki-chunks", "loki-ruler", "loki-admin"]
 
-  memory_request = var.object_store_memory_request
-  cpu_request    = "200m"
+  memory_request       = var.object_store_memory_request
+  cpu_request          = "200m"
+  required_node_labels = var.required_node_labels
 
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
+}
+
+# Keeps Loki, its gateway and its caches on the nodes with these labels, if any (see required_node_labels). Helm merges
+# this into the chart's and the values file's affinities, so their pod anti-affinities stay. Loki's canary runs on every
+# node, as Alloy does.
+locals {
+  node_affinity = {
+    nodeAffinity = {
+      requiredDuringSchedulingIgnoredDuringExecution = {
+        nodeSelectorTerms = [{
+          matchExpressions = [for key, value in var.required_node_labels : { key = key, operator = "In", values = [value] }]
+        }]
+      }
+    }
+  }
+  loki_placement = length(var.required_node_labels) == 0 ? {} : {
+    for component in ["singleBinary", "gateway", "chunksCache", "resultsCache"] : component => { affinity = local.node_affinity }
+  }
 }
 
 resource "helm_release" "loki" {
@@ -57,6 +76,7 @@ resource "helm_release" "loki" {
         metrics   = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
       }
     }),
+    yamlencode(local.loki_placement),
   ]
 }
 

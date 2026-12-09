@@ -86,3 +86,10 @@ variable "grafana_memory_request" {
   default     = "736Mi"
   nullable    = false
 }
+
+variable "required_node_labels" {
+  description = "Node labels Prometheus and Alertmanager must run on, e.g. { \"coven.omelette.gay/location\" = \"xdc\" }, or none to run anywhere. It's a requirement rather than a preference so they don't stay on another node after a drain"
+  type        = map(string)
+  default     = {}
+  nullable    = false
+}

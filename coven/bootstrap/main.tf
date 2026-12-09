@@ -99,5 +99,9 @@ module "bootstrap" {
   backup_bucket                     = local.backup_bucket
   keycloak_bootstrap_admin_username = var.keycloak_bootstrap_admin_username
 
+  # Keep monitoring on strix's side of the WireGuard link, which wins when the link breaks: strix runs the only k3s
+  # server and Traefik, so the cluster is down without it anyway. Keep this the same as in ../platform/main.tf.
+  observability_node_labels = { "coven.omelette.gay/location" = "xdc" }
+
   keycloak_bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 }

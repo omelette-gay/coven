@@ -161,6 +161,7 @@ module "logging" {
   loki_memory_request         = var.memory_requests.loki
   object_store_memory_request = var.memory_requests.loki_object_store
   alloy_memory_request        = var.memory_requests.alloy
+  required_node_labels        = var.observability_node_labels
 
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend

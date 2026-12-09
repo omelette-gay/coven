@@ -150,6 +150,10 @@ module "platform" {
   discord_alerts    = true
   loki_storage_size = "50Gi"
 
+  # Keep monitoring on strix's side of the WireGuard link, which wins when the link breaks: strix runs the only k3s
+  # server and Traefik, so the cluster is down without it anyway. Keep this the same as in ../bootstrap/main.tf.
+  observability_node_labels = { "coven.omelette.gay/location" = "xdc" }
+
   dns_zone = {
     id   = data.hcloud_zone.omelette_gay.id
     name = data.hcloud_zone.omelette_gay.name

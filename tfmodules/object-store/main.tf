@@ -70,7 +70,8 @@ resource "helm_release" "this" {
   create_namespace = false
   wait             = true
 
-  values = [
+  # The affinity is only added when it's set, so other stores' values don't change
+  values = concat([
     yamlencode({
       mode = {
         standalone = merge(
@@ -137,8 +138,22 @@ resource "helm_release" "this" {
           value = "service.namespace=${var.namespace},service.instance.id=$(K8S_POD_NAME),k8s.namespace.name=${var.namespace},k8s.pod.name=$(K8S_POD_NAME)"
         },
       ]
-    }),
-  ]
+    })],
+    # With a node affinity, the chart also adds a hard anti-affinity against every RustFS pod in the namespace, which
+    # would keep two stores pinned to the same node apart. There's only one pod, so it's turned off.
+    length(var.required_node_labels) == 0 ? [] : [yamlencode({
+      affinity = {
+        nodeAffinity = {
+          requiredDuringSchedulingIgnoredDuringExecution = {
+            nodeSelectorTerms = [{
+              matchExpressions = [for key, value in var.required_node_labels : { key = key, operator = "In", values = [value] }]
+            }]
+          }
+        }
+        podAntiAffinity = { enabled = false }
+      }
+    })]
+  )
 }
 
 resource "kubernetes_job_v1" "bucket" {
