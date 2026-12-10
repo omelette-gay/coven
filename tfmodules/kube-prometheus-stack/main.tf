@@ -84,9 +84,9 @@ locals {
       prometheusConfigReloader = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
     }
     grafana            = { resources = { requests = { cpu = "20m", memory = var.grafana_memory_request } } }
-    kube-state-metrics = { resources = { requests = { cpu = "20m", memory = "320Mi" } } }
+    kube-state-metrics = { resources = { requests = { cpu = "20m", memory = "360Mi" } } }
     prometheus-node-exporter = {
-      resources     = { requests = { cpu = "10m", memory = "96Mi" } }
+      resources     = { requests = { cpu = "10m", memory = "128Mi" } }
       kubeRBACProxy = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
     }
   }
@@ -179,7 +179,7 @@ resource "helm_release" "blackbox_exporter" {
       enabled     = true
       selfMonitor = { enabled = true }
     }
-    resources = { requests = { cpu = "10m", memory = "64Mi" } }
+    resources = { requests = { cpu = "10m", memory = "80Mi" } }
   })]
 }
 

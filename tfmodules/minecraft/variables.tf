@@ -43,7 +43,7 @@ variable "dns" {
 }
 
 variable "memory" {
-  description = "Memory for the Minecraft JVM in whole gigabytes, e.g. 4G. The pod requests 1G more than this"
+  description = "Memory for the Minecraft JVM in whole gigabytes, e.g. 4G. Java reads G as GiB, and the pod requests 1Gi more than this"
   type        = string
   default     = "1G"
   validation {

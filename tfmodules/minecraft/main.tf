@@ -125,7 +125,7 @@ resource "helm_release" "minecraft" {
 
       resources = {
         requests = {
-          memory = "${tonumber(trimsuffix(var.memory, "G")) + 1}G"
+          memory = "${tonumber(trimsuffix(var.memory, "G")) + 1}Gi"
         }
       }
 

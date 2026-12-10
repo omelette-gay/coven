@@ -33,9 +33,9 @@ resource "helm_release" "cert_manager" {
 
   values = [yamlencode({
     crds       = { enabled = true }
-    resources  = { requests = { cpu = "10m", memory = "80Mi" } }
-    cainjector = { resources = { requests = { cpu = "10m", memory = "144Mi" } } }
-    webhook    = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
+    resources  = { requests = { cpu = "10m", memory = "144Mi" } }
+    cainjector = { resources = { requests = { cpu = "10m", memory = "160Mi" } } }
+    webhook    = { resources = { requests = { cpu = "10m", memory = "88Mi" } } }
     prometheus = {
       enabled        = true
       servicemonitor = { enabled = true }
