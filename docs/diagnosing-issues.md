@@ -212,6 +212,7 @@ sudo k3s crictl logs <container-id>
 sudo wg show                            # strix only - WireGuard peer and last handshake
 cat /run/node-exporter/*.prom           # our textfile metrics (reboot required, WireGuard, k3s datastore backups)
 needs-restarting -r                     # whether the node needs a reboot
+sudo pending-security-fixes             # the security advisories waiting for that reboot
 dnf history | head                      # recent automatic updates
 systemctl list-timers k3s-datastore-backup.timer  # strix only - when the k3s datastore was last/next backed up
 journalctl -u k3s-datastore-backup      # strix only - output of the k3s datastore backups
@@ -481,8 +482,21 @@ job/helm-install-<release>`). A k3s upgrade that ships a broken chart or job ima
 
 ### `NodeNeedsRestarting`
 
-OS updates have been applied by `dnf-automatic` that need a reboot. This isn't urgent. The fix is a human running
+OS updates have been applied by `dnf-automatic` that need a reboot. The fix is a human running
 `uv run ansible-playbook -i coven/inventory plays/rolling-reboot.yml`, which does each node in turn.
+
+How soon depends on what the updates fix. On the node, `sudo pending-security-fixes` lists the security advisories
+that are waiting for the reboot, most severe first, and `dnf updateinfo info <advisory>` lists the CVEs in one.
+Judge them by relevance rather than the advisory's severity: a kernel advisory often bundles dozens of CVEs, most of
+them for hardware or features we don't use (s390, wifi, Ceph, sound). The ones that matter here are:
+
+- container escapes and privilege escalation (OverlayFS, namespaces, use-after-free in core code), since both nodes
+  run other people's containers
+- the network stack and firewall, especially on strix, which is on the internet
+
+If nothing relevant turns up, or the updates are bug fixes only, the reboot can wait for a convenient time. A
+relevant privilege escalation or container escape is worth doing within a day or two, and anything remotely
+exploitable on strix straight away.
 
 ### Postgres alerts
 

@@ -11,6 +11,14 @@
     group: root
     mode: '0755'
 
+- name: install pending-security-fixes script
+  copy:
+    src: pending-security-fixes.sh
+    dest: /usr/local/bin/pending-security-fixes
+    owner: root
+    group: root
+    mode: '0755'
+
 - name: install needs-restarting-exporter systemd timer
   copy:
     src: needs-restarting-exporter.timer
