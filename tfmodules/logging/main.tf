@@ -53,7 +53,7 @@ resource "helm_release" "loki" {
   namespace  = var.namespace
   repository = "https://grafana-community.github.io/helm-charts"
   chart      = "loki"
-  version    = "21.6.5"
+  version    = "22.0.0"
   atomic     = true
   wait       = true
   timeout    = 600
