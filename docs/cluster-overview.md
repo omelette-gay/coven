@@ -76,7 +76,7 @@ them directly.
 Between them, they manage:
 
 - Bootstrap: Longhorn (`longhorn-system`, the default storage class), the Prometheus Operator CRDs, kube-prometheus-stack
-  with its alert rules, the blackbox exporter and helm-exporter (`monitoring`), Traefik's metrics config,
+  with its alert rules and Grafana's Postgres cluster, the blackbox exporter and helm-exporter (`monitoring`), Traefik's metrics config,
   cert-manager and the Let's Encrypt issuer, the HTTPS redirect middleware, the CloudNativePG operator, barman-cloud
   plugin and PostgreSQL image catalog (`cnpg-system`), Vault (`vault`), External Secrets Operator (`external-secrets`), and Keycloak and its
   Postgres cluster (`keycloak`)

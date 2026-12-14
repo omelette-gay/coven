@@ -112,8 +112,18 @@ variable "keycloak_postgresql_instances" {
   }
 }
 
+variable "grafana_postgresql_instances" {
+  description = "Number of CNPG PostgreSQL instances for Grafana. The single-node testlab can use 1"
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.grafana_postgresql_instances >= 1 && floor(var.grafana_postgresql_instances) == var.grafana_postgresql_instances
+    error_message = "grafana_postgresql_instances must be a whole number of at least 1."
+  }
+}
+
 variable "backup_bucket" {
-  description = "GCS bucket Keycloak's database and Longhorn back up to, or null for no backups (as on the testlab)"
+  description = "GCS bucket Keycloak's and Grafana's databases and Longhorn back up to, or null for no backups (as on the testlab)"
   type        = string
   default     = null
 }

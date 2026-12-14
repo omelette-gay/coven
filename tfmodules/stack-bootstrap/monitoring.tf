@@ -42,15 +42,21 @@ module "kube_prometheus_stack" {
   smtp_port          = var.smtp_port
   host_aliases       = var.host_aliases
 
+  postgresql_image_catalog = module.cnpg.image_catalog_name
+  postgresql_instances     = var.grafana_postgresql_instances
+  backup_bucket            = var.backup_bucket
+
   prometheus_memory_request = var.memory_requests.prometheus
   grafana_memory_request    = var.memory_requests.grafana
   required_node_labels      = var.observability_node_labels
 
-  # Prometheus, Alertmanager and Grafana's volumes must get Longhorn's storage class, which is the default only once
-  # Longhorn is installed. Grafana's ingress uses cert-manager and the HTTPS redirect.
+  # Prometheus, Alertmanager and Grafana's database volumes must get Longhorn's storage class, which is the default only
+  # once Longhorn is installed. Grafana's database is a CNPG cluster. Grafana's ingress uses cert-manager and the HTTPS
+  # redirect.
   depends_on = [
     helm_release.prometheus_operator_crds,
     module.longhorn,
+    module.cnpg,
     module.cert_manager,
     kubernetes_manifest.redirect_https,
   ]

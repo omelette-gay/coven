@@ -85,3 +85,30 @@ variable "required_node_labels" {
   default     = {}
   nullable    = false
 }
+
+variable "postgresql_image_catalog" {
+  description = "ClusterImageCatalog Grafana's database takes its PostgreSQL image from (see ADR 009)"
+  type        = string
+}
+
+variable "postgresql_instances" {
+  description = "Number of CNPG PostgreSQL instances for Grafana's database. Keep it at 2 or more on coven, as the cluster chart's alerts expect a standby. The single-node testlab can use 1"
+  type        = number
+  default     = 2
+  validation {
+    condition     = var.postgresql_instances >= 1 && floor(var.postgresql_instances) == var.postgresql_instances
+    error_message = "postgresql_instances must be a whole number of at least 1."
+  }
+}
+
+variable "backup_bucket" {
+  description = "GCS bucket Grafana's database backs up to, or null for no backups (as on the testlab)"
+  type        = string
+  default     = null
+}
+
+variable "backup_credentials_secret" {
+  description = "Secret holding the GCP service account key the database backs up with, which the platform stack syncs from Vault under the same name (in monitoring.tf). Backups fail until it exists. Only used with a backup_bucket"
+  type        = string
+  default     = "grafana-gcp-backup-creds"
+}

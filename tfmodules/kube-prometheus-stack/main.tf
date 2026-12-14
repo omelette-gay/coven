@@ -119,6 +119,99 @@ locals {
   }
 }
 
+locals {
+  # Grafana's PostgreSQL major version. Changing it upgrades the database in place, with downtime: read "Major upgrades"
+  # in docs/backups-and-recovery.md first
+  grafana_postgresql_major = "18"
+
+  # The cluster chart names the database cluster <release>-cluster, and its app Secret <release>-cluster-app
+  grafana_db_release = "grafana-db"
+  grafana_db_host    = "${local.grafana_db_release}-cluster-rw"
+  grafana_db_secret  = "${local.grafana_db_release}-cluster-app"
+}
+
+# Grafana's database, so that its pod doesn't hold a ReadWriteOnce volume and a deploy can start the new pod before the
+# old one stops. Backups go to GCS with the service account key platform syncs from Vault, so on a fresh cluster they
+# fail until platform has been applied. Without a backup_bucket there are no backups.
+resource "helm_release" "grafana_db" {
+  name        = local.grafana_db_release
+  namespace   = var.namespace
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cluster"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
+
+  # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
+  values = concat(
+    [yamlencode({
+      # Grafana's major version, with its image from the shared catalog (see ADR 009). Changing the major upgrades the
+      # database in place
+      version = { postgresql = local.grafana_postgresql_major }
+      cluster = {
+        instances = var.postgresql_instances
+        resources = { requests = { cpu = "10m", memory = "128Mi" } }
+        imageCatalogRef = {
+          kind = "ClusterImageCatalog"
+          name = var.postgresql_image_catalog
+        }
+        initdb = {
+          database = "grafana"
+        }
+        monitoring = {
+          enabled = true
+          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it never
+          # stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's no standby
+          prometheusRule = {
+            excludeRules = var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : []
+          }
+        }
+      }
+    })],
+    # with no backup bucket (the testlab), the database isn't backed up
+    var.backup_bucket == null ? [] : [yamlencode({
+      cluster = {
+        plugins = [{
+          name = "barman-cloud.cloudnative-pg.io"
+          parameters = {
+            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same
+            # archive, so each major archives under its own name (see docs/backups-and-recovery.md)
+            serverName = "${local.grafana_db_release}-cluster-pg${local.grafana_postgresql_major}"
+          }
+        }]
+      }
+      backups = {
+        enabled = true
+        method  = "plugin"
+        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
+        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
+        pluginConfiguration = {
+          name = "barman-cloud.cloudnative-pg.io"
+        }
+        provider = "google"
+        google = {
+          bucket = var.backup_bucket
+          path   = "/cnpg/grafana/"
+        }
+        secret = {
+          name   = var.backup_credentials_secret
+          create = false
+        }
+        scheduledBackups = [{
+          name                 = "daily-backup"
+          schedule             = "0 0 10,22 * * *"
+          backupOwnerReference = "self"
+          method               = "plugin"
+          pluginConfiguration = {
+            name = "barman-cloud.cloudnative-pg.io"
+          }
+        }]
+      }
+    })],
+  )
+}
+
 resource "helm_release" "kube_prometheus_stack" {
   name       = "kube-prometheus"
   namespace  = var.namespace
@@ -146,6 +239,8 @@ resource "helm_release" "kube_prometheus_stack" {
       discord_webhook_secret = var.discord_webhook_secret
       cluster_domain         = var.cluster_domain
       host_aliases           = var.host_aliases
+      db_host                = local.grafana_db_host
+      db_secret              = local.grafana_db_secret
     }),
     file("${path.module}/values/prometheus.yaml"),
     yamlencode(local.k3s_components),
@@ -160,6 +255,9 @@ resource "helm_release" "kube_prometheus_stack" {
     yamlencode(local.placement),
     yamlencode({ grafana = { dashboards = local.dashboards, dashboardProviders = local.dashboard_providers } }),
   ]
+
+  # Grafana needs its database to start
+  depends_on = [helm_release.grafana_db]
 }
 
 # Probes our sites over HTTPS, from blackbox Probe resources (see local.blackbox_prober in the platform stack)

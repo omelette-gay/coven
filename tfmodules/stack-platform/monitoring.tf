@@ -186,3 +186,18 @@ module "logging" {
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
 }
+
+# The service account key Grafana's database backs up to GCS with (see docs/backups-and-recovery.md)
+module "grafana_backup_credentials" {
+  source = "../vault-k8s-secret"
+  count  = var.backup_bucket != null ? 1 : 0
+
+  vault_secret_name             = "backups/service-account-key"
+  vault_kv_mountpoint           = local.vault.kv_mountpoint
+  vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
+  # Grafana's database reads this Secret by name: see backup_credentials_secret in the kube-prometheus-stack module
+  k8s_secret_name          = "grafana-gcp-backup-creds"
+  k8s_namespace            = local.namespaces.monitoring
+  k8s_service_account_name = "grafana-gcp-backup-creds"
+  vault_role_name          = "grafana-gcp-backup-creds"
+}

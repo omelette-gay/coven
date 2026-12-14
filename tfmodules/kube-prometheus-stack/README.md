@@ -51,3 +51,13 @@ but never from Secrets: as Grafana is reachable from the internet, its service a
 ClusterRole, which allows Secrets in every namespace whenever a sidecar is on, is turned off (`rbac.create: false`), and
 `extraObjects` makes a ClusterRole for ConfigMaps only and binds Grafana's service account to it. Anything secret that a provisioning file needs goes into the pod as an environment
 variable instead, which the file refers to, as the Discord contact point does with `$DISCORD_WEBHOOK_URL`.
+
+Grafana keeps everything in a PostgreSQL cluster of its own (`grafana-db`, run by CloudNativePG and installed with the
+`cluster` chart, like Keycloak's), so its pod has no volume. A deploy is a rolling update: the new pod starts and passes
+its readiness check before the old one stops, so Grafana stays up. For a moment both pods run against the same database,
+and both run the file provisioner. The database is backed up to GCS with the rest of coven's Postgres databases
+(`backup_bucket`, null on the testlab), using the Secret the platform stack syncs from Vault.
+
+Everything we use is provisioned from files, ConfigMaps and the chart's values, so the database can be thrown away and
+Grafana started on an empty one. That is the fix when a chart changes a provisioned dashboard's UID and leaves duplicates
+Grafana won't delete.
