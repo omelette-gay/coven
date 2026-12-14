@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Ongoing |
+| **Status** | Resolved |
 | **Detected** | 2026-12-14 ~11:00 UTC, `TargetDown` alert for `helm-exporter` |
 | **Impact started** | 2026-12-11 12:08 UTC (strix rebooted, pod rescheduled to grimhilde) |
-| **Resolved** | Not yet |
+| **Resolved** | 2026-12-14, by [#253](https://github.com/omelette-gay/coven/pull/253) |
 | **Severity** | Minor (helm-exporter's metrics are unavailable, so the `HelmDeploy*` alerts have no data, but no service is affected) |
 | **Alerts** | `TargetDown` for `job="helm-exporter"` |
 
@@ -113,6 +113,7 @@ with `kubectl get secrets -A -l owner=helm --no-headers | wc -l`.
 
 ## References
 
+- [#253](https://github.com/omelette-gay/coven/pull/253): the fix (pins helm-exporter to strix and limits Helm history)
 - [#231](https://github.com/omelette-gay/coven/pull/231): pinned Prometheus, Alertmanager, Loki and RustFS to strix
 - [#250](https://github.com/omelette-gay/coven/pull/250): kube-prometheus-stack v96
 - [2026-12-08 incident](./2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md): the
