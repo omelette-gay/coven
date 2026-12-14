@@ -120,8 +120,9 @@ repo, whose name is in that file as `github_repo`, not here. See [deploying apps
 
 k3s ships with some components that are not deployed by us directly: Traefik (ingress, in `kube-system`), CoreDNS,
 metrics-server and ServiceLB (`svclb-*` pods). We customise Traefik through a `HelmChartConfig` in the bootstrap stack
-(enabling metrics, the dashboard and a plugin, and running it where ServiceLB runs so it sees clients' real IP
-addresses: see [Nodes](#nodes)). k3s's local-path provisioner is disabled (`disable: [local-storage]` in the
+(enabling metrics and the dashboard, and running it where ServiceLB runs so it sees clients' real IP
+addresses: see [Nodes](#nodes)), and to write JSON access logs that Alloy sends to Loki (see
+[HTTPS](./https.md#access-logs)). k3s's local-path provisioner is disabled (`disable: [local-storage]` in the
 inventory), because k3s re-applies its packaged manifests on every start and kept making local-path the default storage
 class again. Longhorn is the only storage class.
 

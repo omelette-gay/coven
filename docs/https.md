@@ -12,6 +12,14 @@ object in k8s and alter its configuration accordingly. [The list of annotations 
 One annotation we can add is `traefik.ingress.kubernetes.io/router.middlewares: kube-system-redirect-https@kubernetescrd`
 which will redirect all http traffic to https.
 
+## Access logs
+
+Traefik writes its logs and an access log for every request as JSON on stdout, and Alloy sends them to Loki. Query the
+access logs with `{namespace="kube-system", log_type="access"} | json`. Useful fields are `RequestHost` (the site),
+`RequestPath`, `ClientHost` (the visitor's IP), `DownstreamStatus`, `RouterName` (which ingress handled it) and
+`request_User-Agent`. Only the `User-Agent` and `Referer` request headers are kept, so cookies and `Authorization` never
+reach Loki, and query strings are dropped from `RequestPath`.
+
 ## Hiding paths from the web
 
 Some services serve their metrics on the same port as everything else, so the metrics are public unless we block them.
