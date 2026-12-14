@@ -24,6 +24,16 @@ grafana:
       name_attribute_path: preferred_username
       login_attribute_path: preferred_username
       tls_skip_verify_insecure: ${insecure_tls}
+    # The password is GF_DATABASE_PASSWORD, below. max_open_conn is well under Postgres's connection limit, so a burst
+    # can't exhaust it (docs/incidents/2026-11-27-vikunja-exhausted-postgres-connections-during-bulk-update.md). It
+    # covers the old and new pod together during a deploy
+    database:
+      type: postgres
+      host: ${db_host}:5432
+      name: grafana
+      user: grafana
+      ssl_mode: require
+      max_open_conn: 20
     security:
       disable_initial_admin_creation: true
       cookie_secure: true
@@ -40,6 +50,10 @@ grafana:
   # For the Discord contact point, which the platform stack provisions from a ConfigMap. The Secret is made by platform,
   # and only where Discord alerts are on.
   envValueFrom:
+    GF_DATABASE_PASSWORD:
+      secretKeyRef:
+        name: ${db_secret}
+        key: password
     DISCORD_WEBHOOK_URL:
       secretKeyRef:
         name: ${discord_webhook_secret}
@@ -124,7 +138,12 @@ grafana:
   hostAliases: ${jsonencode(host_aliases)}
 %{ endif ~}
 
+  # Everything Grafana keeps is in the database, so there's no volume to hold on to and a deploy starts the new pod
+  # before it stops the old one
   persistence:
-    enabled: true
+    enabled: false
   deploymentStrategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
