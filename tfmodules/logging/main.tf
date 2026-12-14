@@ -49,14 +49,15 @@ locals {
 }
 
 resource "helm_release" "loki" {
-  name       = "loki"
-  namespace  = var.namespace
-  repository = "https://grafana-community.github.io/helm-charts"
-  chart      = "loki"
-  version    = "22.0.0"
-  atomic     = true
-  wait       = true
-  timeout    = 600
+  name        = "loki"
+  namespace   = var.namespace
+  repository  = "https://grafana-community.github.io/helm-charts"
+  chart       = "loki"
+  version     = "22.0.0"
+  atomic      = true
+  wait        = true
+  timeout     = 600
+  max_history = 10
 
   values = [
     templatefile("${path.module}/values/loki.yaml.tftpl", {
@@ -106,13 +107,14 @@ resource "kubernetes_config_map_v1" "loki_data_source" {
 
 # Runs on every node, sending pods' logs, the systemd journal and Kubernetes events to Loki
 resource "helm_release" "alloy" {
-  name       = "alloy"
-  namespace  = var.namespace
-  repository = "https://grafana.github.io/helm-charts"
-  chart      = "alloy"
-  version    = "1.16.1"
-  atomic     = true
-  wait       = true
+  name        = "alloy"
+  namespace   = var.namespace
+  repository  = "https://grafana.github.io/helm-charts"
+  chart       = "alloy"
+  version     = "1.16.1"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [
     file("${path.module}/values/alloy.yaml"),

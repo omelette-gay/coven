@@ -76,12 +76,13 @@ resource "kubernetes_persistent_volume_claim_v1" "backups" {
 }
 
 resource "helm_release" "minecraft" {
-  name       = var.server_id
-  namespace  = resource.kubernetes_namespace_v1.this.metadata[0].name
-  repository = "https://itzg.github.io/minecraft-server-charts/"
-  chart      = "minecraft"
-  version    = "5.4.1"
-  atomic     = true
+  name        = var.server_id
+  namespace   = resource.kubernetes_namespace_v1.this.metadata[0].name
+  repository  = "https://itzg.github.io/minecraft-server-charts/"
+  chart       = "minecraft"
+  version     = "5.4.1"
+  atomic      = true
+  max_history = 10
   values = [
     yamlencode({
       image = {

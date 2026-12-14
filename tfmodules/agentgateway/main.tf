@@ -86,13 +86,14 @@ module "session_key" {
 }
 
 resource "helm_release" "agentgateway" {
-  name       = var.name
-  namespace  = var.namespace
-  repository = "oci://cr.agentgateway.dev/charts"
-  chart      = "agentgateway-standalone"
-  version    = "v1.8.1"
-  atomic     = true
-  wait       = true
+  name        = var.name
+  namespace   = var.namespace
+  repository  = "oci://cr.agentgateway.dev/charts"
+  chart       = "agentgateway-standalone"
+  version     = "v1.8.1"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [
     yamlencode({

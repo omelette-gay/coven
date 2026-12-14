@@ -107,13 +107,14 @@ module "backup_credentials" {
 }
 
 resource "helm_release" "db" {
-  name       = "db"
-  namespace  = local.namespace
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "cluster"
-  version    = "0.9.0"
-  atomic     = true
-  wait       = true
+  name        = "db"
+  namespace   = local.namespace
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cluster"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
   values = concat(
@@ -209,14 +210,15 @@ module "block_metrics_path" {
 }
 
 resource "helm_release" "this" {
-  name       = "vikunja"
-  namespace  = local.namespace
-  repository = "oci://ghcr.io/go-vikunja/helm-chart"
-  chart      = "vikunja"
-  version    = "2.6.0"
-  atomic     = true
-  wait       = true
-  timeout    = 600
+  name        = "vikunja"
+  namespace   = local.namespace
+  repository  = "oci://ghcr.io/go-vikunja/helm-chart"
+  chart       = "vikunja"
+  version     = "2.6.0"
+  atomic      = true
+  wait        = true
+  timeout     = 600
+  max_history = 10
 
   values = [
     yamlencode({

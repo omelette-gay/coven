@@ -111,13 +111,14 @@ module "backup_credentials" {
 
 # Everything except attachments, including the MCP OAuth server's tokens
 resource "helm_release" "db" {
-  name       = "db"
-  namespace  = local.namespace
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "cluster"
-  version    = "0.9.0"
-  atomic     = true
-  wait       = true
+  name        = "db"
+  namespace   = local.namespace
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cluster"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
   values = concat(
@@ -220,14 +221,15 @@ module "valkey" {
 }
 
 resource "helm_release" "outline" {
-  name       = "outline"
-  namespace  = local.namespace
-  repository = "https://bjw-s-labs.github.io/helm-charts"
-  chart      = "app-template"
-  version    = "5.4.0"
-  atomic     = true
-  wait       = true
-  timeout    = 600
+  name        = "outline"
+  namespace   = local.namespace
+  repository  = "https://bjw-s-labs.github.io/helm-charts"
+  chart       = "app-template"
+  version     = "5.4.0"
+  atomic      = true
+  wait        = true
+  timeout     = 600
+  max_history = 10
 
   values = [
     yamlencode({

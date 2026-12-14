@@ -26,13 +26,14 @@ module "password" {
 }
 
 resource "helm_release" "valkey" {
-  name       = "valkey"
-  namespace  = var.namespace
-  repository = "https://valkey.io/valkey-helm/"
-  chart      = "valkey"
-  version    = "1.1.1"
-  atomic     = true
-  wait       = true
+  name        = "valkey"
+  namespace   = var.namespace
+  repository  = "https://valkey.io/valkey-helm/"
+  chart       = "valkey"
+  version     = "1.1.1"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [
     yamlencode({

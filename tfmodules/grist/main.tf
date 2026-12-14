@@ -118,13 +118,14 @@ module "backup_credentials" {
 
 # The home database: users, team sites, workspaces and who can access what. The documents themselves are in RustFS
 resource "helm_release" "db" {
-  name       = "db"
-  namespace  = local.namespace
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "cluster"
-  version    = "0.9.0"
-  atomic     = true
-  wait       = true
+  name        = "db"
+  namespace   = local.namespace
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cluster"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
   values = concat(
@@ -236,14 +237,15 @@ module "block_boot_path" {
 }
 
 resource "helm_release" "grist" {
-  name       = "grist"
-  namespace  = local.namespace
-  repository = "https://bjw-s-labs.github.io/helm-charts"
-  chart      = "app-template"
-  version    = "5.4.0"
-  atomic     = true
-  wait       = true
-  timeout    = 600
+  name        = "grist"
+  namespace   = local.namespace
+  repository  = "https://bjw-s-labs.github.io/helm-charts"
+  chart       = "app-template"
+  version     = "5.4.0"
+  atomic      = true
+  wait        = true
+  timeout     = 600
+  max_history = 10
 
   values = [
     yamlencode({

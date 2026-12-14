@@ -36,13 +36,14 @@ module "webhook_token" {
 }
 
 resource "helm_release" "this_is_fine" {
-  name       = local.name
-  namespace  = var.namespace
-  repository = "oci://ghcr.io/omelette-gay/charts"
-  chart      = "this-is-fine"
-  version    = "1.0.0"
-  atomic     = true
-  wait       = true
+  name        = local.name
+  namespace   = var.namespace
+  repository  = "oci://ghcr.io/omelette-gay/charts"
+  chart       = "this-is-fine"
+  version     = "1.0.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     thisIsFine = {

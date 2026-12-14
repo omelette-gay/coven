@@ -46,12 +46,13 @@ module "game_password" {
 }
 
 resource "helm_release" "factorio" {
-  name       = var.server_id
-  namespace  = kubernetes_namespace_v1.this.metadata[0].name
-  repository = "https://sqljames.github.io/factorio-server-charts/"
-  chart      = "factorio-server-charts"
-  version    = "2.5.2"
-  atomic     = true
+  name        = var.server_id
+  namespace   = kubernetes_namespace_v1.this.metadata[0].name
+  repository  = "https://sqljames.github.io/factorio-server-charts/"
+  chart       = "factorio-server-charts"
+  version     = "2.5.2"
+  atomic      = true
+  max_history = 10
 
   values = [
     yamlencode({

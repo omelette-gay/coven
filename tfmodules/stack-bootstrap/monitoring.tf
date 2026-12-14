@@ -16,13 +16,14 @@ resource "kubernetes_namespace_v1" "monitoring" {
 # kube-prometheus-stack (tfmodules/kube-prometheus-stack): the CRDs must never be older than the chart (Renovate groups their major updates). The
 # chart keeps the CRDs if the release is ever deleted.
 resource "helm_release" "prometheus_operator_crds" {
-  name       = "prometheus-operator-crds"
-  namespace  = kubernetes_namespace_v1.monitoring.metadata[0].name
-  repository = "https://prometheus-community.github.io/helm-charts"
-  chart      = "prometheus-operator-crds"
-  version    = "33.0.2"
-  atomic     = true
-  wait       = true
+  name        = "prometheus-operator-crds"
+  namespace   = kubernetes_namespace_v1.monitoring.metadata[0].name
+  repository  = "https://prometheus-community.github.io/helm-charts"
+  chart       = "prometheus-operator-crds"
+  version     = "33.0.2"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   # kube-prometheus-stack's upgrade job installed the CRDs before this release existed
   take_ownership = true

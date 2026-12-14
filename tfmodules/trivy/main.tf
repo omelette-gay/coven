@@ -32,6 +32,7 @@ resource "helm_release" "trivy_operator" {
   atomic           = true
   namespace        = kubernetes_namespace_v1.trivy_system.metadata[0].name
   create_namespace = false
+  max_history      = 10
 
   values = [
     yamlencode({

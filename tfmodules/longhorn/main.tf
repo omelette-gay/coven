@@ -27,14 +27,15 @@ resource "kubernetes_namespace_v1" "longhorn" {
 # backup and snapshot jobs are made by platform, as the credentials come from Vault and the jobs are Longhorn custom
 # resources.
 resource "helm_release" "longhorn" {
-  name       = "longhorn"
-  namespace  = kubernetes_namespace_v1.longhorn.metadata[0].name
-  repository = "https://charts.longhorn.io"
-  chart      = "longhorn"
-  version    = "1.13.0"
-  atomic     = true
-  wait       = true
-  timeout    = 900
+  name        = "longhorn"
+  namespace   = kubernetes_namespace_v1.longhorn.metadata[0].name
+  repository  = "https://charts.longhorn.io"
+  chart       = "longhorn"
+  version     = "1.13.0"
+  atomic      = true
+  wait        = true
+  timeout     = 900
+  max_history = 10
 
   values = [yamlencode({
     defaultSettings = {

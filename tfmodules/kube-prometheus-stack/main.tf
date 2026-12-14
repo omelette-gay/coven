@@ -60,7 +60,7 @@ locals {
     }
   }
 
-  # Keeps Prometheus and Alertmanager on the nodes with these labels, if any (see required_node_labels)
+  # Keeps Prometheus, Alertmanager and helm-exporter on the nodes with these labels, if any (see required_node_labels)
   node_affinity = length(var.required_node_labels) > 0 ? {
     nodeAffinity = {
       requiredDuringSchedulingIgnoredDuringExecution = {
@@ -128,10 +128,11 @@ resource "helm_release" "kube_prometheus_stack" {
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "kube-prometheus-stack"
   # Keep the Prometheus Operator CRDs in step with this (see the README)
-  version = "96.0.0"
-  atomic  = true
-  wait    = true
-  timeout = 900
+  version     = "96.0.0"
+  atomic      = true
+  wait        = true
+  timeout     = 900
+  max_history = 10
 
   # Helm merges these in order. None of them set the same keys (some share a parent, such as the Grafana file, the
   # dashboards and the resources all being under grafana, but they set different keys in it).
@@ -166,13 +167,14 @@ resource "helm_release" "kube_prometheus_stack" {
 
 # Probes our sites over HTTPS, from blackbox Probe resources (see local.blackbox_prober in the platform stack)
 resource "helm_release" "blackbox_exporter" {
-  name       = "blackbox-exporter"
-  namespace  = var.namespace
-  repository = "https://prometheus-community.github.io/helm-charts"
-  chart      = "prometheus-blackbox-exporter"
-  version    = "12.1.1"
-  atomic     = true
-  wait       = true
+  name        = "blackbox-exporter"
+  namespace   = var.namespace
+  repository  = "https://prometheus-community.github.io/helm-charts"
+  chart       = "prometheus-blackbox-exporter"
+  version     = "12.1.1"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     serviceMonitor = {
@@ -185,17 +187,18 @@ resource "helm_release" "blackbox_exporter" {
 
 # Reports the state of every Helm release, for the Helm* alerts
 resource "helm_release" "helm_exporter" {
-  name       = "helm-exporter"
-  namespace  = var.namespace
-  repository = "https://shanestarcher.com/helm-charts"
-  chart      = "helm-exporter"
-  version    = "1.4.0+e2eee28"
-  atomic     = true
-  wait       = true
+  name        = "helm-exporter"
+  namespace   = var.namespace
+  repository  = "https://shanestarcher.com/helm-charts"
+  chart       = "helm-exporter"
+  version     = "1.4.0+e2eee28"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
-  values = [yamlencode({
+  values = [yamlencode(merge({
     serviceMonitor   = { create = true }
     grafanaDashboard = { enabled = true }
     resources        = { requests = { cpu = "200m", memory = "416Mi" } }
-  })]
+  }, local.node_affinity != null ? { affinity = local.node_affinity } : {}))]
 }
