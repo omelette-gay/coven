@@ -21,6 +21,7 @@ groups:
           )
         for: 1d
         annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod
           summary: A container uses much more memory than it requests
           description: >-
             {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} has used

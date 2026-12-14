@@ -7,5 +7,6 @@ groups:
         labels:
           severity: critical
         annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#wireguardpeerdown-longhornnodedown-grimhilde-notready
           summary: WireGuard peer down on {{ $labels.instance }}
           description: The WireGuard peer {{ $labels.endpoint }} on device {{ $labels.interface }} has not completed a handshake in the last 5 minutes.

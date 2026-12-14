@@ -7,6 +7,8 @@ groups:
         expr: time() - k3s_datastore_backup_last_success_timestamp_seconds > 2 * k3s_datastore_backup_interval_seconds
         for: 15m
         annotations:
+          dashboard_url: https://${grafana_host}/d/8498173060965e3cddc99c10671de88b6801acfd
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#k3sdatastorebackupstale--k3sdatastorebackupmissing
           summary: k3s datastore backup is out of date
           description: >-
             The last successful k3s datastore backup on {{ $labels.instance }} was
@@ -23,6 +25,8 @@ groups:
         expr: absent(k3s_datastore_backup_last_success_timestamp_seconds)
         for: 1h
         annotations:
+          dashboard_url: https://${grafana_host}/d/8498173060965e3cddc99c10671de88b6801acfd
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#k3sdatastorebackupstale--k3sdatastorebackupmissing
           summary: k3s datastore backup has never succeeded
           description: >-
             There is no record of a successful k3s datastore backup. Check

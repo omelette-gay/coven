@@ -1,0 +1,33 @@
+{{- $ids := stringSlice "namespace" "release" "node" "instance" "pod" "job" "service" "persistentvolumeclaim" "volume" "container" -}}
+{{- if .Alerts.Firing -}}
+{{- if eq (len .Alerts.Firing) 1 -}}
+{{- $a := index .Alerts.Firing 0 -}}
+{{- with $a.Annotations.description }}{{ . | trimSpace }}
+{{ end -}}
+{{- $n := 0 -}}
+{{- range $k := $ids }}{{ with index $a.Labels $k }}{{ if $n }} · {{ end }}**{{ $k }}**: {{ . }}{{ $n = 1 }}{{ end }}{{ end }}
+{{ else -}}
+{{- $g := 0 -}}
+{{- range $k := $ids }}{{ with index $.GroupLabels $k }}{{ if $g }} · {{ end }}**{{ $k }}**: {{ . }}{{ $g = 1 }}{{ end }}{{ end -}}
+{{ if $g }}
+
+{{ end -}}
+{{- range $i, $a := .Alerts.Firing -}}
+{{- if lt $i 10 -}}
+• {{ $n := 0 -}}
+{{- range $k := $ids }}{{ if not (index $.GroupLabels $k) }}{{ with index $a.Labels $k }}{{ if $n }} · {{ end }}**{{ $k }}**: {{ . }}{{ $n = 1 }}{{ end }}{{ end }}{{ end }}
+{{ end -}}
+{{- end -}}
+{{- if gt (len .Alerts.Firing) 10 }}Showing 10 of {{ len .Alerts.Firing }} alerts, see Grafana for the rest
+{{ end -}}
+{{- end -}}
+{{ end -}}
+{{- range $a := .Alerts.Resolved -}}
+{{ if $.Alerts.Firing }}✅ Resolved: {{ end }}{{ $n := 0 -}}
+{{- range $k := $ids }}{{ with index $a.Labels $k }}{{ if $n }} · {{ end }}**{{ $k }}**: {{ . }}{{ $n = 1 }}{{ end }}{{ end }}
+{{ end -}}
+{{- if .Alerts.Firing }}
+[Alerts in Grafana](https://${grafana_host}/alerting/groups?alertmanager=Alertmanager&queryString=alertname%3D{{ .GroupLabels.alertname | urlquery }})
+{{- with .CommonAnnotations.dashboard_url }} · [Dashboard]({{ . }}){{ end -}}
+{{- with .CommonAnnotations.runbook_url }} · [Runbook]({{ . }}){{ end -}}
+{{- end -}}

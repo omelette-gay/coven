@@ -5,6 +5,7 @@ groups:
         annotations:
           description: |
             External DNS ({{ $labels.service }}) is unable to manage DNS records for services in the cluster.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#externaldnserrors
           summary: External DNS is reporting errors
         expr: |
           sum by (service) (

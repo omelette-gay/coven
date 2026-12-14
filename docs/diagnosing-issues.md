@@ -107,7 +107,9 @@ kubectl get prometheusrules -A
 curl -s http://localhost:9090/api/v1/rules | jq '.data.groups[].rules[] | select(.name=="<AlertName>")'
 ```
 
-Many upstream kube-prometheus-stack alerts have a `runbook_url` annotation which is worth reading.
+Discord notifications link to the alert in Grafana, and to the rule's `runbook_url` and `dashboard_url` annotations if it
+has them. Our own rules point `runbook_url` at the matching section below, and upstream kube-prometheus-stack alerts
+have their own, which is worth reading. A new alert with a section here should get a `runbook_url` to it.
 
 Then run the alert's expression yourself in Prometheus to see the current value and which series are involved.
 
@@ -612,6 +614,25 @@ One with no fix yet won't appear until a fix is released. To clear a finding, up
 Renovate PR for its tag or chart. If an image is deployed as `latest`, pin a version instead so Renovate can manage it.
 Reports are regenerated every 24 hours (the chart's default `scannerReportTTL`), so it can take up to a day for an
 update to show.
+
+## Acknowledging an alert: silences
+
+A silence is how we acknowledge an alert we know about and aren't going to fix straight away. It stops the
+notifications, and the alert stays visible in Grafana as silenced.
+
+1. In Grafana (https://monitoring.coven.omelette.gay), open **Alerting → Silences** and choose the **Alertmanager**
+   data source, as silences made against Grafana's own Alertmanager don't affect ours. The alert's **Alerts in
+   Grafana** link in Discord opens its group, and **Silence** there fills in the matchers.
+2. Match as narrowly as you can: `alertname` plus the labels that identify the affected thing (such as `namespace` and
+   `release`), so that the same alert for something else still comes through.
+3. Set an **expiry** for when you expect it to be fixed (a day or a week, not months), so that it comes back if it
+   isn't.
+4. Put a **comment** that links the issue or pull request tracking the fix, for example "Waiting for the k3s release
+   with the fix, see #213" for `HelmReleaseUpgradeLoop`. A silence with no link is hard to tell from one nobody
+   remembered to remove.
+
+**Never silence `Watchdog`**: that stops the heartbeats to [this-is-fine](./cluster-overview.md#alerting) too. As
+with anything else that changes state, agents propose a silence rather than creating one.
 
 ## Reporting back
 

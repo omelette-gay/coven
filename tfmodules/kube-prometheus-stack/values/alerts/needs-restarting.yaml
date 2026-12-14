@@ -7,6 +7,7 @@ groups:
         expr: max by (instance) (max_over_time(node_reboot_required[15m])) == 1
         for: 1h
         annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#nodeneedsrestarting
           summary: Host OS indicates that node requires restart
           description: >-
             {{ $labels.instance }} is indicating that it requires a restart as currently

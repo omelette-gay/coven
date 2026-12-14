@@ -87,10 +87,11 @@ locals {
     }
   }
 
-  # Our own alert rules, one file per group in values/alerts/, named after the file
+  # Our own alert rules, one file per group in values/alerts/, named after the file. Rendered as templates so that
+  # dashboard_url annotations can use ${grafana_host}
   alert_rules = {
     for file in fileset("${path.module}/values/alerts", "*.yaml") :
-    trimsuffix(file, ".yaml") => yamldecode(file("${path.module}/values/alerts/${file}"))
+    trimsuffix(file, ".yaml") => yamldecode(templatefile("${path.module}/values/alerts/${file}", { grafana_host = var.grafana_host }))
   }
 
   # Grafana dashboards to download, grouped into files in values/dashboards/, each named after its file
