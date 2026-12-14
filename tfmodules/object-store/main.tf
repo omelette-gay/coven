@@ -69,6 +69,7 @@ resource "helm_release" "this" {
   atomic           = true
   create_namespace = false
   wait             = true
+  max_history      = 10
 
   # The affinity is only added when it's set, so other stores' values don't change
   values = concat([

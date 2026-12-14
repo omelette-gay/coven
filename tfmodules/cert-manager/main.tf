@@ -23,13 +23,14 @@ resource "kubernetes_namespace_v1" "cert_manager" {
 }
 
 resource "helm_release" "cert_manager" {
-  name       = "cert-manager"
-  namespace  = kubernetes_namespace_v1.cert_manager.metadata[0].name
-  repository = "https://charts.jetstack.io"
-  chart      = "cert-manager"
-  version    = "v1.21.3"
-  atomic     = true
-  wait       = true
+  name        = "cert-manager"
+  namespace   = kubernetes_namespace_v1.cert_manager.metadata[0].name
+  repository  = "https://charts.jetstack.io"
+  chart       = "cert-manager"
+  version     = "v1.21.3"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     crds       = { enabled = true }
@@ -47,11 +48,12 @@ resource "helm_release" "cert_manager" {
 # than kubernetes_manifest, which would need the CRD to exist when this stack is planned (see ADR 002). The Vault
 # ClusterIssuer is made by platform, as it needs Vault configured.
 resource "helm_release" "letsencrypt_issuer" {
-  name      = "letsencrypt-issuer"
-  namespace = kubernetes_namespace_v1.cert_manager.metadata[0].name
-  chart     = "${path.module}/charts/letsencrypt-issuer"
-  atomic    = true
-  wait      = true
+  name        = "letsencrypt-issuer"
+  namespace   = kubernetes_namespace_v1.cert_manager.metadata[0].name
+  chart       = "${path.module}/charts/letsencrypt-issuer"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     email  = var.acme_email

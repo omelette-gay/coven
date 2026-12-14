@@ -37,13 +37,14 @@ locals {
 # Keycloak's database. Backups go to GCS with the service account key platform syncs from Vault, so on a fresh cluster
 # they fail until platform has been applied. Without a backup_bucket there are no backups.
 resource "helm_release" "keycloak_db" {
-  name       = "db"
-  namespace  = kubernetes_namespace_v1.keycloak.metadata[0].name
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "cluster"
-  version    = "0.9.0"
-  atomic     = true
-  wait       = true
+  name        = "db"
+  namespace   = kubernetes_namespace_v1.keycloak.metadata[0].name
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cluster"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
   values = concat(
@@ -145,14 +146,15 @@ resource "kubernetes_secret_v1" "keycloak_bootstrap_admin" {
 # Keycloak itself. The realm, groups, clients and Terraform's own admin user are made by platform, through the keycloak
 # provider, which needs Keycloak running.
 resource "helm_release" "keycloak" {
-  name       = "keycloak"
-  namespace  = kubernetes_namespace_v1.keycloak.metadata[0].name
-  repository = "https://codecentric.github.io/helm-charts"
-  chart      = "keycloakx"
-  version    = "7.4.0"
-  atomic     = true
-  wait       = true
-  timeout    = 600
+  name        = "keycloak"
+  namespace   = kubernetes_namespace_v1.keycloak.metadata[0].name
+  repository  = "https://codecentric.github.io/helm-charts"
+  chart       = "keycloakx"
+  version     = "7.4.0"
+  atomic      = true
+  wait        = true
+  timeout     = 600
+  max_history = 10
 
   values = [yamlencode({
     command = [

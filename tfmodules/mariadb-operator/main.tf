@@ -23,23 +23,25 @@ resource "kubernetes_namespace_v1" "mariadb" {
 }
 
 resource "helm_release" "mariadb_operator_crds" {
-  name       = "mariadb-operator-crds"
-  namespace  = kubernetes_namespace_v1.mariadb.metadata[0].name
-  repository = "https://helm.mariadb.com/mariadb-operator"
-  chart      = "mariadb-operator-crds"
-  version    = "26.10.2"
-  atomic     = true
-  wait       = true
+  name        = "mariadb-operator-crds"
+  namespace   = kubernetes_namespace_v1.mariadb.metadata[0].name
+  repository  = "https://helm.mariadb.com/mariadb-operator"
+  chart       = "mariadb-operator-crds"
+  version     = "26.10.2"
+  atomic      = true
+  wait        = true
+  max_history = 10
 }
 
 resource "helm_release" "mariadb_operator" {
-  name       = "mariadb-operator"
-  namespace  = kubernetes_namespace_v1.mariadb.metadata[0].name
-  repository = "https://helm.mariadb.com/mariadb-operator"
-  chart      = "mariadb-operator"
-  version    = "26.10.2"
-  atomic     = true
-  wait       = true
+  name        = "mariadb-operator"
+  namespace   = kubernetes_namespace_v1.mariadb.metadata[0].name
+  repository  = "https://helm.mariadb.com/mariadb-operator"
+  chart       = "mariadb-operator"
+  version     = "26.10.2"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     metrics   = { enabled = true }

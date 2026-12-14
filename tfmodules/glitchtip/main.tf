@@ -108,13 +108,14 @@ module "backup_credentials" {
 # can't set an image (so it couldn't use the shared catalog, see ADR 009) and ignores monitoring.
 # It was created by importing the database from the GlitchTip chart's old cluster, `glitchtip-pg` (#128).
 resource "helm_release" "db" {
-  name       = "db"
-  namespace  = kubernetes_namespace_v1.this.metadata[0].name
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "cluster"
-  version    = "0.9.0"
-  atomic     = true
-  wait       = true
+  name        = "db"
+  namespace   = kubernetes_namespace_v1.this.metadata[0].name
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cluster"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
   values = concat(
@@ -219,6 +220,7 @@ resource "helm_release" "this" {
   timeout       = 900
   wait          = true
   wait_for_jobs = true
+  max_history   = 10
 
   values = [
     yamlencode({

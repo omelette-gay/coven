@@ -51,6 +51,7 @@ resource "helm_release" "this" {
   chart            = "luna-multiplayer"
   version          = "2.0.0"
   atomic           = true
+  max_history      = 10
 
   values = [
     yamlencode({

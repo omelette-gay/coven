@@ -40,13 +40,14 @@ module "block_metrics_path" {
 # Vault is configured by platform, through the vault provider, once it's been initialised and unsealed by hand. The chart
 # doesn't restart Vault's pod when it's upgraded, so upgrades don't seal it: that only happens when the pod next restarts.
 resource "helm_release" "vault" {
-  name       = "vault"
-  namespace  = kubernetes_namespace_v1.vault.metadata[0].name
-  repository = "https://helm.releases.hashicorp.com"
-  chart      = "vault"
-  version    = "0.35.0"
-  atomic     = true
-  wait       = true
+  name        = "vault"
+  namespace   = kubernetes_namespace_v1.vault.metadata[0].name
+  repository  = "https://helm.releases.hashicorp.com"
+  chart       = "vault"
+  version     = "0.35.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     global = {

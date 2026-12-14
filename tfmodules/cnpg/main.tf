@@ -28,13 +28,14 @@ resource "kubernetes_namespace_v1" "cnpg" {
 
 # The CloudNativePG operator, which runs every PostgreSQL cluster (each app installs its own with the `cluster` chart)
 resource "helm_release" "cnpg" {
-  name       = "cnpg"
-  namespace  = kubernetes_namespace_v1.cnpg.metadata[0].name
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "cloudnative-pg"
-  version    = "0.30.0"
-  atomic     = true
-  wait       = true
+  name        = "cnpg"
+  namespace   = kubernetes_namespace_v1.cnpg.metadata[0].name
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "cloudnative-pg"
+  version     = "0.30.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     resources = { requests = { cpu = "10m", memory = "112Mi" } }
@@ -78,11 +79,12 @@ data "http" "image_catalog" {
 # on that major. Its CRD comes from the operator above, so it's made through a small local chart rather than
 # kubernetes_manifest (see ADR 002 and ADR 009)
 resource "helm_release" "image_catalog" {
-  name      = "image-catalog"
-  namespace = kubernetes_namespace_v1.cnpg.metadata[0].name
-  chart     = "${path.module}/charts/image-catalog"
-  atomic    = true
-  wait      = true
+  name        = "image-catalog"
+  namespace   = kubernetes_namespace_v1.cnpg.metadata[0].name
+  chart       = "${path.module}/charts/image-catalog"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     name   = var.image_catalog_name
@@ -102,13 +104,14 @@ resource "helm_release" "image_catalog" {
 
 # Lets the PostgreSQL clusters back up to GCS (see docs/backups-and-recovery.md)
 resource "helm_release" "plugin_barman_cloud" {
-  name       = "plugin-barman-cloud"
-  namespace  = kubernetes_namespace_v1.cnpg.metadata[0].name
-  repository = "https://cloudnative-pg.github.io/charts"
-  chart      = "plugin-barman-cloud"
-  version    = "0.9.0"
-  atomic     = true
-  wait       = true
+  name        = "plugin-barman-cloud"
+  namespace   = kubernetes_namespace_v1.cnpg.metadata[0].name
+  repository  = "https://cloudnative-pg.github.io/charts"
+  chart       = "plugin-barman-cloud"
+  version     = "0.9.0"
+  atomic      = true
+  wait        = true
+  max_history = 10
 
   values = [yamlencode({
     resources = { requests = { cpu = "10m", memory = "64Mi" } }
