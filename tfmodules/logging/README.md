@@ -6,6 +6,10 @@ logs, the systemd journal and Kubernetes events to Loki. Adds Loki to Grafana as
 sidecar reads at startup; the `grafana_datasource_data` output lets the platform stack restart Grafana when it changes).
 Called by the platform stack.
 
+Traefik's access logs get their own `log_type="access"` stream, with a `host` label for each site that matched a router.
+The "Web traffic" dashboard (`dashboards/web-traffic.json`, provisioned as a ConfigMap that Grafana's dashboard
+sidecar picks up without a restart) is built on them. To change it, edit it in Grafana and export the JSON back here.
+
 Logs are kept for 12 weeks. Loki's volume isn't backed up, as losing logs is acceptable.
 
 Alloy skips Trivy's scan pods: their output is the scan report as compressed base64, which ends up in a

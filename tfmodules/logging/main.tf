@@ -105,6 +105,22 @@ resource "kubernetes_config_map_v1" "loki_data_source" {
   }
 }
 
+# Visitors, page views and hits per site, from Traefik's access logs (see docs/https.md). Grafana's dashboard sidecar
+# picks it up, so it needs no restart.
+resource "kubernetes_config_map_v1" "web_traffic_dashboard" {
+  metadata {
+    name      = "web-traffic-dashboard"
+    namespace = var.namespace
+    labels = {
+      grafana_dashboard = "1"
+    }
+  }
+
+  data = {
+    "web-traffic.json" = file("${path.module}/dashboards/web-traffic.json")
+  }
+}
+
 # Runs on every node, sending pods' logs, the systemd journal and Kubernetes events to Loki
 resource "helm_release" "alloy" {
   name        = "alloy"

@@ -26,8 +26,9 @@ resource "kubernetes_manifest" "traefik_config" {
 
         # Traefik's own logs and its access logs, both as JSON on stdout. Alloy sends them to Loki and labels the access
         # logs log_type="access". Keep the user agent and referrer (to tell visitors from bots and see where they came
-        # from) and drop the other headers, which include cookies and Authorization. Query parameters are dropped from
-        # the path too: they can carry one-time tokens, and would split one page into many in top-pages queries.
+        # from) and the response's content type (to tell page views from assets), and drop the other headers, which
+        # include cookies and Authorization. Query parameters are dropped from the path too: they can carry one-time
+        # tokens, and would split one page into many in top-pages queries.
         log:
           format: json
         accessLog:
@@ -39,6 +40,7 @@ resource "kubernetes_manifest" "traefik_config" {
               names:
                 User-Agent: keep
                 Referer: keep
+                Content-Type: keep
             queryParameters:
               defaultMode: drop
 
