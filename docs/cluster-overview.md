@@ -336,7 +336,7 @@ which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-enviro
 |---|---|---|---|
 | [tfplan-stack.yml](../.github/workflows/tfplan-stack.yml) | `coven-plan` or `coven-plan-review` | `coven-tfplan`, `github-coven-tfplan` | `tfplan.yml`, on pull requests |
 | [tfapply-stack.yml](../.github/workflows/tfapply-stack.yml) | `coven` | `coven-tfapply`, `github-coven-tfapply` | `tfapply.yml`, on push to `main` |
-| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `host_config.yml`, on push to `main` |
+| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `tfapply.yml`, after the stacks, on push to `main` |
 
 - **The Vault roles and GCP principals are bound on three claims** that GitHub puts in the job's OIDC token, which no
   workflow can change: `repository_id` (coven's ID, so a new repository with the same name gets nothing),
