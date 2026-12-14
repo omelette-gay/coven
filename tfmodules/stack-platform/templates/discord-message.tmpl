@@ -1,5 +1,7 @@
 {{- $ids := stringSlice "namespace" "release" "node" "instance" "pod" "job" "service" "persistentvolumeclaim" "volume" "container" -}}
 {{- if .Alerts.Firing -}}
+{{- with .CommonAnnotations.summary }}**{{ . }}**
+{{ end -}}
 {{- if eq (len .Alerts.Firing) 1 -}}
 {{- $a := index .Alerts.Firing 0 -}}
 {{- with $a.Annotations.description }}{{ . | trimSpace }}
