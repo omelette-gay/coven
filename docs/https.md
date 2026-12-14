@@ -18,7 +18,7 @@ Traefik writes its logs and an access log for every request as JSON on stdout, a
 access logs with `{namespace="kube-system", log_type="access"} | json`. Useful fields are `RequestHost` (the site),
 `RequestPath`, `ClientHost` (the visitor's IP), `DownstreamStatus`, `RouterName` (which ingress handled it) and
 `request_User-Agent`. Only the `User-Agent` and `Referer` request headers are kept, so cookies and `Authorization` never
-reach Loki. Query strings stay in `RequestPath`.
+reach Loki, and query strings are dropped from `RequestPath`.
 
 ## Hiding paths from the web
 
