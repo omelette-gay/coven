@@ -64,14 +64,6 @@ variable "host_aliases" {
   default = []
 }
 
-variable "controller_ips" {
-  description = "Addresses of the controller nodes, where Prometheus scrapes the k3s components that don't run as pods"
-  type        = list(string)
-  validation {
-    condition     = length(var.controller_ips) > 0 && alltrue([for ip in var.controller_ips : can(cidrhost("${ip}/32", 0)) || can(cidrhost("${ip}/128", 0))])
-    error_message = "controller_ips must contain at least one IP address."
-  }
-}
 
 variable "prometheus_memory_request" {
   description = "Memory Prometheus requests. The default is sized from coven; the testlab keeps far fewer metrics"

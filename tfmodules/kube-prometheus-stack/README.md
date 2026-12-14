@@ -7,10 +7,13 @@ Called by the bootstrap stack.
 ## Values
 
 The chart's values are split by section in [values/](./values/): Grafana, Prometheus, node-exporter, Alertmanager and
-kube-state-metrics each have a file, and the k3s components (API server, kubelet, controller manager, scheduler, proxy
-and DNS) are in `main.tf`, as they share a list of metrics to drop. Alerts and dashboards have folders of their own
-(below). Helm merges them in order, and no two set the same key (the Grafana file and the dashboards both set keys under
-`grafana`, but different ones).
+kube-state-metrics each have a file, and the k3s components are in `main.tf`. k3s runs the API server, scheduler,
+controller manager and kube-proxy in one process, so they all expose the same metrics. We scrape them once through the
+API server job, plus the kubelet for its own metrics (cAdvisor, probes, resource) and CoreDNS which is a separate pod.
+The scheduler, controller manager and kube-proxy scrapes are disabled (see [ADR 012](../../docs/adr/012-scrape-k3s-shared-metrics-once.md)).
+High-cardinality histograms we don't use are dropped from the remaining scrapes. Alerts and dashboards have folders of
+their own (below). Helm merges all the values in order, and no two set the same key (the Grafana file and the dashboards
+both set keys under `grafana`, but different ones).
 
 `required_node_labels` keeps Prometheus and Alertmanager on nodes with those labels. On coven that's strix, so alerts
 still go out when the WireGuard link is down (see [the cluster overview](../../docs/cluster-overview.md#nodes)).

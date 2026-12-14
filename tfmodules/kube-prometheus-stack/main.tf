@@ -10,19 +10,25 @@ terraform {
 }
 
 locals {
-  # Drop the high-cardinality histograms we don't use from the k3s components' metrics. k3s runs them all in one process
-  # and exposes them together, so each scrape gets all of them
-  # (https://github.com/k3s-io/k3s/issues/3619#issuecomment-1991598167).
+  # Drop high-cardinality histograms we don't use from the k3s components' metrics. k3s runs the API server, scheduler,
+  # controller manager and kube-proxy in one process, so the kubelet and API server scrapes already pick up everything
+  # (see ADR 012). These drops cut the remaining duplicates within each scrape.
   k3s_metric_drops = [
     for regex in [
       "(apiserver_request_duration_seconds_bucket|apiserver_request_body_size_bytes_bucket|apiserver_response_sizes_bucket|apiserver_watch_events_sizes_bucket|apiserver_request_sli_duration_seconds_bucket)",
+      "(apiserver_watch_events_dispatch_duration_seconds_bucket|apiserver_watch_list_duration_seconds_bucket|apiserver_storage_list_duration_seconds_bucket)",
+      "(apiserver_watch_cache_read_wait_seconds_bucket|apiserver_watch_cache_initialization_duration_seconds_bucket)",
       "etcd_request_duration_seconds_bucket",
       "(scheduler_plugin_execution_duration_seconds_bucket)",
       "(workqueue_work_duration_seconds_bucket)",
     ] : { action = "drop", regex = regex, sourceLabels = ["__name__"] }
   ]
 
-  # The k3s components that kube-prometheus-stack scrapes. There's no etcd, as k3s uses its own datastore.
+  # The k3s components that kube-prometheus-stack scrapes. k3s runs the API server, scheduler, controller manager and
+  # kube-proxy in one process (https://github.com/k3s-io/k3s/issues/3619#issuecomment-1991598167), so they all expose
+  # the same metrics. We scrape them once through the API server job, plus the kubelet for its own metrics (cAdvisor,
+  # probes, resource) and CoreDNS which runs as a separate pod. The scheduler, controller manager and kube-proxy
+  # scrapes are disabled to avoid storing each metric five times. See ADR 012.
   k3s_components = {
     kubeApiServer = {
       serviceMonitor = { metricRelabelings = local.k3s_metric_drops }
@@ -39,19 +45,9 @@ locals {
         metricRelabelings = local.k3s_metric_drops
       }
     }
-    kubeControllerManager = {
-      endpoints      = var.controller_ips
-      serviceMonitor = { https = true, metricRelabelings = local.k3s_metric_drops }
-    }
-    kubeScheduler = {
-      endpoints      = var.controller_ips
-      serviceMonitor = { https = true, metricRelabelings = local.k3s_metric_drops }
-    }
-    kubeProxy = {
-      endpoints      = var.controller_ips
-      service        = { selector = { k8s-app = "kube-proxy" } }
-      serviceMonitor = { metricRelabelings = local.k3s_metric_drops }
-    }
+    kubeControllerManager = { enabled = false }
+    kubeScheduler         = { enabled = false }
+    kubeProxy             = { enabled = false }
     coreDns = {
       serviceMonitor = { metricRelabelings = local.k3s_metric_drops }
     }

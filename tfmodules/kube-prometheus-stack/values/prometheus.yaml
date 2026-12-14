@@ -27,6 +27,10 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
 
+    # Stop Prometheus filling the volume by deleting old blocks before the disk is full, as a safety net alongside the
+    # time-based retention (10d, the chart default). 85% of 30Gi ≈ 25.5Gi, leaving room for compaction and the WAL.
+    retentionSize: 25GB
+
     # enable persistence
     storageSpec:
       volumeClaimTemplate:
@@ -34,7 +38,7 @@ prometheus:
           accessModes: [ "ReadWriteOnce" ]
           resources:
             requests:
-              storage: 20Gi
+              storage: 30Gi
 
 defaultRules:
   disabled:
