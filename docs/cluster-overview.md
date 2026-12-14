@@ -422,9 +422,9 @@ requests from outside contributors must also need approval to run (Settings → 
   Grafana-managed alerts also go to the same Discord channel.
 - The Discord messages use our own templates in
   [tfmodules/stack-platform/templates/](../tfmodules/stack-platform/templates/), as the title and message of the
-  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's `summary`, and the
-  message is its `description`, the labels that identify the affected thing, and links to Grafana's view of the alert,
-  the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
+  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's name, and the
+  message is its `summary`, `description`, the labels that identify the affected thing, and links to Grafana's view of
+  the alert, the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
   altogether, so test a change with `amtool template render` (`--template.data` takes the
   [webhook data layout](https://pkg.go.dev/github.com/prometheus/alertmanager/template#Data) as JSON) before merging.
   Rules should have a `summary` and `description`, and a `runbook_url` (a section of
