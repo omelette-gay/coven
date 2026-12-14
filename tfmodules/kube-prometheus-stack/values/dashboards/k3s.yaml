@@ -1,0 +1,8 @@
+nodes-list-view:
+  gnetId: 22153
+  revision: 3
+  datasource: Prometheus
+kine:
+  gnetId: 20323
+  revision: 1
+  datasource: Prometheus
