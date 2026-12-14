@@ -645,10 +645,10 @@
             "indexByName": {
               "RequestHost": 0,
               "RequestPath": 1,
-              "Value": 2
+              "Value #A": 2
             },
             "renameByName": {
-              "Value": "Hits"
+              "Value #A": "Hits"
             }
           }
         }
@@ -721,10 +721,10 @@
             "indexByName": {
               "RequestHost": 0,
               "RequestPath": 1,
-              "Value": 2
+              "Value #A": 2
             },
             "renameByName": {
-              "Value": "Hits"
+              "Value #A": "Hits"
             }
           }
         }
@@ -796,10 +796,10 @@
             },
             "indexByName": {
               "referrer": 0,
-              "Value": 1
+              "Value #A": 1
             },
             "renameByName": {
-              "Value": "Hits"
+              "Value #A": "Hits"
             }
           }
         }
@@ -872,10 +872,10 @@
             "indexByName": {
               "RequestHost": 0,
               "RequestPath": 1,
-              "Value": 2
+              "Value #A": 2
             },
             "renameByName": {
-              "Value": "Hits"
+              "Value #A": "Hits"
             }
           }
         }
