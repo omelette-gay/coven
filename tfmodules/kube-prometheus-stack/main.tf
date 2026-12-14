@@ -170,7 +170,7 @@ resource "helm_release" "blackbox_exporter" {
   namespace  = var.namespace
   repository = "https://prometheus-community.github.io/helm-charts"
   chart      = "prometheus-blackbox-exporter"
-  version    = "12.0.0"
+  version    = "12.1.1"
   atomic     = true
   wait       = true
 
