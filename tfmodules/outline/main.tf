@@ -224,7 +224,7 @@ resource "helm_release" "outline" {
   namespace  = local.namespace
   repository = "https://bjw-s-labs.github.io/helm-charts"
   chart      = "app-template"
-  version    = "5.3.0"
+  version    = "5.4.0"
   atomic     = true
   wait       = true
   timeout    = 600

@@ -24,7 +24,7 @@ locals {
   # renovate: datasource=docker depName=itzg/minecraft-server
   server_image_tag = "2026.12.0-java25-alpine"
   # renovate: datasource=docker depName=itzg/mc-backup
-  backup_image_tag = "2026.12.0"
+  backup_image_tag = "2026.12.1"
   # renovate: datasource=docker depName=busybox
   init_image_tag = "1.38.0"
 }
