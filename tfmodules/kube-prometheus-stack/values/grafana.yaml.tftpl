@@ -61,10 +61,22 @@ grafana:
         optional: true
 
   # auto-discover resources installed into the cluster
-  # this has to be done at boot
   # Grafana is reachable from the internet, so its sidecars read only ConfigMaps, never Secrets. Anything secret goes
   # into the pod as an environment variable, which provisioning files can use (e.g. $DISCORD_WEBHOOK_URL).
+  #
+  # Every sidecar is an init container, so what they find is on disk before Grafana starts, and none calls Grafana's
+  # reload API (skipReload). They differ in whether they keep running:
+  # - Dashboards do (a native sidecar on WATCH): Grafana's file provider rescans its folder every 30 seconds, so
+  #   dashboards from other charts and apps appear without a restart.
+  # - Datasources, alerts and notifiers load once (LIST) and exit: Grafana reads them only at startup, so a change needs
+  #   a restart, which the platform stack triggers when its own ConfigMaps change (see monitoring.tf). An init
+  #   container on WATCH never exits, so Grafana would never start.
   sidecar:
+    # Shared by all four. Only the dashboards one keeps running (about 85Mi); the others exit before Grafana starts
+    resources:
+      requests:
+        cpu: 5m
+        memory: 100Mi
     alerts:
       enabled: true
       searchNamespace: ALL
@@ -72,15 +84,20 @@ grafana:
       skipReload: true
       initAlerts: true
       watchMethod: LIST
+    # kube-prometheus-stack enables this sidecar for all namespaces, and the chart's default method is WATCH
     dashboards:
-      enabled: true
-      searchNamespace: ALL
       resource: configmap
       skipReload: true
       initDashboards: true
-      watchMethod: LIST
+      restartPolicy: Always
+      # How long one watch lasts before the sidecar reconnects. Changes arrive as they happen, but each reconnect makes
+      # the API server send every dashboard again (about 1.4 MB), so not the default of every minute. The client timeout
+      # has to be longer than the server's: by default it's 66 seconds, so a quiet watch is cut off and logs an error
+      watchServerTimeout: 3600
+      watchClientTimeout: 3660
+      ignoreAlreadyProcessed: true
+    # kube-prometheus-stack already enables this one
     datasources:
-      enabled: true
       searchNamespace: ALL
       resource: configmap
       skipReload: true

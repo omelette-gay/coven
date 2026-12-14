@@ -34,8 +34,9 @@ locals {
   }
 }
 
-# Grafana reads its SSO Secret and the Discord contact point only when it starts, so these annotations on its pods restart
-# it when the secret rotates or the contact point changes. Grafana is installed by bootstrap's kube-prometheus-stack
+# Grafana reads its SSO Secret, the Discord contact point and the Loki data source only when it starts, so these
+# annotations on its pods restart it when the secret rotates or either ConfigMap changes. (Dashboards aren't here:
+# their sidecar keeps running and Grafana rescans them.) Grafana is installed by bootstrap's kube-prometheus-stack
 # (release kube-prometheus); Helm leaves the annotations alone.
 resource "kubernetes_annotations" "grafana_sso_revision" {
   api_version = "apps/v1"
@@ -48,11 +49,12 @@ resource "kubernetes_annotations" "grafana_sso_revision" {
     "omelette.gay/sso-secret-revision" = tostring(var.grafana_keycloak_secret_revision)
     # Not named after Discord: "discord" next to a 64-character hash looks like a Discord token to gitleaks, which then
     # stops CI posting the plan
-    "omelette.gay/contact-point-hash" = sha256(jsonencode(kubernetes_config_map_v1.grafana_discord_contact_point[*].data))
+    "omelette.gay/contact-point-hash"   = sha256(jsonencode(kubernetes_config_map_v1.grafana_discord_contact_point[*].data))
+    "omelette.gay/loki-datasource-hash" = sha256(jsonencode(module.logging.grafana_datasource_data))
   }
 
   # Restart only once the secrets Grafana reads at startup are in place
-  depends_on = [module.grafana_sso, module.discord_webhook]
+  depends_on = [module.grafana_sso, module.discord_webhook, module.logging]
 }
 
 resource "kubernetes_manifest" "probe" {
