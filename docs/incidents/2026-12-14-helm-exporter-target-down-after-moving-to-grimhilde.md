@@ -108,8 +108,8 @@ with `kubectl get secrets -A -l owner=helm --no-headers | wc -l`.
 
 ## Follow-up actions
 
-- [ ] Consider setting an explicit `scrapeTimeout` on helm-exporter's ServiceMonitor, so a future move to grimhilde
-  degrades gracefully rather than failing outright.
+None. We considered setting an explicit `scrapeTimeout` on helm-exporter's ServiceMonitor, but with it pinned to
+strix the default is fine, and overriding it would be surprising without a clear reason.
 
 ## References
 
