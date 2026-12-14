@@ -6,6 +6,7 @@ groups:
         annotations:
           description: Longhorn volume {{$labels.volume}} on {{$labels.node}} is Fault for
             more than 2 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#longhornvolumestatuswarning--longhornvolumestatuscritical
           summary: Longhorn volume {{$labels.volume}} is Fault
         expr: longhorn_volume_robustness{state="faulted"} == 1
         for: 5m
@@ -16,6 +17,7 @@ groups:
         annotations:
           description: Longhorn volume {{$labels.volume}} on {{$labels.node}} is Degraded for
             more than 5 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#longhornvolumestatuswarning--longhornvolumestatuscritical
           summary: Longhorn volume {{$labels.volume}} is Degraded
         expr: longhorn_volume_robustness{state="degraded"} == 1
         for: 5m
@@ -26,6 +28,7 @@ groups:
         annotations:
           description: The used storage of node {{$labels.node}} is at {{$value}}% capacity for
             more than 5 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#longhornnodestoragewarning--longhorndiskstoragewarning
           summary:  The used storage of node is over 70% of the capacity.
         expr: (longhorn_node_storage_usage_bytes / longhorn_node_storage_capacity_bytes) * 100 > 70
         for: 5m
@@ -36,6 +39,7 @@ groups:
         annotations:
           description: The used storage of disk {{$labels.disk}} on node {{$labels.node}} is at {{$value}}% capacity for
             more than 5 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#longhornnodestoragewarning--longhorndiskstoragewarning
           summary:  The used storage of disk is over 70% of the capacity.
         expr: (longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes) * 100 > 70
         for: 5m
@@ -45,6 +49,7 @@ groups:
       - alert: LonghornNodeDown
         annotations:
           description: There are {{$value}} Longhorn nodes which have been offline for more than 5 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#wireguardpeerdown-longhornnodedown-grimhilde-notready
           summary: Longhorn nodes is offline
         expr: (avg(longhorn_node_count_total) or on() vector(0)) - (count(longhorn_node_status{condition="ready"} == 1) or on() vector(0)) > 0
         for: 5m
@@ -76,6 +81,7 @@ groups:
       - alert: LonghornNoRecentBackups
         annotations:
           description: k8s volume {{$labels.pvc}} in namespace {{$labels.pvc_namespace}} last had a successful backup {{$value | humanizeDuration }} ago (it should be backed up twice daily).
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
           summary: k8s volume {{$labels.pvc}} in namespace {{$labels.pvc_namespace}} has not had a backup for greater than 24 hours.
         expr: (time() - longhorn_volume_last_backup_at) > 86400 and (longhorn_volume_last_backup_at > 0)
         for: 5m

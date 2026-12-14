@@ -5,6 +5,7 @@ groups:
       - alert: LongRunningTransaction
         annotations:
           description: Pod {{ $labels.pod }} is taking more than 5 minutes (300 seconds) for a query.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: A query is taking longer than 5 minutes.
         expr: |-
           cnpg_backends_max_tx_duration_seconds > 300
@@ -14,6 +15,7 @@ groups:
       - alert: BackendsWaiting
         annotations:
           description: Pod {{ $labels.pod  }} has been waiting for longer than 5 minutes
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: If a backend is waiting for longer than 5 minutes
         expr: |-
           cnpg_backends_waiting_total > 300
@@ -23,6 +25,7 @@ groups:
       - alert: PGDatabaseXidAge
         annotations:
           description: Over 300,000,000 transactions from frozen xid on pod {{ $labels.pod  }}
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: Number of transactions from the frozen XID to the current one
         expr: |-
           cnpg_pg_database_xid_age > 300000000
@@ -32,6 +35,7 @@ groups:
       - alert: PGReplication
         annotations:
           description: Standby is lagging behind by over 300 seconds (5 minutes)
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: The standby is lagging behind the primary
         expr: |-
           cnpg_pg_replication_lag > 300
@@ -41,6 +45,7 @@ groups:
       - alert: LastFailedArchiveTime
         annotations:
           description: Archiving failed for {{ $labels.pod }}
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
           summary: Checks the last time archiving failed. Will be < 0 when it has not failed.
         expr: |-
           (cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time) > 1
@@ -50,6 +55,7 @@ groups:
       - alert: DatabaseDeadlockConflicts
         annotations:
           description: There are over 10 deadlock conflicts in {{ $labels.pod }}
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: Checks the number of database conflicts
         expr: |-
           cnpg_pg_stat_database_deadlocks > 10
@@ -59,6 +65,7 @@ groups:
       - alert: ReplicaFailingReplication
         annotations:
           description: Replica {{ $labels.pod }} is failing to replicate
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: Checks if the replica is failing to replicate
         expr: |-
           cnpg_pg_replication_in_recovery > cnpg_pg_replication_is_wal_receiver_up

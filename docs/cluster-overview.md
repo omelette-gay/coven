@@ -420,6 +420,17 @@ requests from outside contributors must also need approval to run (Settings → 
   namespace.
 - Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
   Grafana-managed alerts also go to the same Discord channel.
+- The Discord messages use our own templates in
+  [tfmodules/stack-platform/templates/](../tfmodules/stack-platform/templates/), as the title and message of the
+  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's `summary`, and the
+  message is its `description`, the labels that identify the affected thing, and links to Grafana's view of the alert,
+  the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
+  altogether, so test a change with `amtool template render` (`--template.data` takes the
+  [webhook data layout](https://pkg.go.dev/github.com/prometheus/alertmanager/template#Data) as JSON) before merging.
+  Rules should have a `summary` and `description`, and a `runbook_url` (a section of
+  [diagnosing-issues.md](./diagnosing-issues.md)) and `dashboard_url` where they help.
+- We acknowledge alerts with silences made in Grafana, as
+  [diagnosing-issues.md](./diagnosing-issues.md#acknowledging-an-alert-silences) describes.
 - The exception is the always-firing `Watchdog` alert, which Alertmanager sends every minute to
   [this-is-fine](../tfmodules/this-is-fine/) on grimhilde instead, as a heartbeat. If the heartbeats stop for 5
   minutes, this-is-fine posts to Discord itself, so we hear when strix, Prometheus, Alertmanager or the WireGuard link

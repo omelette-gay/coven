@@ -9,6 +9,7 @@ groups:
           description: |-
             Prometheus can't scrape this-is-fine, so nothing would notice if Alertmanager stopped sending alerts.
             See docs/diagnosing-issues.md#thisisfinedown.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#thisisfinedown
           summary: The dead man's switch, this-is-fine, is down
         labels:
           severity: warning
@@ -19,6 +20,7 @@ groups:
           description: |-
             this-is-fine couldn't post to Discord, so a message about the Watchdog heartbeats may not have arrived. Its
             logs say why. See docs/diagnosing-issues.md#thisisfinenotificationfailed.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#thisisfinenotificationfailed
           summary: The dead man's switch, this-is-fine, couldn't post to Discord
         labels:
           severity: warning

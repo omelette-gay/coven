@@ -9,6 +9,7 @@ groups:
           and on (namespace, pod, container)
           max by (namespace, pod, container) (kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) == 1
         annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod
           summary: A container was OOM-killed
           description: >-
             {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} was killed for running out of memory.

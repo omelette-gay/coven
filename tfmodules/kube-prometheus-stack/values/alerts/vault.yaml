@@ -5,6 +5,7 @@ groups:
         expr: vault_core_unsealed != 1 or absent(vault_core_unsealed) == 1
         for: 1m
         annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#vaultissealed
           summary: Vault is not unsealed
           description: Vault is not reporting that it is unsealed. It may need unsealing or there is another issue affecting Vault.
         labels:

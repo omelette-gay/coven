@@ -23,6 +23,7 @@ groups:
           description: cert-manager should have renewed the cert `{{ $labels.name }}` (namespace {{
             $labels.exported_namespace }}) {{ $value | humanizeDuration }} ago. Check its CertificateRequest and
             cert-manager's logs. It will expire if renewal keeps failing.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#certmanagercertnotready--certmanagercertrenewaloverdue--traefiktlscertificatesexpiring
           summary: The cert `{{ $labels.name }}` is overdue for renewal.
         expr: |
           max by (exported_namespace, namespace, name) (
@@ -36,7 +37,7 @@ groups:
           description: This certificate has not been ready to serve traffic for at least
             10m. If the cert is being renewed or there is another valid cert, the ingress
             controller _may_ be able to serve that instead.
-          runbook_url: https://github.com/imusmanmalik/cert-manager-mixin/blob/main/RUNBOOK.md#certmanagercertnotready
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#certmanagercertnotready--certmanagercertrenewaloverdue--traefiktlscertificatesexpiring
           summary: The cert `{{ $labels.name }}` is not ready to serve traffic.
         expr: |
           max by (name, exported_namespace, namespace, condition) (

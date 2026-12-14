@@ -12,6 +12,7 @@ groups:
           description: |-
             Pod Security Admission refused to create a pod at the {{ $labels.policy_level }} level. Find it with:
             kubectl get events -A --field-selector reason=FailedCreate
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#podsecurityadmissiondenied--admissionpolicydenied
           summary: A pod was refused by Pod Security Admission
         labels:
           severity: warning
@@ -29,6 +30,7 @@ groups:
           description: |-
             The ValidatingAdmissionPolicy {{ $labels.policy }} refused a request. If it was a pod, find it with:
             kubectl get events -A --field-selector reason=FailedCreate
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#podsecurityadmissiondenied--admissionpolicydenied
           summary: A request was refused by the admission policy {{ $labels.policy }}
         labels:
           severity: warning

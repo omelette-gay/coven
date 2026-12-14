@@ -7,6 +7,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          dashboard_url: https://${grafana_host}/dashboards?query=Minecraft
           summary: Minecraft server experiencing low TPS on {{ $labels.pod }}
           description: TPS on {{ $labels.pod }} (namespace {{ $labels.namespace }}) has dropped to {{ $value | printf "%.2f" }} (below 18) for over 3 minutes.
 
@@ -16,6 +17,7 @@ groups:
         labels:
           severity: warning
         annotations:
+          dashboard_url: https://${grafana_host}/dashboards?query=Minecraft
           summary: Minecraft server high tick duration on {{ $labels.pod }}
           description: Average tick duration on {{ $labels.pod }} is {{ $value | printf "%.0f" }} ms (limit is 45ms). Server is near capacity.
 
@@ -25,5 +27,6 @@ groups:
         labels:
           severity: warning
         annotations:
+          dashboard_url: https://${grafana_host}/dashboards?query=Minecraft
           summary: Minecraft JVM Heap memory high on {{ $labels.pod }}
           description: JVM Heap usage on {{ $labels.pod }} is at {{ $value | printf "%.1f" }}% of max allocated memory (-Xmx) for over 5 minutes. The server may experience heavy Garbage Collection lag spikes.

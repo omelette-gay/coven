@@ -5,6 +5,7 @@ groups:
         expr: probe_success == 0
         for: 2m
         annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#httpprobefailed
           summary: HTTP probe failed
           description: Endpoint {{ $labels.instance }} down
         labels:

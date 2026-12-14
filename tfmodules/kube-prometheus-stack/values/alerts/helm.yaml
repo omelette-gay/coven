@@ -8,6 +8,7 @@ groups:
         annotations:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) is in the failed state.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#helmdeployfailed--helmdeploystuck--helmdeployunknown--helmreleaseupgradeloop
           summary: A Helm release is in the failed state
         expr: min by (namespace, release) (helm_chart_info) < 0
         for: 1m
@@ -20,6 +21,7 @@ groups:
         annotations:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) has been stuck in a pending state for over 15 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#helmdeployfailed--helmdeploystuck--helmdeployunknown--helmreleaseupgradeloop
           summary: A Helm release is stuck in a pending state
         expr: max by (namespace, release) (helm_chart_info) > 4
         for: 15m
@@ -29,6 +31,7 @@ groups:
         annotations:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) is in an unknown state.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#helmdeployfailed--helmdeploystuck--helmdeployunknown--helmreleaseupgradeloop
           summary: A Helm release is stuck in an unknown state
         expr: max by (namespace, release) (helm_chart_info) == 0
         for: 15m
@@ -40,6 +43,7 @@ groups:
         annotations:
           description: |
             The Helm release {{ $labels.release }} (namespace: {{ $labels.namespace }}) has had {{ $value }} revisions in the last hour, so something is probably upgrading it over and over.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#helmdeployfailed--helmdeploystuck--helmdeployunknown--helmreleaseupgradeloop
           summary: A Helm release is being upgraded over and over
         expr: count by (namespace, release) (count_over_time(helm_chart_info[1h])) > 20
         for: 15m
