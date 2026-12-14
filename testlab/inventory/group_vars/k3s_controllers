@@ -1,4 +1,12 @@
 k3s_server:
+  # Audit log of API requests, which Alloy ships to Loki (policy: roles/omelette.k3s-audit-log). Rotated at 100MB like
+  # pods' logs (see kubelet-arg in the host vars), and kept for a week since Loki is where it's read.
+  kube-apiserver-arg:
+    - audit-policy-file=/etc/rancher/k3s/audit-policy.yaml
+    - audit-log-path=/var/log/kubernetes/audit/audit.log
+    - audit-log-maxsize=100
+    - audit-log-maxbackup=3
+    - audit-log-maxage=7
   # as on coven: Longhorn is our storage
   disable:
     - local-storage

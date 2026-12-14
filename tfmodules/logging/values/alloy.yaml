@@ -200,6 +200,36 @@ alloy:
         }
       }
 
+      // The API server's audit log, which only exists on the controller (see roles/omelette.k3s-audit-log). Each line is
+      // JSON; the user, verb and resource stay in the line rather than becoming labels, so it is one stream. Query it
+      // with {job="kubernetes-audit"} | json
+      local.file_match "kubernetes_audit" {
+        path_targets = [{
+          __path__  = "/var/log/kubernetes/audit/audit.log",
+          job       = "kubernetes-audit",
+          node_name = coalesce(sys.env("HOSTNAME"), constants.hostname),
+        }]
+      }
+
+      loki.source.file "kubernetes_audit" {
+        targets    = local.file_match.kubernetes_audit.targets
+        forward_to = [loki.process.kubernetes_audit.receiver]
+      }
+
+      loki.process "kubernetes_audit" {
+        forward_to = [loki.write.default.receiver]
+
+        // Use the time the API server handled the request, not when Alloy read the line
+        stage.json {
+          expressions = { stage_timestamp = "stageTimestamp" }
+        }
+
+        stage.timestamp {
+          source = "stage_timestamp"
+          format = "RFC3339Nano"
+        }
+      }
+
       loki.write "default" {
         endpoint {
           url = "http://loki-gateway.monitoring.svc.cluster.local/loki/api/v1/push"

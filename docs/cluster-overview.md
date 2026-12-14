@@ -297,7 +297,7 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 | SSO                  | Keycloak, realm `omelette.gay` for users, `master` for admin                                     |
 | Outbound email       | Postfix relay at `mail.mail.svc.cluster.local:587`                                               |
 | Metrics & alerting   | kube-prometheus-stack (Prometheus, Alertmanager, Grafana, node-exporter, kube-state-metrics)     |
-| Logs                 | Loki (single binary) with Alloy collecting pod logs, systemd journals and Kubernetes events      |
+| Logs                 | Loki (single binary) with Alloy collecting pod logs, systemd journals, Kubernetes events and API audit logs |
 | HTTP uptime checks   | Prometheus blackbox exporter, configured with `Probe` resources                                 |
 | App error tracking   | GlitchTip (errors.omelette.gay)                                                                  |
 | Vulnerability scanning | Trivy Operator                                                                                |

@@ -1,0 +1,67 @@
+# Kubernetes API audit policy for k3s's API server. Alloy ships the log to Loki (see tfmodules/logging). The first
+# matching rule wins, so the order matters.
+#
+# Everything is logged at Metadata level at most (who, what, when and the response code, never the request or response
+# body), which keeps the volume down on strix's disk and keeps Secrets' and ConfigMaps' contents out of Loki.
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  # Health checks, metrics and discovery
+  - level: None
+    nonResourceURLs:
+      - /healthz*
+      - /livez*
+      - /readyz*
+      - /metrics
+      - /version
+      - /openapi*
+      - /api
+      - /api/*
+      - /apis
+      - /apis/*
+
+  # High volume and low value: leader election and node heartbeats, and events (Alloy ships those separately)
+  - level: None
+    resources:
+      - group: coordination.k8s.io
+        resources: ["leases"]
+      - group: ""
+        resources: ["events"]
+      - group: events.k8s.io
+        resources: ["events"]
+
+  # Status updates from the kubelets
+  - level: None
+    userGroups: ["system:nodes"]
+    verbs: ["update", "patch"]
+    resources:
+      - group: ""
+        resources: ["nodes/status", "pods/status"]
+
+  # Reads by system components and by pods' service accounts (controllers, operators and so on) are the bulk of the
+  # API's traffic. People's and CI's reads are still logged below, which is what shows denied requests from them.
+  - level: None
+    userGroups: ["system:serviceaccounts", "system:nodes"]
+    verbs: ["get", "list", "watch"]
+  - level: None
+    users:
+      - system:apiserver
+      - system:kube-controller-manager
+      - system:kube-scheduler
+      - system:kube-proxy
+      - system:k3s-controller
+      - system:serviceaccount:kube-system:generic-garbage-collector
+    verbs: ["get", "list", "watch"]
+
+  # Spelled out so that nobody changing the catch-all below to Request can put contents or tokens into Loki
+  - level: Metadata
+    resources:
+      - group: ""
+        resources: ["secrets", "configmaps", "serviceaccounts/token"]
+      - group: authentication.k8s.io
+        resources: ["tokenreviews"]
+
+  # Everything else: all changes, and reads by people and CI
+  - level: Metadata
