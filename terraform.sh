@@ -10,7 +10,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: $0 [--coven|--local] [plan|apply] [bootstrap|platform|apps|all] [terraform arguments...]" >&2
+  echo "usage: $0 [--coven|--local] [init|plan|apply] [bootstrap|platform|apps|all] [terraform arguments...]" >&2
   exit 1
 }
 
@@ -30,7 +30,7 @@ case "$1" in
 esac
 
 case "$2" in
-  plan | apply) action=$2 ;;
+  init | plan | apply) action=$2 ;;
   *) usage ;;
 esac
 
