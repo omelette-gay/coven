@@ -16,9 +16,17 @@ which will redirect all http traffic to https.
 
 Traefik writes its logs and an access log for every request as JSON on stdout, and Alloy sends them to Loki. Query the
 access logs with `{namespace="kube-system", log_type="access"} | json`. Useful fields are `RequestHost` (the site),
-`RequestPath`, `ClientHost` (the visitor's IP), `DownstreamStatus`, `RouterName` (which ingress handled it) and
-`request_User-Agent`. Only the `User-Agent` and `Referer` request headers are kept, so cookies and `Authorization` never
-reach Loki, and query strings are dropped from `RequestPath`.
+`RequestPath`, `ClientHost` (the visitor's IP), `DownstreamStatus`, `RouterName` (which ingress handled it),
+`request_User-Agent` and `downstream_Content-Type`. Only the `User-Agent`, `Referer` and `Content-Type` headers are kept,
+so cookies and `Authorization` never reach Loki, and query strings are dropped from `RequestPath`.
+
+Requests that matched a router also get a `host` label (the site, lowercase), so you can select one site cheaply:
+`{log_type="access", host="example.org"}`. Requests to hosts we don't serve (mostly scanners) have no `host` label, to
+stop each random `Host` header creating a stream.
+
+The **Web traffic** dashboard in Grafana shows visitors, page views, hits and transfer per site, with the most-requested
+pages and referring sites. It's a stopgap until proper analytics (#95), and rougher than that: visitors are counted by IP
+address, there are no sessions or JavaScript events, and the *Bots* dropdown only filters on user agent.
 
 ## Hiding paths from the web
 

@@ -1,0 +1,921 @@
+{
+  "uid": "web-traffic",
+  "title": "Web traffic",
+  "tags": [
+    "traefik",
+    "logs"
+  ],
+  "description": "Visitors, page views and hits per site, from Traefik's access logs in Loki",
+  "schemaVersion": 39,
+  "version": 1,
+  "editable": true,
+  "graphTooltip": 1,
+  "refresh": "",
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Data source",
+        "type": "datasource",
+        "query": "loki",
+        "current": {},
+        "hide": 0
+      },
+      {
+        "name": "host",
+        "label": "Site",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "${datasource}"
+        },
+        "query": {
+          "label": "host",
+          "refId": "LokiVariableQueryEditor-VariableQuery",
+          "stream": "{log_type=\"access\"}",
+          "type": 1
+        },
+        "refresh": 2,
+        "multi": true,
+        "includeAll": true,
+        "allValue": ".+",
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": "$__all"
+        },
+        "sort": 1
+      },
+      {
+        "name": "bots",
+        "label": "Bots",
+        "type": "custom",
+        "query": "Exclude : (?i)^$|.*(bot|crawl|spider|slurp|archiver|facebookexternalhit|curl|wget|python|go-http|java|scrapy|headless|blackbox|uptime|monitor|feed|fetch).*,Include : a^",
+        "current": {
+          "selected": true,
+          "text": "Exclude",
+          "value": "(?i)^$|.*(bot|crawl|spider|slurp|archiver|facebookexternalhit|curl|wget|python|go-http|java|scrapy|headless|blackbox|uptime|monitor|feed|fetch).*"
+        },
+        "options": [],
+        "multi": false,
+        "includeAll": false
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Visitors",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count(sum by (ClientHost) (count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Unique client IP addresses. There are no sessions: shared and changing IPs make this approximate."
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Page views",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | RequestMethod=\"GET\" | DownstreamStatus>=200 | DownstreamStatus<300 | downstream_Content_Type=~\"text/html.*\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Successful GET requests that returned HTML."
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Hits",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Every request, including assets and errors."
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Transfer",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | unwrap DownstreamContentSize [$__range]))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        }
+      },
+      "description": "Bytes sent in response bodies."
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Hits, page views and visitors",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "maxDataPoints": 168,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" [$__interval]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "Hits"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | RequestMethod=\"GET\" | DownstreamStatus>=200 | DownstreamStatus<300 | downstream_Content_Type=~\"text/html.*\" [$__interval]))",
+          "queryType": "range",
+          "refId": "B",
+          "legendFormat": "Page views"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "count(sum by (ClientHost) (count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" [$__interval])))",
+          "queryType": "range",
+          "refId": "C",
+          "legendFormat": "Visitors"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Hits"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Page views"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Visitors"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "description": "Visitors are unique IPs in each bar, so they don't add up across bars."
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Transfer",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "maxDataPoints": 168,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(sum_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | unwrap DownstreamContentSize [$__interval]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "Bytes sent"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "none",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Status codes",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "maxDataPoints": 168,
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | DownstreamStatus=~\"2..\" [$__interval]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "2xx"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | DownstreamStatus=~\"3..\" [$__interval]))",
+          "queryType": "range",
+          "refId": "B",
+          "legendFormat": "3xx"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | DownstreamStatus=~\"4..\" [$__interval]))",
+          "queryType": "range",
+          "refId": "C",
+          "legendFormat": "4xx"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "sum(count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | DownstreamStatus=~\"5..\" [$__interval]))",
+          "queryType": "range",
+          "refId": "D",
+          "legendFormat": "5xx"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 70,
+            "lineWidth": 1,
+            "showPoints": "never",
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Top pages",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 19,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(25, sum by (RequestHost, RequestPath) (count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | RequestMethod=\"GET\" | DownstreamStatus>=200 | DownstreamStatus<300 | downstream_Content_Type=~\"text/html.*\" [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "RequestPath": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "Value": "Hits"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Hits",
+            "desc": true
+          }
+        ]
+      },
+      "description": "Page views only (HTML responses)."
+    },
+    {
+      "id": 9,
+      "type": "table",
+      "title": "Top URLs",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 19,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(25, sum by (RequestHost, RequestPath) (count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "RequestPath": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "Value": "Hits"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Hits",
+            "desc": true
+          }
+        ]
+      },
+      "description": "Every hit, including assets."
+    },
+    {
+      "id": 10,
+      "type": "table",
+      "title": "Top referring sites",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 29,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(25, sum by (referrer) (count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | RequestMethod=\"GET\" | DownstreamStatus>=200 | DownstreamStatus<300 | downstream_Content_Type=~\"text/html.*\" | request_Referer != \"\" | label_format referrer=`{{ regexReplaceAllLiteral \"/.*$\" (regexReplaceAllLiteral \"^https?://\" .request_Referer \"\") \"\" }}` | referrer != \"\" | label_format own=`{{ if eq .referrer .RequestHost }}1{{ end }}` | own = \"\" [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "referrer": 0,
+              "Value": 1
+            },
+            "renameByName": {
+              "Value": "Hits"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Hits",
+            "desc": true
+          }
+        ]
+      },
+      "description": "Where page views came from. Browsers usually send only the site, not the page, and some apps send nothing. Requests referred by the same host are left out."
+    },
+    {
+      "id": 11,
+      "type": "table",
+      "title": "Top 404s",
+      "datasource": {
+        "type": "loki",
+        "uid": "${datasource}"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 29,
+        "w": 12,
+        "h": 10
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "${datasource}"
+          },
+          "editorMode": "code",
+          "expr": "topk(25, sum by (RequestHost, RequestPath) (count_over_time({log_type=\"access\", host=~\"$host\"} | json | request_User_Agent !~ \"$bots\" | DownstreamStatus=\"404\" [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "labelsToFields",
+          "options": {
+            "mode": "columns"
+          }
+        },
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "RequestHost": 0,
+              "RequestPath": 1,
+              "Value": 2
+            },
+            "renameByName": {
+              "Value": "Hits"
+            }
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Hits",
+            "desc": true
+          }
+        ]
+      },
+      "description": "Broken links, and what scanners are probing for."
+    },
+    {
+      "id": 12,
+      "type": "text",
+      "title": "About these numbers",
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 5
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "Built from Traefik's access logs, so it's rougher than real analytics (#95).\n\n- **Visitors** are unique IP addresses. There are no sessions, and shared or changing addresses skew the count.\n- **Bots** are filtered by user agent with a crude pattern (the *Bots* dropdown). Many bots pretend to be browsers.\n- **Page views** are successful GET requests that returned HTML. **Hits** are every request.\n- There are no JavaScript events, and a cache or CDN in front of a site would hide requests from these logs.\n- Logs are kept for 12 weeks, so longer ranges are cut short.\n"
+      }
+    }
+  ]
+}

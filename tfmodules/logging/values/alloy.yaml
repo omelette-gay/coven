@@ -23,6 +23,26 @@ alloy:
           stage.static_labels {
             values = { log_type = "access" }
           }
+
+          // Labels the site (one stream each, about 20), for the web traffic dashboard's site filter. Only requests that
+          // matched a router get one, because scanners send random Host headers and each would add a stream. The
+          // others get an empty value, which Loki drops.
+          stage.json {
+            expressions = {
+              request_host = "RequestHost",
+              router_name  = "RouterName",
+            }
+          }
+
+          // The chart renders this file as a Helm template, so the backticks make Helm leave the braces alone
+          stage.template {
+            source   = "host"
+            template = "{{`{{ if .router_name }}{{ .request_host | ToLower }}{{ end }}`}}"
+          }
+
+          stage.labels {
+            values = { host = "" }
+          }
         }
       }
 
