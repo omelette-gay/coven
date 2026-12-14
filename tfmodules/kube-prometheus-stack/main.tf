@@ -60,7 +60,7 @@ locals {
     }
   }
 
-  # Keeps Prometheus and Alertmanager on the nodes with these labels, if any (see required_node_labels)
+  # Keeps Prometheus, Alertmanager and helm-exporter on the nodes with these labels, if any (see required_node_labels)
   node_affinity = length(var.required_node_labels) > 0 ? {
     nodeAffinity = {
       requiredDuringSchedulingIgnoredDuringExecution = {
@@ -193,9 +193,9 @@ resource "helm_release" "helm_exporter" {
   atomic     = true
   wait       = true
 
-  values = [yamlencode({
+  values = [yamlencode(merge({
     serviceMonitor   = { create = true }
     grafanaDashboard = { enabled = true }
     resources        = { requests = { cpu = "200m", memory = "416Mi" } }
-  })]
+  }, local.node_affinity != null ? { affinity = local.node_affinity } : {}))]
 }
