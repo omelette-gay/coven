@@ -84,30 +84,20 @@ grafana:
       skipReload: true
       initAlerts: true
       watchMethod: LIST
+    # kube-prometheus-stack enables this sidecar for all namespaces, and the chart's default method is WATCH
     dashboards:
-      enabled: true
-      searchNamespace: ALL
       resource: configmap
       skipReload: true
       initDashboards: true
       restartPolicy: Always
-      # Grafana starts once this passes, which is after the sidecar's first pass over the ConfigMaps. The port is the one
-      # the sidecar serves its health check on (it's read from here)
-      startupProbe:
-        httpGet:
-          path: /healthz
-          port: 8084
-        periodSeconds: 5
-        failureThreshold: 60
-      watchMethod: WATCH
       # How long one watch lasts before the sidecar reconnects. Changes arrive as they happen, but each reconnect makes
       # the API server send every dashboard again (about 1.4 MB), so not the default of every minute. The client timeout
       # has to be longer than the server's: by default it's 66 seconds, so a quiet watch is cut off and logs an error
       watchServerTimeout: 3600
       watchClientTimeout: 3660
       ignoreAlreadyProcessed: true
+    # kube-prometheus-stack already enables this one
     datasources:
-      enabled: true
       searchNamespace: ALL
       resource: configmap
       skipReload: true
