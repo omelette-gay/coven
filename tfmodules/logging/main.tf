@@ -110,7 +110,7 @@ resource "helm_release" "alloy" {
   namespace  = var.namespace
   repository = "https://grafana.github.io/helm-charts"
   chart      = "alloy"
-  version    = "1.16.0"
+  version    = "1.16.1"
   atomic     = true
   wait       = true
 
