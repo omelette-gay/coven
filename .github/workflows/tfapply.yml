@@ -6,7 +6,7 @@ on:
     branches:
       - main
 
-# Covers every job, so two merges can't apply at the same time
+# Covers every job, so two merges can't deploy at the same time
 concurrency:
   group: coven-terraform
   cancel-in-progress: false
@@ -40,3 +40,18 @@ jobs:
       id-token: write
     with:
       stack: apps
+
+  # After the stacks, so k3s restarts can't take the API server away from an apply, and secrets rotated by the apply
+  # (such as the backup service account key) reach the hosts in the same run. Runs even if a stack failed, so a
+  # Terraform problem doesn't stop host changes. Always main's copy of configure-hosts.yml (ADR 006).
+  hosts:
+    needs: apps
+    if: ${{ !cancelled() }}
+    uses: omelette-gay/coven/.github/workflows/configure-hosts.yml@main
+    # The WireGuard and SSH secrets are coven environment secrets. The reusable workflow's job runs in that
+    # environment, but its secrets context was empty until the caller passed inherit. There are no repository or
+    # organisation secrets, so this passes nothing else.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
+    permissions:
+      contents: read
+      id-token: write

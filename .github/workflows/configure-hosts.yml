@@ -1,8 +1,8 @@
 name: Configure coven hosts
 
-# Called by host_config.yml at @main. Vault and GCP only give credentials to main's copy of this workflow, in the coven
-# environment, which only allows main and holds the WireGuard and SSH secrets (ADR 006). Keep it thin: the logic is in
-# .github/actions/configure-hosts.
+# Called by tfapply.yml at @main, after the Terraform stacks. Vault and GCP only give credentials to main's copy of this
+# workflow, in the coven environment, which only allows main and holds the WireGuard and SSH secrets (ADR 006). Keep it
+# thin: the logic is in .github/actions/configure-hosts.
 
 on:
   workflow_call:
