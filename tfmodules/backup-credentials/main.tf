@@ -53,11 +53,13 @@ resource "google_storage_bucket_iam_member" "objects" {
   }
 }
 
-# Clients check that the bucket exists before they use it. This is the only thing the service account can do outside its
-# own folder.
+# Clients check that the bucket exists before they use it, which is all the service account can do outside its own folder.
+# S3-style clients (Longhorn, MariaDB) also send listings the folder's condition can't predict, such as a prefix with no
+# trailing slash, so they get legacyBucketReader instead. That lists the names of every object in the bucket, but still
+# can't read, change or delete any outside the folder.
 resource "google_storage_bucket_iam_member" "bucket_metadata" {
   bucket = var.backup_bucket
-  role   = local.bucket_metadata_role
+  role   = local.use_hmac ? "roles/storage.legacyBucketReader" : local.bucket_metadata_role
   member = google_service_account.this.member
 }
 

@@ -8,8 +8,12 @@ It makes:
 - A service account, `coven-backup-<service_name>`.
 - A binding of `roles/storage.objectAdmin` on the bucket, with an IAM condition that limits it to `object_prefix`. This
   covers listing as well as reading, writing and deleting, but a list has to ask for a prefix inside the folder.
-- A binding of the `backupBucketMetadata` role, which only has `storage.buckets.get`, because clients check the bucket
-  exists first. The bootstrap stack makes the role (in `coven/bootstrap/backups.tf`), so it has to have been applied.
+- A bucket-level binding, because clients check the bucket exists first. For `sa-key` credentials it's the
+  `backupBucketMetadata` role, which only has `storage.buckets.get` (the bootstrap stack makes it, in
+  `coven/bootstrap/backups.tf`, so it has to have been applied). For `hmac` credentials it's
+  `roles/storage.legacyBucketReader`, as S3-style clients (Longhorn, MariaDB) list with prefixes the folder's condition
+  can't predict, such as one with no trailing slash, and are refused otherwise. That lets them list the names of every
+  object in the bucket, but not read, change or delete any outside their folder.
 - A key for the service account, replaced every 30 days: either a service account key (`credential_type = "sa-key"`) or
   an HMAC key (`"hmac"`), written to Vault at `backups/<service_name>/service-account-key` or
   `backups/<service_name>/service-account-creds`.
