@@ -97,16 +97,24 @@ module "keycloak_client" {
   k8s_secret_name                 = "outline-oidc"
 }
 
-# The GCP service account key the Barman Cloud plugin uses to write backups and WAL to GCS, as for Keycloak
-module "backup_credentials" {
-  source = "../vault-k8s-secret"
+# The GCP service account key the Barman Cloud plugin uses to write backups and WAL to GCS, as for Keycloak. It only
+# works in Outline's folder.
+module "backup_gcp_credentials" {
+  source = "../backup-credentials"
   count  = var.backup_bucket != null ? 1 : 0
 
-  vault_secret_name        = "backups/service-account-key"
-  k8s_secret_name          = "outline-gcp-backup-creds"
-  k8s_namespace            = local.namespace
-  k8s_service_account_name = "outline-gcp-backup-creds"
-  vault_role_name          = "${local.namespace}-gcp-backup-creds"
+  backup_bucket   = var.backup_bucket
+  service_name    = "outline"
+  object_prefix   = "cnpg/${local.namespace}/"
+  credential_type = "sa-key"
+  k8s_namespace   = local.namespace
+  k8s_secret_name = "outline-gcp-backup-creds"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.backup_credentials[0]
+  to   = module.backup_gcp_credentials[0].module.secret[0]
 }
 
 # Everything except attachments, including the MCP OAuth server's tokens
@@ -174,7 +182,7 @@ resource "helm_release" "db" {
         }
         secret = {
           create = false
-          name   = module.backup_credentials[0].k8s_secret_name
+          name   = module.backup_gcp_credentials[0].k8s_secret_name
         }
         # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00), GlitchTip (09:30 and 21:30) and Grist
         # (10:00 and 22:00)

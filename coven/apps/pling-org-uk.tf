@@ -37,12 +37,20 @@ module "ubi_calculator_deployment" {
   k8s_namespace = module.pling_org_uk_namespace.name
 }
 
-module "whereisthenorthreally_gcp_backups_secret" {
-  source = "../../tfmodules/vault-k8s-secret"
+# The service name is shortened to fit in Google's 30 characters for a service account's ID
+module "whereisthenorthreally_gcp_backup_credentials" {
+  source = "../../tfmodules/backup-credentials"
 
-  vault_secret_name        = "backups/service-account-creds"
-  k8s_secret_name          = "whereisthenorthreally-gcp-backups"
-  k8s_namespace            = module.pling_org_uk_namespace.name
-  k8s_service_account_name = "whereisthenorthreally-gcp-backups"
-  vault_role_name          = "whereisthenorthreally-gcp-backups"
+  backup_bucket   = local.backup_bucket
+  service_name    = "whereisthenorth"
+  object_prefix   = "mariadb/whereisthenorthreally/"
+  credential_type = "hmac"
+  k8s_namespace   = module.pling_org_uk_namespace.name
+  k8s_secret_name = "whereisthenorthreally-gcp-backups"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.whereisthenorthreally_gcp_backups_secret
+  to   = module.whereisthenorthreally_gcp_backup_credentials.module.secret[0]
 }

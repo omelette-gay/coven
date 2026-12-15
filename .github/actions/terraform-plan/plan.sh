@@ -42,8 +42,8 @@ if [ "$validate" == success ]; then
     cp "$work/plan-output.txt" "$work/scan/plan.txt"
   fi
 
-  if "$RUNNER_TEMP/gitleaks/gitleaks" dir "$work/scan" --no-banner --redact --log-level warn \
-    --report-format json --report-path "$work/gitleaks.json"; then
+  if "$RUNNER_TEMP/gitleaks/gitleaks" dir "$work/scan" --config "$GITHUB_ACTION_PATH/gitleaks.toml" \
+    --no-banner --redact --log-level warn --report-format json --report-path "$work/gitleaks.json"; then
     gitleaks=success
     cp "$work/scan/plan.txt" "$out/plan.txt"
   else

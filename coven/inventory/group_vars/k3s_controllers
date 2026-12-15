@@ -13,4 +13,4 @@ k3s_server:
   disable:
     - local-storage
 
-k3s_backup_gcp_service_account_json: "{{ lookup('hashivault', 'backups/service-account-key', 'APPLICATION_CREDENTIALS', mount_point='secret', version=2, url=vault_url|default('vault.' + cluster_domain), verify=kubeconfig_require_secure|default(true)) }}"
+k3s_backup_gcp_service_account_json: "{{ lookup('hashivault', 'backups/k3s/service-account-key', 'APPLICATION_CREDENTIALS', mount_point='secret', version=2, url=vault_url|default('vault.' + cluster_domain), verify=kubeconfig_require_secure|default(true)) }}"

@@ -90,18 +90,24 @@ locals {
   postgresql_major = "18"
 }
 
-# The GCP service account key the Barman Cloud plugin uses to write backups and WAL to GCS, as for Keycloak
-module "backup_credentials" {
-  source = "../vault-k8s-secret"
+module "backup_gcp_credentials" {
+  source = "../backup-credentials"
   count  = var.backup_bucket != null ? 1 : 0
 
-  vault_secret_name             = "backups/service-account-key"
+  backup_bucket                 = var.backup_bucket
+  service_name                  = "glitchtip"
+  object_prefix                 = "cnpg/glitchtip/"
+  credential_type               = "sa-key"
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
-  k8s_secret_name               = "glitchtip-gcp-backup-creds"
   k8s_namespace                 = kubernetes_namespace_v1.this.metadata[0].name
-  k8s_service_account_name      = "glitchtip-gcp-backup-creds"
-  vault_role_name               = "glitchtip-gcp-backup-creds"
+  k8s_secret_name               = "glitchtip-gcp-backup-creds"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.backup_credentials[0]
+  to   = module.backup_gcp_credentials[0].module.secret[0]
 }
 
 # GlitchTip's database. It's made with the CNPG cluster chart rather than the GlitchTip chart's own `postgresql`, which
@@ -172,7 +178,7 @@ resource "helm_release" "db" {
           path   = "/cnpg/glitchtip/"
         }
         secret = {
-          name   = module.backup_credentials[0].k8s_secret_name
+          name   = module.backup_gcp_credentials[0].k8s_secret_name
           create = false
         }
         # Staggered from Keycloak (08:30 and 20:30) and Vikunja (09:00 and 21:00)

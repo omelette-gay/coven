@@ -23,14 +23,21 @@ module "wedding_app_secret" {
   vault_role_name          = "wedding-app-secrets"
 }
 
-module "wedding_gcp_backup_creds_secret" {
-  source = "../../tfmodules/vault-k8s-secret"
+module "wedding_gcp_backup_credentials" {
+  source = "../../tfmodules/backup-credentials"
 
-  vault_secret_name        = "backups/service-account-key"
-  k8s_secret_name          = "wedding-gcp-backup-creds"
-  k8s_namespace            = module.wedding_namespace.name
-  k8s_service_account_name = "wedding-gcp-backup-creds"
-  vault_role_name          = "wedding-gcp-backup-creds"
+  backup_bucket   = local.backup_bucket
+  service_name    = "wedding"
+  object_prefix   = "cnpg/wedding/"
+  credential_type = "sa-key"
+  k8s_namespace   = module.wedding_namespace.name
+  k8s_secret_name = "wedding-gcp-backup-creds"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.wedding_gcp_backup_creds_secret
+  to   = module.wedding_gcp_backup_credentials.module.secret[0]
 }
 
 module "wedding_sso" {

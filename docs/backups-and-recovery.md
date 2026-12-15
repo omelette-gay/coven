@@ -1,5 +1,23 @@
 # Backups and Recovery
 
+## Who can reach which backups
+
+Each service backs up with its own Google service account, `coven-backup-<service>`, which can only read, write, list
+and delete objects in its own folder of the `coven-backups` bucket. A service that is compromised or misconfigured
+can't touch another's backups.
+
+| Service | Folder | Credentials in Vault |
+|---|---|---|
+| Longhorn | `backupstore/` | `backups/longhorn/service-account-creds` |
+| CNPG databases | `cnpg/<name>/` | `backups/<name>/service-account-key` |
+| MariaDB databases | `mariadb/<name>/` | `backups/<name>/service-account-creds` |
+| k3s datastore | `k3s/` | `backups/k3s/service-account-key` |
+
+The `backup-credentials` module makes the service account, its access and its keys, which Terraform replaces every 30
+days, and syncs them into the service's namespace as a Secret. Call it where you set the service up. See its
+[README](../tfmodules/backup-credentials/README.md). The folder in the module's `object_prefix` has to be the one the
+service writes to, or its backups fail with a 403.
+
 ## Disk volumes
 
 Longhorn will back up any volume where the PVC has the correct labels on it. The labels to add are:
@@ -22,9 +40,11 @@ don't rely on them as a backup.
 
 ## PostgreSQL databases
 
-Postgres databases are backed up using the cloudnative-pg operator. You will first need to ensure that the
-backups/service-account-key secret from Vault is synced into the same k8s namespace as the database using the
-External Secrets Operator. Then you can add the following to the Helm chart used to deploy the cluster:
+Postgres databases are backed up using the cloudnative-pg operator. You will first need to make credentials for the
+database with the `backup-credentials` module (`credential_type = "sa-key"`, an `object_prefix` of `cnpg/<db-name>/`,
+and the database's namespace and a name for the Secret), which writes them to Vault at
+`backups/<db-name>/service-account-key` and syncs them into that namespace using the External Secrets Operator. Then you
+can add the following to the Helm chart used to deploy the cluster:
 
 ```yaml
   backups:
@@ -117,8 +137,10 @@ version again on the untouched data.
 
 ## MariaDB databases
 
-To backup MariaDB databases, first sync the backups/service-account-creds secret from Vault into the same k8s namespace
-as the database using the External Secrets Operator.
+To backup MariaDB databases, first make credentials for the database with the `backup-credentials` module
+(`credential_type = "hmac"`, an `object_prefix` of `mariadb/<db-name>/`, and the database's namespace and a name for the
+Secret), which writes them to Vault at `backups/<db-name>/service-account-creds` and syncs them into that namespace using
+the External Secrets Operator.
 
 Then to enable backups, you can add this block to the Helm chart:
 
@@ -226,7 +248,7 @@ Kubernetes API, and with it Vault, will be down throughout.
 3. **Get credentials, as Vault will be down.**
    - GCP: run `gcloud auth application-default login` as someone with access to the `coven-omelette-gay` project. The
      playbook needs this to read the cluster token from Secret Manager.
-   - The backup service account key: create a new one in the GCP console (IAM → Service accounts → `coven-backup` →
+   - The backup service account key: create a new one in the GCP console (IAM → Service accounts → `coven-backup-k3s` →
      Keys → Add key → JSON) and save it locally. Delete it once Vault is back, as Terraform manages the usual key.
 4. **Run the host part of the playbook against strix only**, passing the key in place of the Vault lookup.
    This playbook only configures the hosts (the cluster's services are in Terraform), and `bootstrap=true` skips the

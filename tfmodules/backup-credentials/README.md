@@ -1,0 +1,37 @@
+# Backup credentials
+
+Gives one service its own credentials for backing up to a GCS bucket, limited to one folder in it, so that a service
+that is compromised or misconfigured can't read, change or delete another's backups.
+
+It makes:
+
+- A service account, `coven-backup-<service_name>`.
+- A binding of `roles/storage.objectAdmin` on the bucket, with an IAM condition that limits it to `object_prefix`. This
+  covers listing as well as reading, writing and deleting, but a list has to ask for a prefix inside the folder.
+- A binding of the `backupBucketMetadata` role, which only has `storage.buckets.get`, because clients check the bucket
+  exists first. The bootstrap stack makes the role (in `coven/bootstrap/backups.tf`), so it has to have been applied.
+- A key for the service account, replaced every 30 days: either a service account key (`credential_type = "sa-key"`) or
+  an HMAC key (`"hmac"`), written to Vault at `backups/<service_name>/service-account-key` or
+  `backups/<service_name>/service-account-creds`.
+- With a `k8s_namespace`, the Secret that holds them there, named `k8s_secret_name`, using the
+  [vault-k8s-secret](../vault-k8s-secret/README.md) module. Its ServiceAccount and Vault role are named
+  `<service_name>-gcp-backup-creds`. Leave both out where something else reads the credentials from Vault (k3s's, which
+  Ansible reads).
+
+```hcl
+module "backup_credentials" {
+  source = "../backup-credentials"
+
+  backup_bucket   = var.backup_bucket
+  service_name    = "keycloak"
+  object_prefix   = "cnpg/keycloak/"
+  credential_type = "sa-key"
+  k8s_namespace   = "keycloak"
+  k8s_secret_name = "keycloak-gcp-backup-creds"
+}
+```
+
+Use `count` to leave it out where there's no bucket (the testlab).
+
+The secret's name is whatever the service's Helm values, or its own repository, already refer to, so it isn't
+standardised. The service name can be at most 17 characters, as Google limits service account IDs to 30.

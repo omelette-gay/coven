@@ -1,16 +1,24 @@
-# Longhorn is installed by bootstrap. Its backups go to GCS with an HMAC key that coven's platform stack writes to Vault.
-module "longhorn_backup_credentials" {
-  source = "../vault-k8s-secret"
+# Longhorn is installed by bootstrap. Its backups go to GCS with an HMAC key that only works in its backupstore/ folder,
+# which is written to Vault.
+module "longhorn_backup_gcp_credentials" {
+  source = "../backup-credentials"
   count  = var.backup_bucket != null ? 1 : 0
 
-  vault_secret_name             = "backups/service-account-creds"
+  backup_bucket                 = var.backup_bucket
+  service_name                  = "longhorn"
+  object_prefix                 = "backupstore/"
+  credential_type               = "hmac"
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
+  k8s_namespace                 = local.namespaces.longhorn
   # Longhorn reads this Secret by name: see backup_credentials_secret in the longhorn module
-  k8s_secret_name          = "gcp-backup-creds"
-  k8s_namespace            = local.namespaces.longhorn
-  k8s_service_account_name = "longhorn-gcp-backup-creds"
-  vault_role_name          = "longhorn-gcp-backup-creds"
+  k8s_secret_name = "gcp-backup-creds"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.longhorn_backup_credentials[0]
+  to   = module.longhorn_backup_gcp_credentials[0].module.secret[0]
 }
 
 # Backs up volumes labelled for it off-site, such as Vault's (labelled by the bootstrap stack)
