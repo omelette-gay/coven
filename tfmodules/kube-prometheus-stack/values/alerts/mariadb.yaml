@@ -80,7 +80,9 @@ groups:
   - name: mariadb-backup.rules
     rules:
       - alert: MariaDBBackupFailed
-        expr: mariadb_physicalbackup_status_condition{condition="Complete", status="False"} == 1
+        # The operator sets reason JobFailed (with status True) when a backup Job fails, and Failed (with status False)
+        # when it can't start one. The alert fires on the series being there, whatever its value
+        expr: mariadb_physicalbackup_status_condition{condition="Complete", reason=~"JobFailed|Failed"}
         for: 5m
         labels:
           severity: error
@@ -90,7 +92,9 @@ groups:
           description: The MariaDB physical backup {{ $labels.name }} in namespace {{ $labels.namespace }} has failed.
 
       - alert: MariaDBBackupStale
-        expr: (time() - mariadb_physicalbackup_completion_time_seconds) > 93600
+        # Complete goes False while a backup runs and True when it finishes, so if it hasn't changed for 26 hours no
+        # backup has finished. That includes backups that are stuck, suspended or no longer scheduled
+        expr: (time() - mariadb_physicalbackup_status_condition_last_transition_time_seconds{condition="Complete"}) > 93600
         for: 15m
         labels:
           severity: warning

@@ -350,6 +350,10 @@ kubectl cnpg status <cluster> -n <namespace>
 kubectl get physicalbackups -A
 ```
 
+`MariaDBBackupFailed` doesn't clear when a later backup succeeds: the operator reports the PhysicalBackup as failed for as
+long as it keeps a failed Job, which is until there are more than 5. Once a backup has succeeded again, delete the
+failed Jobs (`kubectl get jobs -n <namespace>`) to clear the alert.
+
 For the k3s datastore, see [`K3sDatastoreBackupStale`](#k3sdatastorebackupstale--k3sdatastorebackupmissing).
 
 ### `K3sDatastoreBackupStale` / `K3sDatastoreBackupMissing`

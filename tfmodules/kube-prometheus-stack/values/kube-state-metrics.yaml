@@ -30,13 +30,22 @@ kube-state-metrics:
                     valueFrom: [ status ]
                     labelsFromPath:
                       condition: [ type ]
+                      # The status alone can't tell a failed backup from a successful one: the operator marks both
+                      # Complete, with reason JobFailed or JobComplete
+                      reason: [ reason ]
 
-              - name: mariadb_physicalbackup_completion_time_seconds
-                description: "The completion time of the last MariaDB PhysicalBackup"
+              # When each condition last changed status. The Complete condition goes False while a backup runs, so this
+              # moves on each time a backup finishes. (status.lastScheduleTime moves on whether or not it succeeds.)
+              - name: mariadb_physicalbackup_status_condition_last_transition_time_seconds
+                description: "When each condition of MariaDB PhysicalBackups resources last changed status"
                 each:
                   type: Gauge
                   gauge:
-                    path: [ status, lastScheduleTime ]
+                    path: [ status, conditions ]
+                    valueFrom: [ lastTransitionTime ]
+                    labelsFromPath:
+                      condition: [ type ]
+                      reason: [ reason ]
 
   prometheus:
     monitor:
