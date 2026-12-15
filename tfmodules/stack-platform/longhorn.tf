@@ -15,12 +15,6 @@ module "longhorn_backup_gcp_credentials" {
   k8s_secret_name = "gcp-backup-creds"
 }
 
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.longhorn_backup_credentials[0]
-  to   = module.longhorn_backup_gcp_credentials[0].module.secret[0]
-}
-
 # Backs up volumes labelled for it off-site, such as Vault's (labelled by the bootstrap stack)
 resource "kubernetes_manifest" "longhorn_backup_job" {
   count = var.backup_bucket != null ? 1 : 0

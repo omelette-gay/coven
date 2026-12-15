@@ -20,24 +20,6 @@ resource "google_storage_bucket" "backup_bucket" {
   }
 }
 
-# the service account's keys, and writing them into Vault, are in the platform stack
-resource "google_service_account" "backup_service_account" {
-  account_id  = "coven-backup"
-  description = "Service account for coven k8s cluster backups"
-}
-
-resource "google_storage_bucket_iam_member" "backup_writer" {
-  bucket = google_storage_bucket.backup_bucket.name
-  role   = "roles/storage.objectAdmin"
-  member = google_service_account.backup_service_account.member
-}
-
-resource "google_storage_bucket_iam_member" "backup_bucket_reader" {
-  bucket = google_storage_bucket.backup_bucket.name
-  role   = "roles/storage.legacyBucketReader"
-  member = google_service_account.backup_service_account.member
-}
-
 # Each service gets its own service account, limited to its own folder in the bucket, from the backup-credentials module
 # where the service is set up. They each need this role as well, as clients check the bucket exists before using it, and
 # no predefined role gives that without letting them read or list every object.

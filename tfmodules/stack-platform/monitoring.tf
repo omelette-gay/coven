@@ -205,9 +205,3 @@ module "grafana_backup_gcp_credentials" {
   # Grafana's database reads this Secret by name: see backup_credentials_secret in the kube-prometheus-stack module
   k8s_secret_name = "grafana-gcp-backup-creds"
 }
-
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.grafana_backup_credentials[0]
-  to   = module.grafana_backup_gcp_credentials[0].module.secret[0]
-}

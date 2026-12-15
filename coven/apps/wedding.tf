@@ -34,12 +34,6 @@ module "wedding_gcp_backup_credentials" {
   k8s_secret_name = "wedding-gcp-backup-creds"
 }
 
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.wedding_gcp_backup_creds_secret
-  to   = module.wedding_gcp_backup_credentials.module.secret[0]
-}
-
 module "wedding_sso" {
   source = "../../tfmodules/keycloak-client"
 

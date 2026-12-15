@@ -48,9 +48,3 @@ module "whereisthenorthreally_gcp_backup_credentials" {
   k8s_namespace   = module.pling_org_uk_namespace.name
   k8s_secret_name = "whereisthenorthreally-gcp-backups"
 }
-
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.whereisthenorthreally_gcp_backups_secret
-  to   = module.whereisthenorthreally_gcp_backup_credentials.module.secret[0]
-}
