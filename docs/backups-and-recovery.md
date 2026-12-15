@@ -4,7 +4,9 @@
 
 Each service backs up with its own Google service account, `coven-backup-<service>`, which can only read, write, list
 and delete objects in its own folder of the `coven-backups` bucket. A service that is compromised or misconfigured
-can't touch another's backups.
+can't touch another's backups. The exception is that the services with S3-style credentials (Longhorn and the MariaDB
+databases) can also list the names of every object in the bucket, as their clients' listings can't be limited to a
+folder, but they still can't read, change or delete anything outside theirs.
 
 | Service | Folder | Credentials in Vault |
 |---|---|---|
