@@ -104,12 +104,6 @@ module "backup_gcp_credentials" {
   k8s_secret_name               = "glitchtip-gcp-backup-creds"
 }
 
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.backup_credentials[0]
-  to   = module.backup_gcp_credentials[0].module.secret[0]
-}
-
 # GlitchTip's database. It's made with the CNPG cluster chart rather than the GlitchTip chart's own `postgresql`, which
 # can't set an image (so it couldn't use the shared catalog, see ADR 009) and ignores monitoring.
 # It was created by importing the database from the GlitchTip chart's old cluster, `glitchtip-pg` (#128).

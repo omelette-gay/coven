@@ -33,12 +33,6 @@ module "chrisn_xyz_gcp_backup_credentials" {
   k8s_secret_name = "gcp-backups"
 }
 
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.chrisn_xyz_gcp_backups_secret
-  to   = module.chrisn_xyz_gcp_backup_credentials.module.secret[0]
-}
-
 # Media uploads, in S3 rather than on a volume mounted into WordPress, so more than one pod can run at once and deploys
 # can roll without downtime. The S3 Uploads plugin writes from inside the cluster, and the site links to the files on
 # media.chrisn.xyz, where anyone can fetch them but not list the bucket. The plugin keeps WordPress's uploads/ folder in

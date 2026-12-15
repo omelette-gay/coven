@@ -86,9 +86,3 @@ module "keycloak_backup_gcp_credentials" {
   # Keycloak's database reads this Secret by name: see backup_credentials_secret in the keycloak module
   k8s_secret_name = "keycloak-gcp-backup-creds"
 }
-
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.keycloak_backup_credentials[0]
-  to   = module.keycloak_backup_gcp_credentials[0].module.secret[0]
-}

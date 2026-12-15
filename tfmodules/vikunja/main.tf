@@ -108,12 +108,6 @@ module "backup_gcp_credentials" {
   k8s_secret_name = "vikunja-gcp-backup-creds"
 }
 
-# The Secret used to be synced by a vault-k8s-secret module of its own
-moved {
-  from = module.backup_credentials[0]
-  to   = module.backup_gcp_credentials[0].module.secret[0]
-}
-
 resource "helm_release" "db" {
   name        = "db"
   namespace   = local.namespace
