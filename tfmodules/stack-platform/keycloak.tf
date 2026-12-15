@@ -70,17 +70,25 @@ resource "keycloak_user_roles" "automation" {
   exhaustive = false
 }
 
-# The service account key Keycloak's database backs up to GCS with (see docs/backups-and-recovery.md)
-module "keycloak_backup_credentials" {
-  source = "../vault-k8s-secret"
+# The service account key Keycloak's database backs up to GCS with, which only works in its folder (see
+# docs/backups-and-recovery.md)
+module "keycloak_backup_gcp_credentials" {
+  source = "../backup-credentials"
   count  = var.backup_bucket != null ? 1 : 0
 
-  vault_secret_name             = "backups/service-account-key"
+  backup_bucket                 = var.backup_bucket
+  service_name                  = "keycloak"
+  object_prefix                 = "cnpg/keycloak/"
+  credential_type               = "sa-key"
   vault_kv_mountpoint           = local.vault.kv_mountpoint
   vault_kubernetes_auth_backend = local.vault.kubernetes_auth_backend
+  k8s_namespace                 = local.namespaces.keycloak
   # Keycloak's database reads this Secret by name: see backup_credentials_secret in the keycloak module
-  k8s_secret_name          = "keycloak-gcp-backup-creds"
-  k8s_namespace            = local.namespaces.keycloak
-  k8s_service_account_name = "keycloak-gcp-backup-creds"
-  vault_role_name          = "keycloak-gcp-backup-creds"
+  k8s_secret_name = "keycloak-gcp-backup-creds"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.keycloak_backup_credentials[0]
+  to   = module.keycloak_backup_gcp_credentials[0].module.secret[0]
 }

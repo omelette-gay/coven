@@ -1,0 +1,14 @@
+# gitleaks's own rules, plus the exceptions below. Keep them to lines that can't hold a secret, and keep the patterns
+# anchored to the whole line, so a real key on any other line is still found.
+title = "coven plan scan"
+
+[extend]
+useDefault = true
+
+# Terraform prints key_algorithm for every new service account key. It's the algorithm's name, but "key_algorithm" and
+# a 16-character mixed-case value look like an API key to the generic-api-key rule.
+[[allowlists]]
+description = "service account key algorithm"
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''^\s*[+~-]?\s*key_algorithm\s+=\s+"KEY_ALG_RSA_\d+"(\s+->\s+(null|"KEY_ALG_RSA_\d+"))?(\s+# forces replacement)?$''']

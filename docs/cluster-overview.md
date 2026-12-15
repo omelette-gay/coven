@@ -88,9 +88,10 @@ Between them, they manage:
   records; the MariaDB operator (`mariadb-system`)
 
 - GCP project resources: APIs, the `coven-tfstate` bucket (which keeps old versions of each stack's state for 30 days,
-  as state holds secrets), the `coven-backups` bucket (with a 14-day expiry on objects under `k3s/` only) and backup
-  service account (with keys rotated every 30
-  days and written into Vault), the `k3s-cluster-token` secret, the workload identity pools for GitHub Actions and for the
+  as state holds secrets), the `coven-backups` bucket (with a 14-day expiry on objects under `k3s/` only), the roles
+  that let services and CI use it (each service's own backup service account, limited to its folder, is made alongside
+  the service, see [backups and recovery](./backups-and-recovery.md#who-can-reach-which-backups)), the
+  `k3s-cluster-token` secret, the workload identity pools for GitHub Actions and for the
   cluster's service accounts (applied by a project owner, as CI can only read them), billing budget alerts
 - Hetzner DNS zones and static records (Fastmail, Bluesky and GitHub verification, GitHub Pages CNAMEs)
 - `glitchtip` namespace - GlitchTip error tracking (errors.omelette.gay)
@@ -354,9 +355,10 @@ which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-enviro
   does the Terraform code. So pull requests test the composite actions, but changes to the reusable workflows
   themselves only run once they're merged.
 - **GCP:** the plan and apply principals get `roles/editor`, the k3s token, read-only access to the workload identity
-  pools and the roles in apps' own projects. The host playbook only gets the k3s token. CI can't change either pool, so
-  it can't loosen its own conditions: both pools are applied by a project owner from their own machine, and CI's apply
-  then finds nothing to change.
+  pools and the roles in apps' own projects. The apply principal can also change the IAM policy of the `coven-backups`
+  bucket, and nothing else in it, so that each service's backup access can be set up with the service. The host playbook
+  only gets the k3s token. CI can't change either pool, so it can't loosen its own conditions: both pools are applied by
+  a project owner from their own machine, and CI's apply then finds nothing to change.
 
 ### The environments
 
@@ -393,8 +395,11 @@ Otherwise a merge that's still deploying shows up in every plan. After an hour i
 made before a merge doesn't include it until the pull request is updated.
 
 Plans are public, as they're posted on pull requests. The plan job writes the plan to a file rather than the log, and
-scans it with a pinned gitleaks. If gitleaks finds anything, only the changed resource addresses and actions are posted,
-and the job fails: look at the plan locally (`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
+scans it with a pinned gitleaks and the rules in
+[gitleaks.toml](../.github/actions/terraform-plan/gitleaks.toml), which are gitleaks's own plus a few exceptions for
+lines that can't hold a secret, such as the algorithm of a new service account key. If gitleaks finds anything, only
+the changed resource addresses and actions are posted, and the job fails: look at the plan locally
+(`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
 with no cloud credentials posts the comment and the job summary, treating the plan as untrusted text.
 
 ### Checking the gate
@@ -460,8 +465,8 @@ These are worth knowing about as they can explain alerts and restarts:
   restarts across all the Postgres clusters.
 - **k3s datastore snapshots** are taken on strix every 6 hours (00:00, 06:00, 12:00 and 18:00 UTC, plus up to 30
   minutes of random delay), and kept for 14 days.
-- **Backup service account keys** are rotated every 30 days by Terraform, which rewrites the secrets in Vault; the
-  External Secrets Operator then syncs them into k8s.
+- **Backup service account keys** (one per service) are rotated every 30 days by Terraform, which rewrites the secrets
+  in Vault; the External Secrets Operator then syncs them into k8s.
 - **Renovate** raises PRs for new chart, provider and Ansible collection versions, and for k3s when its stable channel
   moves on; once merged these deploy straight away. A k3s PR upgrades Kubernetes and everything k3s packages (Traefik,
   CoreDNS, helm-controller), so read its release notes and open issues first.

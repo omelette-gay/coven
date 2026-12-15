@@ -22,14 +22,21 @@ module "chrisn_xyz_wordpress_secret" {
   vault_role_name          = "chrisn-xyz-wordpress-secrets"
 }
 
-module "chrisn_xyz_gcp_backups_secret" {
-  source = "../../tfmodules/vault-k8s-secret"
+module "chrisn_xyz_gcp_backup_credentials" {
+  source = "../../tfmodules/backup-credentials"
 
-  vault_secret_name        = "backups/service-account-creds"
-  k8s_secret_name          = "gcp-backups"
-  k8s_namespace            = module.chrisn_xyz_namespace.name
-  k8s_service_account_name = "chrisn-xyz-gcp-backups"
-  vault_role_name          = "chrisn-xyz-gcp-backups"
+  backup_bucket   = local.backup_bucket
+  service_name    = "chrisn-xyz"
+  object_prefix   = "mariadb/chrisn-xyz/"
+  credential_type = "hmac"
+  k8s_namespace   = module.chrisn_xyz_namespace.name
+  k8s_secret_name = "gcp-backups"
+}
+
+# The Secret used to be synced by a vault-k8s-secret module of its own
+moved {
+  from = module.chrisn_xyz_gcp_backups_secret
+  to   = module.chrisn_xyz_gcp_backup_credentials.module.secret[0]
 }
 
 # Media uploads, in S3 rather than on a volume mounted into WordPress, so more than one pod can run at once and deploys
