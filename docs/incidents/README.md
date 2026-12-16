@@ -89,3 +89,4 @@ Links to pull requests, ADRs and docs.
 | 2026-12-07 | [A rolling reboot left every CNPG database's primary and replica on grimhilde](./2026-12-07-rolling-reboot-left-all-cnpg-instances-on-one-node.md) | Resolved |
 | 2026-12-08 | [`HelmDeployFailed` missed k3s's `gateway-api-crd` chart failing to upgrade every 6 seconds for three days](./2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md) | Ongoing |
 | 2026-12-14 | [helm-exporter `TargetDown` after being scheduled on grimhilde](./2026-12-14-helm-exporter-target-down-after-moving-to-grimhilde.md) | Resolved |
+| 2026-12-16 | [Loki's RustFS scanner failing on every cycle with "Read-only file system", with no alert](./2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md) | Ongoing |
