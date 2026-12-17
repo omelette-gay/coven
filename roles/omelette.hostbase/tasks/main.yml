@@ -11,6 +11,10 @@
   ansible.builtin.dnf:
     name: epel-release
 
+- name: trust the EPEL signing key
+  ansible.builtin.rpm_key:
+    key: "/etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-{{ ansible_facts['distribution_major_version'] }}"
+
 - name: raise inotify limits for container workloads
   ansible.posix.sysctl:
     name: "{{ item.name }}"
