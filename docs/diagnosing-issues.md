@@ -92,7 +92,9 @@ port-forward.
 
 ### 1. Understand the alert
 
-Get the full set of labels for what's firing, as `namespace`, `pod`, `instance`, `node` etc. tell you where to look:
+Get the full set of labels for what's firing, as `namespace`, `pod`, `instance`, `node` etc. tell you where to look.
+`location`, `chain` and `chain_role` are added by alert relabelling (`alert_relabelling` in
+[the kube-prometheus-stack module](../tfmodules/kube-prometheus-stack/main.tf)) as alerts are sent to Alertmanager, so they show there and in Grafana's Alertmanager view but not in Prometheus's view of the alert:
 
 ```shell
 curl -s http://localhost:9093/api/v2/alerts | jq '.[] | {alert: .labels.alertname, labels, summary: .annotations.summary, startsAt}'
@@ -258,10 +260,31 @@ can't get k8s credentials). The UI won't be available until it is unsealed.
 While Vault is sealed, `./login.sh` won't work, so get credentials with `./bootstrap-auth.sh --coven` to
 investigate. To check the state without changing anything: `kubectl -n vault exec vault-0 -- vault status`.
 
-### `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`
+### `LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`
 
-These usually mean strix can't reach the home network: the home internet connection, janus (the router), grimhilde
-itself, or the tunnel. Check:
+These arrive together as one Discord message, titled like "🔴 3× site-unreachable: LocationUnreachable", with the
+causes (`LocationUnreachable` and `WireguardPeerDown`) listed first. `LonghornNodeDown` is a knock-on that joins them.
+They usually mean strix can't reach the home network: the home internet connection, janus (the router), grimhilde
+itself, or the tunnel.
+
+Which causes are firing tells you where to look:
+
+- **Tunnel down and site unreachable**: the link (home internet, janus or the tunnel) is the likely problem.
+- **Site unreachable with the tunnel up**: grimhilde itself, or just its node-exporter.
+
+`LocationUnreachable` fires when node-exporter on a node can't be scraped for 1 minute, which is before its knock-ons
+(`WireguardPeerDown` takes about 7 minutes). It also fires when a node reboots for longer than a minute, so a planned
+reboot will trigger it.
+
+While a cause is firing, the node and Kubelet alerts for that location (`KubeNodeNotReady`, `KubeNodeUnreachable`,
+`KubeNodeReadinessFlapping`, `KubeletInstanceUnreachable`) are
+[inhibited](#inhibited-alerts), as are the alerts that fire whenever either node is lost: `TargetDown`,
+`KubeDaemonSetRolloutStuck`, `LonghornVolumeStatusWarning`, `CNPGClusterHACritical`, `CNPGInstanceMetricsAbsent`,
+`CNPGClusterPhysicalReplicationLagWarning` and `CNPGClusterPhysicalReplicationLagCritical`, and `ThisIsFineDown`
+(this-is-fine runs on grimhilde). HTTP probe failures and pod alerts for anything on grimhilde are not inhibited or
+grouped, so they still arrive separately.
+
+Check:
 
 - `sudo wg show` on strix - when was the last handshake?
 - `systemctl status wg-quick@wg0` on strix
@@ -666,6 +689,33 @@ One with no fix yet won't appear until a fix is released. To clear a finding, up
 Renovate PR for its tag or chart. If an image is deployed as `latest`, pin a version instead so Renovate can manage it.
 Reports are regenerated every 24 hours (the chart's default `scannerReportTTL`), so it can take up to a day for an
 update to show.
+
+## Inhibited alerts
+
+Some alerts are held back while another one is firing, so one problem doesn't send a dozen messages.
+
+- **Severity ladder**: critical > error > warning > info. While an alert fires at one severity, the same alert (equal
+  `namespace` and `alertname`) at a lower severity is inhibited.
+- **Chains**: a chain is a cause and its knock-ons, such as `site-unreachable`. Alerts that belong to exactly one chain
+  have a `chain` label and arrive as one message, grouped by `chain`, with `chain_role: cause` alerts listed first.
+  Alerts that are knock-ons in several chains don't get a `chain` label. They are inhibited while a cause fires instead.
+
+Inhibition only applies while the cause is firing. A knock-on that fired before the cause, such as an alert on a node
+that went down a minute earlier, may already have been sent.
+
+To see what's inhibited, use Grafana's Alerting → Alert groups, choosing the Alertmanager data source: inhibited alerts
+show as suppressed. Or use the Alertmanager API through a [port-forward](#port-forwards):
+
+```shell
+curl -s http://localhost:9093/api/v2/alerts | jq '.[] | select(.status.inhibitedBy | length > 0) | {alert: .labels.alertname, labels, inhibitedBy: .status.inhibitedBy}'
+```
+
+Each chain is a file in
+[tfmodules/kube-prometheus-stack/values/chains/](../tfmodules/kube-prometheus-stack/values/chains/), which lists its
+causes, the alerts grouped with them and the alerts it inhibits. The module's `main.tf` turns them into the alert
+relabelling and into inhibit rules, which go after the severity ladder in `inhibit_rules` in
+[alertmanager.yaml.tftpl](../tfmodules/kube-prometheus-stack/values/alertmanager.yaml.tftpl). The route that groups
+chains is in the `AlertmanagerConfig` in [monitoring.tf](../tfmodules/stack-platform/monitoring.tf).
 
 ## Acknowledging an alert: silences
 

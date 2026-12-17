@@ -1,4 +1,4 @@
-{{- $ids := stringSlice "namespace" "release" "node" "instance" "pod" "job" "service" "persistentvolumeclaim" "volume" "container" -}}
+{{- $ids := stringSlice "namespace" "release" "location" "node" "instance" "pod" "job" "service" "persistentvolumeclaim" "volume" "container" -}}
 {{- if .Alerts.Firing -}}
 {{- with .CommonAnnotations.summary }}**{{ . }}**
 {{ end -}}
@@ -8,6 +8,16 @@
 {{ end -}}
 {{- $n := 0 -}}
 {{- range $k := $ids }}{{ with index $a.Labels $k }}{{ if $n }} · {{ end }}**{{ $k }}**: {{ . }}{{ $n = 1 }}{{ end }}{{ end }}
+{{ else if .GroupLabels.chain -}}
+{{- /* A chain: its causes first, then the alerts they caused, each with its own summary */ -}}
+{{- range $role := stringSlice "cause" "" -}}
+{{- range $a := $.Alerts.Firing -}}
+{{- if eq (index $a.Labels "chain_role") $role -}}
+• **{{ $a.Labels.alertname }}**{{ with $a.Annotations.summary }}: {{ . }}{{ end }}
+{{- range $k := $ids }}{{ with index $a.Labels $k }} · **{{ $k }}**: {{ . }}{{ end }}{{ end }}
+{{ end -}}
+{{- end -}}
+{{- end -}}
 {{ else -}}
 {{- $g := 0 -}}
 {{- range $k := $ids }}{{ with index $.GroupLabels $k }}{{ if $g }} · {{ end }}**{{ $k }}**: {{ . }}{{ $g = 1 }}{{ end }}{{ end -}}
@@ -25,11 +35,11 @@
 {{- end -}}
 {{ end -}}
 {{- range $a := .Alerts.Resolved -}}
-{{ if $.Alerts.Firing }}✅ Resolved: {{ end }}{{ $n := 0 -}}
+{{ if $.Alerts.Firing }}✅ Resolved: {{ end }}{{ if $.GroupLabels.chain }}**{{ $a.Labels.alertname }}** · {{ end }}{{ $n := 0 -}}
 {{- range $k := $ids }}{{ with index $a.Labels $k }}{{ if $n }} · {{ end }}**{{ $k }}**: {{ . }}{{ $n = 1 }}{{ end }}{{ end }}
 {{ end -}}
 {{- if .Alerts.Firing }}
-[Alerts in Grafana](https://${grafana_host}/alerting/groups?alertmanager=Alertmanager&queryString=alertname%3D{{ .GroupLabels.alertname | urlquery }})
+[Alerts in Grafana](https://${grafana_host}/alerting/groups?alertmanager=Alertmanager&queryString={{ if .GroupLabels.chain }}chain%3D{{ .GroupLabels.chain | urlquery }}{{ else }}alertname%3D{{ .GroupLabels.alertname | urlquery }}{{ end }})
 {{- with .CommonAnnotations.dashboard_url }} · [Dashboard]({{ . }}){{ end -}}
 {{- with .CommonAnnotations.runbook_url }} · [Runbook]({{ . }}){{ end -}}
 {{- end -}}

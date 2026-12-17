@@ -1,0 +1,17 @@
+groups:
+  - name: locations
+    rules:
+      # The cause alert for a site Prometheus can't reach (see the site-unreachable chain in the AlertmanagerConfig in
+      # the platform stack). It uses node-exporter's up so that it fires before the alerts it causes: WireguardPeerDown
+      # takes about 7 minutes, and most of the others 5 to 15. Inhibition only applies while the cause is firing.
+      - alert: LocationUnreachable
+        expr: label_replace(max by (node) (up{job="node-exporter"}) == 0, "location", "$1", "node", "[^.]+\\.([^.]+)\\..+")
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready
+          summary: "{{ $labels.location }} is unreachable"
+          description: >-
+            Prometheus can't reach node-exporter on {{ $labels.node }}, so the link to {{ $labels.location }} or the
+            node itself is down. If WireguardPeerDown is also firing, it's the link.

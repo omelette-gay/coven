@@ -425,10 +425,16 @@ requests from outside contributors must also need approval to run (Settings → 
   Loki). Prometheus picks up `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule` resources from every
   namespace.
 - Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
-  Grafana-managed alerts also go to the same Discord channel.
+  Alerts that belong to a chain (a cause and its knock-ons, such as `site-unreachable`) are grouped by `chain` instead.
+  Prometheus adds the `location`, `chain` and `chain_role` labels as it sends alerts, from the chain files in
+  [values/chains/](../tfmodules/kube-prometheus-stack/values/chains/). A severity ladder
+  (critical > error > warning > info) and the chains inhibit knock-on alerts; see
+  [inhibited alerts](./diagnosing-issues.md#inhibited-alerts). Grafana-managed alerts also go to the same Discord
+  channel.
 - The Discord messages use our own templates in
   [tfmodules/stack-platform/templates/](../tfmodules/stack-platform/templates/), as the title and message of the
-  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's name, and the
+  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's name (chain
+  groups are titled after the chain and the cause, with causes listed first), and the
   message is its `summary`, `description`, the labels that identify the affected thing, and links to Grafana's view of
   the alert, the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
   altogether, so test a change with `amtool template render` (`--template.data` takes the

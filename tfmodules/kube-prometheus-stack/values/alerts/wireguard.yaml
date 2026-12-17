@@ -6,7 +6,12 @@ groups:
         for: 2m
         labels:
           severity: critical
+          # The only peer is the home site. Alert relabelling would otherwise take the location from the node, strix,
+          # which is the side that noticed
+          location: gs
         annotations:
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#wireguardpeerdown-longhornnodedown-grimhilde-notready
-          summary: WireGuard peer down on {{ $labels.instance }}
-          description: The WireGuard peer {{ $labels.endpoint }} on device {{ $labels.interface }} has not completed a handshake in the last 5 minutes.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready
+          summary: WireGuard tunnel to gs down
+          description: >-
+            {{ $labels.instance }} hasn't completed a WireGuard handshake with gs on
+            {{ $labels.interface }} in the last 5 minutes.

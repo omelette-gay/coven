@@ -51,7 +51,7 @@ groups:
       - alert: LonghornNodeDown
         annotations:
           description: There are {{$value}} Longhorn nodes which have been offline for more than 5 minutes.
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#wireguardpeerdown-longhornnodedown-grimhilde-notready
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready
           summary: Longhorn nodes is offline
         expr: (avg(longhorn_node_count_total) or on() vector(0)) - (count(longhorn_node_status{condition="ready"} == 1) or on() vector(0)) > 0
         for: 5m

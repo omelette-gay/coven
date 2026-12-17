@@ -142,6 +142,12 @@ resource "kubernetes_manifest" "alertmanager_discord" {
         groupBy        = ["namespace", "alertname"]
         receiver       = "discord-receiver"
         repeatInterval = "7d"
+        # A chain's cause and the knock-on alerts we still want to see arrive as one message. The chains, and what they
+        # inhibit, are in the kube-prometheus-stack module (see alert_chains in its main.tf)
+        routes = [{
+          matchers = [{ name = "chain", value = ".+", matchType = "=~" }]
+          groupBy  = ["chain"]
+        }]
       }
       receivers = [{
         name = "discord-receiver"
