@@ -9,6 +9,13 @@ prometheus-node-exporter:
       tlsConfig:
         caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
         insecureSkipVerify: true
+      # Name the node, rather than its IP and port, in instance and node, so alerts can be matched up by node and
+      # location
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: instance
+        - sourceLabels: [__meta_kubernetes_pod_node_name]
+          targetLabel: node
 
   extraArgs:
     # collect textfiles from the host

@@ -3,6 +3,24 @@ alertmanager:
     global:
       smtp_smarthost: "${smtp_relay}"
       smtp_from: "alertmanager@${cluster_domain}"
+    # The severity ladder, critical > error > warning > info: while an alert fires at one severity, the same alert at
+    # a lower one is inhibited. This replaces the chart's default rules, which don't know about error. Chain inhibition
+    # rules are in the AlertmanagerConfig in the platform stack
+    inhibit_rules:
+      - source_matchers: ["severity = critical"]
+        target_matchers: ["severity =~ error|warning|info"]
+        equal: [namespace, alertname]
+      - source_matchers: ["severity = error"]
+        target_matchers: ["severity =~ warning|info"]
+        equal: [namespace, alertname]
+      - source_matchers: ["severity = warning"]
+        target_matchers: ["severity = info"]
+        equal: [namespace, alertname]
+      # kept from the chart's defaults
+      - source_matchers: ["alertname = InfoInhibitor"]
+        target_matchers: ["severity = info"]
+        equal: [namespace]
+      - target_matchers: ["alertname = InfoInhibitor"]
   # stop adding namespace restriction when installing alerting rules
   alertmanagerSpec:
     alertmanagerConfigMatcherStrategy:
