@@ -27,8 +27,6 @@ WSL.
 You will need to have the following installed (in your WSL environment if on Windows):
 
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
-- [Helm](https://helm.sh/docs/intro/install/)
-- Helm Diff: `helm plugin install https://github.com/databus23/helm-diff`
 - [Vault](https://developer.hashicorp.com/vault/tutorials/getting-started/getting-started-install)
 - [kubectl](https://kubernetes.io/docs/tasks/tools/install-kubectl-linux/#install-using-native-package-management)
 - [kubectl cnpg plugin](https://cloudnative-pg.io/docs/devel/kubectl-plugin/)
@@ -44,6 +42,7 @@ this repo (see [the agent instructions](./docs/agents.md)) do more without needi
   [GitHub's apt repository](https://github.com/cli/cli/blob/trunk/docs/install_linux.md), as Ubuntu's own package is
   too old. For [stacked pull requests](https://docs.github.com/en/pull-requests), also run
   `gh extension install github/gh-stack`
+- [Helm](https://helm.sh/docs/intro/install/) for checking release status and history
 - [logcli](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) for querying Loki
 - [jq](https://jqlang.org/download/) and [yq](https://github.com/mikefarah/yq#install) for picking apart JSON and YAML
 - [TFLint](https://github.com/terraform-linters/tflint#installation). CI runs it on every pull request, with
