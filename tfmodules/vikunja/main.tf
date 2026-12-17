@@ -126,11 +126,6 @@ module "db" {
   backup_sidecar_memory_request = "80Mi"
 }
 
-moved {
-  from = helm_release.db
-  to   = module.db.helm_release.cluster
-}
-
 # Task attachments, avatars and backgrounds, in S3 rather than on a volume mounted into Vikunja, so the app itself keeps
 # no state on disk
 module "object_store" {

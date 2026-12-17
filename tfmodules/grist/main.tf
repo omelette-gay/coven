@@ -138,11 +138,6 @@ module "db" {
   backup_sidecar_memory_request = "128Mi"
 }
 
-moved {
-  from = helm_release.db
-  to   = module.db.helm_release.cluster
-}
-
 # The documents, in a versioned bucket: Grist requires versioning, and the old versions are each document's history
 # (snapshots), which is how changes made by mistake, including by Claude through MCP, are undone
 module "object_store" {

@@ -126,11 +126,6 @@ module "db" {
   backup_sidecar_memory_request = "80Mi"
 }
 
-moved {
-  from = helm_release.db
-  to   = module.db.helm_release.cluster
-}
-
 # Backs up RustFS's volume (uploaded files such as source maps) with a Longhorn recurring job. The RustFS chart made the
 # volume, so it's labelled here rather than by the object-store module, which would switch to a new, empty volume.
 # Longhorn copies a PVC's recurring job labels to its volume when it has the `source` label

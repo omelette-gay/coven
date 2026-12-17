@@ -130,11 +130,6 @@ module "db" {
   backup_schedule = "0 30 10,22 * * *"
 }
 
-moved {
-  from = helm_release.db
-  to   = module.db.helm_release.cluster
-}
-
 # Browsers upload and download attachments directly with presigned URLs, so the bucket is served on its own public host.
 # It stays private: every request needs a signature
 module "object_store" {

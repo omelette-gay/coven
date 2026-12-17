@@ -61,11 +61,6 @@ module "keycloak_db" {
   backup_schedule           = "0 30 8,20 * * *"
 }
 
-moved {
-  from = helm_release.keycloak_db
-  to   = module.keycloak_db.helm_release.cluster
-}
-
 # The temporary admin Keycloak creates on its first start, only on a fresh cluster. Keycloak reads it through optional
 # environment variables, so its Helm values are the same whether this exists or not, and deleting it doesn't restart
 # Keycloak. Its password is in this stack's state while it exists.
