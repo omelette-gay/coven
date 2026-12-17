@@ -152,11 +152,6 @@ module "grafana_db" {
   backup_schedule           = "0 0 10,22 * * *"
 }
 
-moved {
-  from = helm_release.grafana_db
-  to   = module.grafana_db.helm_release.cluster
-}
-
 resource "helm_release" "kube_prometheus_stack" {
   name       = "kube-prometheus"
   namespace  = var.namespace
