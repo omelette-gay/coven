@@ -563,7 +563,7 @@ Until archiving works, WAL builds up on the primary's volume (about 2.3 GB a day
 file every 5 minutes), and Postgres stops when the volume is full. See the
 [2026-11-22 incident](./incidents/2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md).
 
-### `TraefikConfigReloadFailuresIncreasing` and routing problems
+### Routing problems
 
 Use the Traefik dashboard to find the router or middleware that's failing, and check Traefik's logs:
 

@@ -44,6 +44,9 @@ this repo (see [the agent instructions](./docs/agents.md)) do more without needi
   `gh extension install github/gh-stack`
 - [Helm](https://helm.sh/docs/intro/install/) for checking release status and history
 - [logcli](https://grafana.com/docs/loki/latest/query/logcli/getting-started/) for querying Loki
+- `promtool` and `amtool`, for checking and testing alert rules, Alertmanager routes and notification templates. On
+  macOS, `brew install prometheus alertmanager`. On Linux, they're in the `prometheus` and `alertmanager` tarballs on
+  their [GitHub releases](https://github.com/prometheus/prometheus/releases): copy them into `~/.local/bin`
 - [jq](https://jqlang.org/download/) and [yq](https://github.com/mikefarah/yq#install) for picking apart JSON and YAML
 - [TFLint](https://github.com/terraform-linters/tflint#installation). CI runs it on every pull request, with
   `tflint --recursive --config "$PWD/.tflint.hcl"` from the repo root. On macOS it's no longer in Homebrew's core

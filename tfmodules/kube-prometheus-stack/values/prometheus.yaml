@@ -41,7 +41,33 @@ prometheus:
               storage: 30Gi
 
 defaultRules:
+  rules:
+    # k3s keeps its datastore in SQLite, not etcd
+    etcd: false
+    # Only KubeAPIErrorBudgetBurn, whose recording rules are empty because ADR 012 drops
+    # apiserver_request_duration_seconds_bucket
+    kubeApiserverSlos: false
   disabled:
     # Fires whenever everything's requests wouldn't fit after losing the biggest node, which on coven is always: strix
     # has twice grimhilde's memory. See docs/cluster-overview.md#resource-requests.
     KubeMemoryOvercommit: true
+    # k3s doesn't expose the kubelet's certificate metrics, and rotates its certificates itself
+    KubeletClientCertificateExpiration: true
+    KubeletServerCertificateExpiration: true
+    KubeletClientCertificateRenewalErrors: true
+    KubeletServerCertificateRenewalErrors: true
+    # There's only one Alertmanager
+    AlertmanagerMembersInconsistent: true
+    AlertmanagerClusterFailedPeers: true
+    # We don't use HorizontalPodAutoscalers, ResourceQuotas, remote write or bonded network interfaces
+    KubeHpaReplicasMismatch: true
+    KubeHpaMaxedOut: true
+    KubeCPUQuotaOvercommit: true
+    KubeMemoryQuotaOvercommit: true
+    KubeQuotaAlmostFull: true
+    KubeQuotaFullyUsed: true
+    KubeQuotaExceeded: true
+    PrometheusRemoteStorageFailures: true
+    PrometheusRemoteWriteBehind: true
+    PrometheusRemoteWriteDesiredShards: true
+    NodeBondingDegraded: true

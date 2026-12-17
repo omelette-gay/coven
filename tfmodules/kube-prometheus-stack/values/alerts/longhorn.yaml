@@ -1,4 +1,6 @@
-# https://longhorn.io/docs/1.9.1/monitoring/alert-rules-example/
+# Adapted from https://longhorn.io/docs/1.9.1/monitoring/alert-rules-example/, and compared with 1.13's in December
+# 2026: the same apart from robustness. Longhorn 1.11 gave longhorn_volume_robustness a state label, which these use;
+# the upstream example still compares values (== 2, == 3), which no longer works.
 groups:
   - name: longhorn.rules
     rules:

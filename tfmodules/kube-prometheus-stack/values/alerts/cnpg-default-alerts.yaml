@@ -1,4 +1,7 @@
 # https://github.com/cloudnative-pg/cloudnative-pg/blob/main/docs/src/samples/monitoring/prometheusrule.yaml
+# Left out, as the cluster chart's rules cover them: PGReplication (CNPGClusterPhysicalReplicationLagCritical fires at
+# 15s instead of 300s) and ReplicaFailingReplication (the same as CNPGClusterHACritical with two instances). Also left
+# out: BackendsWaiting, as over 300 waiting backends can't happen at our connection limits.
 groups:
   - name: cnpg-default.rules
     rules:
@@ -12,16 +15,6 @@ groups:
         for: 1m
         labels:
           severity: warning
-      - alert: BackendsWaiting
-        annotations:
-          description: Pod {{ $labels.pod  }} has been waiting for longer than 5 minutes
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
-          summary: If a backend is waiting for longer than 5 minutes
-        expr: |-
-          cnpg_backends_waiting_total > 300
-        for: 1m
-        labels:
-          severity: warning
       - alert: PGDatabaseXidAge
         annotations:
           description: Over 300,000,000 transactions from frozen xid on pod {{ $labels.pod  }}
@@ -29,16 +22,6 @@ groups:
           summary: Number of transactions from the frozen XID to the current one
         expr: |-
           cnpg_pg_database_xid_age > 300000000
-        for: 1m
-        labels:
-          severity: warning
-      - alert: PGReplication
-        annotations:
-          description: Standby is lagging behind by over 300 seconds (5 minutes)
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
-          summary: The standby is lagging behind the primary
-        expr: |-
-          cnpg_pg_replication_lag > 300
         for: 1m
         labels:
           severity: warning
@@ -59,16 +42,6 @@ groups:
           summary: Checks the number of database conflicts
         expr: |-
           cnpg_pg_stat_database_deadlocks > 10
-        for: 1m
-        labels:
-          severity: warning
-      - alert: ReplicaFailingReplication
-        annotations:
-          description: Replica {{ $labels.pod }} is failing to replicate
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
-          summary: Checks if the replica is failing to replicate
-        expr: |-
-          cnpg_pg_replication_in_recovery > cnpg_pg_replication_is_wal_receiver_up
         for: 1m
         labels:
           severity: warning
