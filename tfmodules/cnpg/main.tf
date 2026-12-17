@@ -55,6 +55,10 @@ resource "helm_release" "cnpg" {
 }
 
 locals {
+  # Every PostgreSQL cluster refers to the catalog by this name: the postgres-cluster module, and the self-deploying
+  # apps' charts (wedding, home-assistant). Changing it means changing all of them
+  image_catalog_name = "postgresql"
+
   # The upstream catalog of minimal Debian trixie images, at a pinned commit. Renovate updates the commit (weekly, with
   # the Platform bundle), so every image change is a reviewed pull request.
   # renovate: datasource=git-refs depName=https://github.com/cloudnative-pg/artifacts
@@ -87,7 +91,7 @@ resource "helm_release" "image_catalog" {
   max_history = 10
 
   values = [yamlencode({
-    name   = var.image_catalog_name
+    name   = local.image_catalog_name
     labels = local.image_catalog.metadata.labels
     images = local.image_catalog.spec.images
   })]

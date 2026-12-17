@@ -141,17 +141,15 @@ module "grafana_db" {
   database         = "grafana"
   postgresql_major = local.grafana_postgresql_major
   instances        = var.postgresql_instances
-  image_catalog    = var.postgresql_image_catalog
   cpu_request      = "10m"
   memory_request   = "128Mi"
 
   # with no backup bucket (the testlab), the database isn't backed up
-  backup = var.backup_bucket == null ? null : {
-    bucket             = var.backup_bucket
-    path               = "/cnpg/grafana/"
-    credentials_secret = var.backup_credentials_secret
-    schedule           = "0 0 10,22 * * *"
-  }
+  backup_bucket = var.backup_bucket
+  # the folder its credentials, made in the platform stack, are limited to
+  backup_path               = "/cnpg/grafana/"
+  backup_credentials_secret = var.backup_credentials_secret
+  backup_schedule           = "0 0 10,22 * * *"
 }
 
 moved {

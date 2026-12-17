@@ -36,9 +36,6 @@ locals {
     keycloak     = "keycloak"
   }
 
-  # The ClusterImageCatalog the bootstrap stack makes (see ADR 009): a copy of the cnpg module's image_catalog_name default
-  postgresql_image_catalog = "postgresql"
-
   # The Longhorn recurring job that backs volumes up off-site. The bootstrap stack labels volumes with this name.
   longhorn_backup_job_name = "nightly-backup"
 

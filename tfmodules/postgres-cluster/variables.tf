@@ -21,7 +21,7 @@ variable "owner" {
 }
 
 variable "postgresql_major" {
-  description = "PostgreSQL major version, whose image comes from image_catalog. Changing it upgrades the database in place, with downtime: read \"Major upgrades\" in docs/backups-and-recovery.md first"
+  description = "PostgreSQL major version, whose image comes from the shared image catalog. Changing it upgrades the database in place, with downtime: read \"Major upgrades\" in docs/backups-and-recovery.md first"
   type        = string
 }
 
@@ -32,11 +32,6 @@ variable "instances" {
     condition     = var.instances >= 1 && floor(var.instances) == var.instances
     error_message = "instances must be a whole number of at least 1."
   }
-}
-
-variable "image_catalog" {
-  description = "ClusterImageCatalog the Postgres image comes from"
-  type        = string
 }
 
 variable "cpu_request" {
@@ -62,14 +57,40 @@ variable "postgresql_parameters" {
   default     = {}
 }
 
-variable "backup" {
-  description = "Where to back the database up to with the Barman Cloud plugin, or null for no backups (as on the testlab). path is the folder in bucket, and credentials_secret the Secret holding a service account key that can write there (see the backup-credentials module). schedule is a six-field cron expression in UTC: stagger it from the other databases'"
-  type = object({
-    bucket                 = string
-    path                   = string
-    credentials_secret     = string
-    schedule               = string
-    sidecar_memory_request = optional(string, "48Mi")
-  })
-  default = null
+variable "backup_bucket" {
+  description = "GCS bucket to back the database up to with the Barman Cloud plugin, or null for no backups (as on the testlab)"
+  type        = string
+  default     = null
+}
+
+variable "backup_path" {
+  description = "Folder in backup_bucket for this database's backups and WAL, or null for /cnpg/<namespace>/"
+  type        = string
+  default     = null
+}
+
+variable "backup_credentials_secret" {
+  description = "Secret holding a service account key that can write to backup_path (see the backup-credentials module). Needed with a backup_bucket"
+  type        = string
+  default     = null
+  validation {
+    condition     = var.backup_bucket == null || var.backup_credentials_secret != null
+    error_message = "backup_credentials_secret is needed with a backup_bucket."
+  }
+}
+
+variable "backup_schedule" {
+  description = "When to take base backups, as a six-field cron expression in UTC. Stagger it from the other databases'. Needed with a backup_bucket"
+  type        = string
+  default     = null
+  validation {
+    condition     = var.backup_bucket == null || var.backup_schedule != null
+    error_message = "backup_schedule is needed with a backup_bucket: stagger it from the other databases'."
+  }
+}
+
+variable "backup_sidecar_memory_request" {
+  description = "Memory request for the Barman Cloud plugin's sidecar in each instance, which uses more during backups"
+  type        = string
+  default     = "48Mi"
 }

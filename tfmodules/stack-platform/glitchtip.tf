@@ -6,7 +6,6 @@ module "glitchtip" {
   keycloak_url             = var.keycloak_url
   keycloak_secret_revision = var.glitchtip_keycloak_secret_revision
   postgresql_instances     = var.glitchtip_postgresql_instances
-  postgresql_image_catalog = local.postgresql_image_catalog
 
   # backed up only where there's a backup bucket, like Keycloak
   backup_bucket               = var.backup_bucket

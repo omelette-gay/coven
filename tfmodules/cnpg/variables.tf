@@ -25,9 +25,3 @@ variable "instances_rollout_delay" {
     error_message = "instances_rollout_delay must be a whole number of seconds, 0 or more."
   }
 }
-
-variable "image_catalog_name" {
-  description = "Name of the ClusterImageCatalog this module makes, which PostgreSQL clusters reference with cluster.imageCatalogRef (see ADR 009). Self-deploying apps and the platform and apps stacks use it too, so changing it means changing all of them"
-  type        = string
-  default     = "postgresql"
-}

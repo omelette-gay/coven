@@ -119,19 +119,15 @@ module "db" {
   database         = "outline"
   postgresql_major = local.postgresql_major
   instances        = var.postgresql_instances
-  image_catalog    = var.postgresql_image_catalog
   memory_request   = "160Mi"
   storage_size     = var.postgresql_storage_size
 
   # with no backup bucket (the testlab), the database isn't backed up
-  backup = var.backup_bucket == null ? null : {
-    bucket             = var.backup_bucket
-    path               = "/cnpg/${local.namespace}/"
-    credentials_secret = module.backup_gcp_credentials[0].k8s_secret_name
-    # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00), GlitchTip (09:30 and 21:30) and Grist
-    # (10:00 and 22:00)
-    schedule = "0 30 10,22 * * *"
-  }
+  backup_bucket             = var.backup_bucket
+  backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
+  # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00), GlitchTip (09:30 and 21:30) and Grist
+  # (10:00 and 22:00)
+  backup_schedule = "0 30 10,22 * * *"
 }
 
 moved {

@@ -140,7 +140,3 @@ variable "mcp_keycloak_secret_revision" {
   }
 }
 
-variable "postgresql_image_catalog" {
-  description = "ClusterImageCatalog the database takes its PostgreSQL image from (see ADR 009)"
-  type        = string
-}

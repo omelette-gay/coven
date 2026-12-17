@@ -12,6 +12,11 @@ terraform {
 locals {
   # The cluster chart names the database cluster <release>-cluster
   cluster_name = "${var.name}-cluster"
+
+  # The ClusterImageCatalog the cnpg module makes (see ADR 009), which the bootstrap stack installs before any database
+  image_catalog = "postgresql"
+
+  backup_path = coalesce(var.backup_path, "/cnpg/${var.namespace}/")
 }
 
 resource "helm_release" "cluster" {
@@ -35,7 +40,7 @@ resource "helm_release" "cluster" {
           resources = { requests = { cpu = var.cpu_request, memory = var.memory_request } }
           imageCatalogRef = {
             kind = "ClusterImageCatalog"
-            name = var.image_catalog
+            name = local.image_catalog
           }
           initdb = merge(
             { database = var.database },
@@ -68,8 +73,8 @@ resource "helm_release" "cluster" {
         length(var.postgresql_parameters) == 0 ? {} : { postgresql = { parameters = var.postgresql_parameters } },
       )
     })],
-    # with no backup (the testlab), the database isn't backed up
-    var.backup == null ? [] : [yamlencode({
+    # with no backup bucket (the testlab), the database isn't backed up
+    var.backup_bucket == null ? [] : [yamlencode({
       cluster = {
         plugins = [{
           name = "barman-cloud.cloudnative-pg.io"
@@ -85,23 +90,23 @@ resource "helm_release" "cluster" {
         method  = "plugin"
         # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
         instanceSidecarConfiguration = {
-          resources = { requests = { cpu = "10m", memory = var.backup.sidecar_memory_request } }
+          resources = { requests = { cpu = "10m", memory = var.backup_sidecar_memory_request } }
         }
         pluginConfiguration = {
           name = "barman-cloud.cloudnative-pg.io"
         }
         provider = "google"
         google = {
-          bucket = var.backup.bucket
-          path   = var.backup.path
+          bucket = var.backup_bucket
+          path   = local.backup_path
         }
         secret = {
           create = false
-          name   = var.backup.credentials_secret
+          name   = var.backup_credentials_secret
         }
         scheduledBackups = [{
           name                 = "daily-backup"
-          schedule             = var.backup.schedule
+          schedule             = var.backup_schedule
           backupOwnerReference = "self"
           method               = "plugin"
           pluginConfiguration = {

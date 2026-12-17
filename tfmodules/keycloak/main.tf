@@ -43,7 +43,6 @@ module "keycloak_db" {
   database         = "keycloak"
   postgresql_major = local.postgresql_major
   instances        = var.postgresql_instances
-  image_catalog    = var.postgresql_image_catalog
   memory_request   = "176Mi"
   # The database was created on the legacy `postgresql:16` image, whose initdb wrote en_US.utf8 into postgresql.conf
   # for these. The catalog's minimal images only have the C locales, so Postgres won't start with those lines
@@ -55,12 +54,11 @@ module "keycloak_db" {
   }
 
   # with no backup bucket (the testlab), the database isn't backed up
-  backup = var.backup_bucket == null ? null : {
-    bucket             = var.backup_bucket
-    path               = "/cnpg/keycloak/"
-    credentials_secret = var.backup_credentials_secret
-    schedule           = "0 30 8,20 * * *"
-  }
+  backup_bucket = var.backup_bucket
+  # the folder its credentials, made in the platform stack, are limited to
+  backup_path               = "/cnpg/keycloak/"
+  backup_credentials_secret = var.backup_credentials_secret
+  backup_schedule           = "0 30 8,20 * * *"
 }
 
 moved {
