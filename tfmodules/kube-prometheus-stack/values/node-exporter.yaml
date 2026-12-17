@@ -13,12 +13,11 @@ prometheus-node-exporter:
   extraArgs:
     # collect textfiles from the host
     - --collector.textfile.directory=/run/node-exporter
-    # The state of the systemd services we look after, for NodeSystemdServiceFailed and NodeSystemdServiceCrashlooping.
-    # Only these, to keep the series down. Our timers' services are here rather than the timers, as it's the service
-    # that fails
+    # The state of every systemd unit (apart from the default exclusions: mounts, devices, scopes and slices), for
+    # NodeSystemdServiceFailed and NodeSystemdServiceCrashlooping. Any failed unit is worth knowing about, so if one is
+    # expected to fail, exclude it with --collector.systemd.unit-exclude (replacing the default) and say why
     - --collector.systemd
     - --collector.systemd.enable-restarts-metrics
-    - --collector.systemd.unit-include=(k3s|k3s-datastore-backup|k3s-datastore-backup-metrics|wg-quick@wg0|wireguard-exporter|needs-restarting-exporter|dnf-automatic.*|iscsid|sshd)\.service
   extraHostVolumeMounts:
     - name: textfiles
       hostPath: /run/node-exporter
