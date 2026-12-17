@@ -1,9 +1,9 @@
 groups:
   - name: locations
     rules:
-      # The cause alert for a site Prometheus can't reach (see the site-unreachable chain in the AlertmanagerConfig in
-      # the platform stack). It uses node-exporter's up so that it fires before the alerts it causes: WireguardPeerDown
-      # takes about 7 minutes, and most of the others 5 to 15. Inhibition only applies while the cause is firing.
+      # The cause alert for a site Prometheus can't reach (see values/chains/site-unreachable.yaml). It uses
+      # node-exporter's up so that it fires before the alerts it causes: WireguardPeerDown takes 5 to 7 minutes, and
+      # most of the others 5 to 15. Inhibition only applies while the cause is firing.
       - alert: LocationUnreachable
         expr: label_replace(max by (node) (up{job="node-exporter"}) == 0, "location", "$1", "node", "[^.]+\\.([^.]+)\\..+")
         for: 1m

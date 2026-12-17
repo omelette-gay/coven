@@ -262,9 +262,10 @@ investigate. To check the state without changing anything: `kubectl -n vault exe
 
 ### `LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`
 
-These arrive together as one Discord message, titled like "🔴 3× site-unreachable: LocationUnreachable", with the
-causes (`LocationUnreachable` and `WireguardPeerDown`) listed first. `LonghornNodeDown` is a knock-on that joins them.
-They usually mean strix can't reach the home network: the home internet connection, janus (the router), grimhilde
+These are grouped as the `site-unreachable` chain. `LocationUnreachable` arrives first, on its own, after a minute or
+two. About five minutes later an update lists the whole chain, titled like "🔴 3× site-unreachable:
+LocationUnreachable", with the causes (`LocationUnreachable` and `WireguardPeerDown`) first and `LonghornNodeDown`
+after them. They usually mean strix can't reach the home network: the home internet connection, janus (the router), grimhilde
 itself, or the tunnel.
 
 Which causes are firing tells you where to look:
@@ -273,16 +274,16 @@ Which causes are firing tells you where to look:
 - **Site unreachable with the tunnel up**: grimhilde itself, or just its node-exporter.
 
 `LocationUnreachable` fires when node-exporter on a node can't be scraped for 1 minute, which is before its knock-ons
-(`WireguardPeerDown` takes about 7 minutes). It also fires when a node reboots for longer than a minute, so a planned
-reboot will trigger it.
+(`WireguardPeerDown` takes 5 to 7 minutes). It also fires when node-exporter alone is down on a node, and when a node
+reboots for longer than a minute, though a planned reboot holds it back (see [`NodeCordoned`](#nodecordoned)).
 
 While a cause is firing, the node and Kubelet alerts for that location (`KubeNodeNotReady`, `KubeNodeUnreachable`,
 `KubeNodeReadinessFlapping`, `KubeletInstanceUnreachable`) are
 [inhibited](#inhibited-alerts), as are the alerts that fire whenever either node is lost: `TargetDown`,
-`KubeDaemonSetRolloutStuck`, `LonghornVolumeStatusWarning`, `CNPGClusterHACritical`, `CNPGInstanceMetricsAbsent`,
-`CNPGClusterPhysicalReplicationLagWarning` and `CNPGClusterPhysicalReplicationLagCritical`, and `ThisIsFineDown`
-(this-is-fine runs on grimhilde). HTTP probe failures and pod alerts for anything on grimhilde are not inhibited or
-grouped, so they still arrive separately.
+`KubeDaemonSetRolloutStuck`, the Longhorn volume and CNPG HA, lag and placement alerts, and `ThisIsFineDown` and
+Alertmanager failing to send to it (this-is-fine runs on grimhilde). These are held back for the whole cluster, not
+just grimhilde, until the site is back. HTTP probe failures and pod alerts for anything on grimhilde are not inhibited
+or grouped, so they still arrive separately.
 
 Check:
 
@@ -546,6 +547,43 @@ If nothing relevant turns up, or the updates are bug fixes only, the reboot can 
 relevant privilege escalation or container escape is worth doing within a day or two, and anything remotely
 exploitable on strix straight away.
 
+While each node is drained and rebooted, `NodeCordoned` holds back the alerts that a reboot is expected to set off
+(see the next section), so a reboot sends one message rather than a dozen.
+
+### `NodeCordoned`
+
+A node is cordoned, usually because `rolling-reboot.yml` is draining it, and stays cordoned until the playbook sees
+it Ready again after the reboot. While it fires, the `node-maintenance` chain
+([values/chains/node-maintenance.yaml](../tfmodules/kube-prometheus-stack/values/chains/node-maintenance.yaml))
+[inhibits](#inhibited-alerts):
+
+- that node's own alerts, such as `KubeNodeNotReady` and `LocationUnreachable`
+- alerts that repeat the cause without saying which node they're about: lost redundancy (`LonghornNodeDown`,
+  Longhorn volumes, CNPG, `TargetDown`), DaemonSets, and Alertmanager failing to reach this-is-fine on grimhilde. These
+  are held back for the whole cluster while any node is cordoned
+
+Alerts that something is down for users, such as `HttpProbeFailed`, `KubePodNotReady` or `MySQLDown`, aren't
+inhibited: public workloads shouldn't depend on one node. Nor is `VaultIsSealed`, as Vault has to be unsealed by hand
+after it restarts. Anything still failing once the node is uncordoned is sent then, so a reboot that leaves something
+broken still shows up.
+
+This only covers grimhilde's reboots, and only from the drain until the node is Ready:
+
+- Rebooting strix takes Prometheus and Alertmanager down with it, so nothing is evaluated or sent until it's back
+  (this-is-fine posts that the heartbeats stopped), and nothing is held back afterwards. `NodeCordoned` for strix may
+  be sent before they stop, and then never resolve in Discord.
+- After the playbook uncordons a node, Longhorn rebuilds its replicas over the tunnel and the playbook moves CNPG
+  replicas back, so `LonghornVolumeStatusWarning` and CNPG alerts can still arrive between the two nodes' reboots.
+
+`NodeCordoned` is an info alert, and for a grimhilde reboot the one message about it. After 30 minutes it becomes a
+warning: the playbook's drain times out after 30 minutes and leaves the node cordoned when it does, so either a drain
+is stuck, it failed, or the node was left cordoned. A slow but healthy run can also get there. Check:
+
+- whether `rolling-reboot.yml` is still running, or failed (its output says at which step)
+- `kubectl get nodes`: a node that's `Ready,SchedulingDisabled` with no reboot in progress needs
+  `kubectl uncordon <node>` (proposed to a human, like any other change)
+- for a stuck drain, which pods are left on the node and which PodDisruptionBudget is blocking them
+
 ### Postgres alerts
 
 ```shell
@@ -697,11 +735,20 @@ Some alerts are held back while another one is firing, so one problem doesn't se
 - **Severity ladder**: critical > error > warning > info. While an alert fires at one severity, the same alert (equal
   `namespace` and `alertname`) at a lower severity is inhibited.
 - **Chains**: a chain is a cause and its knock-ons, such as `site-unreachable`. Alerts that belong to exactly one chain
-  have a `chain` label and arrive as one message, grouped by `chain`, with `chain_role: cause` alerts listed first.
-  Alerts that are knock-ons in several chains don't get a `chain` label. They are inhibited while a cause fires instead.
+  have a `chain` label and are grouped by `chain`: the first alert goes out on its own, and updates about five minutes
+  apart list the whole chain, with `chain_role: cause` alerts first. Alerts that are knock-ons in several chains don't
+  get a `chain` label. They are inhibited while a cause fires instead.
+
+A chain only inhibits alerts that repeat its cause, such as lost redundancy, which losing one of two nodes always sets
+off. It never inhibits an alert that something is down for users, such as `HttpProbeFailed`, unless the cause already
+means that thing is down (every site is down when Traefik is), or one that needs a human, such as `VaultIsSealed`: a
+missed alert is worse than a noisy outage. Where an inhibited alert can be scoped to the cause (by `location` or
+`node`), it is. Unscoped ones are held back for the whole cluster while the cause fires, however long that is.
+[ADR 014](./adr/014-group-and-inhibit-knock-on-alerts-through-alert-chains.md) says why.
 
 Inhibition only applies while the cause is firing. A knock-on that fired before the cause, such as an alert on a node
-that went down a minute earlier, may already have been sent.
+that went down a minute earlier, may already have been sent. An inhibited alert can still inhibit others: during a
+reboot, `NodeCordoned` holds back `LocationUnreachable`, which still holds back the site chain's alerts.
 
 To see what's inhibited, use Grafana's Alerting → Alert groups, choosing the Alertmanager data source: inhibited alerts
 show as suppressed. Or use the Alertmanager API through a [port-forward](#port-forwards):

@@ -5,8 +5,8 @@ inhibits:
   # the node's own alerts
   - scope: [location]
     alerts: [KubeNodeNotReady, KubeNodeUnreachable, KubeNodeReadinessFlapping, KubeletInstanceUnreachable]
-  # the alerts that say we've lost redundancy, which don't say where. With two nodes, losing either one sets them off.
-  # this-is-fine runs on grimhilde
+  # alerts that repeat the cause without saying where: lost redundancy, which losing either of two nodes always sets
+  # off, and things that can't run or be reached on the missing node (DaemonSet pods, this-is-fine on grimhilde)
   - alerts:
       - TargetDown
       - KubeDaemonSetRolloutStuck
@@ -15,4 +15,7 @@ inhibits:
       - CNPGInstanceMetricsAbsent
       - CNPGClusterPhysicalReplicationLagWarning
       - CNPGClusterPhysicalReplicationLagCritical
+      - CNPGClusterInstancesOnSameNode
       - ThisIsFineDown
+      - AlertmanagerFailedToSendAlerts
+      - AlertmanagerClusterFailedToSendAlerts

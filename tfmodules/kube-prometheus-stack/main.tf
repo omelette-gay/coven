@@ -95,14 +95,30 @@ locals {
   }
 
   # Alert chains, one file per chain in values/chains/, named after the file. A chain is a cause and the alerts it
-  # causes. Its causes and the alerts in grouped arrive as one Discord message (the platform stack's AlertmanagerConfig
-  # routes anything with a chain label that way). While a cause fires, the alerts in each of inhibits are inhibited,
-  # where they have the same values of the labels in scope (or always, with no scope). Only give an alert to grouped if
-  # it belongs to no other chain, as an alert can only have one chain label: inhibit it instead.
+  # causes. Its causes and the alerts in grouped are sent to Discord together, cause first (the platform stack's
+  # AlertmanagerConfig routes anything with a chain label that way). While a cause fires, the alerts in each of
+  # inhibits are inhibited, where they have the same values of the labels in scope (or always, with no scope). An entry
+  # in causes or grouped is an alert name, or { alert = name, labels = { label = value } } for that alert only where it
+  # has those labels. An alert can only have one chain label, so it can only be in one chain's causes or grouped (see
+  # the precondition on the release below): inhibit it instead. ADR 014 says what a chain may inhibit.
   alert_chains = {
     for file in fileset("${path.module}/values/chains", "*.yaml") :
     trimsuffix(file, ".yaml") => yamldecode(file("${path.module}/values/chains/${file}"))
   }
+
+  alert_chain_members = flatten([
+    for name, chain in local.alert_chains : [
+      for entry in concat(
+        [for cause in chain.causes : { entry = cause, cause = true }],
+        [for alert in try(chain.grouped, []) : { entry = alert, cause = false }],
+        ) : {
+        chain  = name
+        cause  = entry.cause
+        alert  = try(entry.entry.alert, entry.entry)
+        labels = try(entry.entry.labels, {})
+      }
+    ]
+  ])
 
   # Labels added to alerts as Prometheus sends them to Alertmanager, so that a cause can be matched up with the alerts
   # it causes, without forking upstream rules. They don't show in promtool tests, or in Prometheus's own ALERTS series.
@@ -116,19 +132,14 @@ locals {
       replacement   = "$1"
     }],
     flatten([
-      for name, chain in local.alert_chains : [
-        {
-          source_labels = ["alertname"]
-          regex         = join("|", concat(chain.causes, try(chain.grouped, [])))
-          target_label  = "chain"
-          replacement   = name
-        },
-        {
-          source_labels = ["alertname"]
-          regex         = join("|", chain.causes)
-          target_label  = "chain_role"
-          replacement   = "cause"
-        },
+      for member in local.alert_chain_members : [
+        for label, value in merge({ chain = member.chain }, member.cause ? { chain_role = "cause" } : {}) : {
+          source_labels = concat(["alertname"], sort(keys(member.labels)))
+          separator     = ";"
+          regex         = join(";", concat([member.alert], [for key in sort(keys(member.labels)) : member.labels[key]]))
+          target_label  = label
+          replacement   = value
+        }
       ]
     ]),
   )
@@ -251,6 +262,15 @@ resource "helm_release" "kube_prometheus_stack" {
 
   # Grafana needs its database to start
   depends_on = [module.grafana_db]
+
+  lifecycle {
+    precondition {
+      condition = length(local.alert_chain_members) == length(distinct([
+        for member in local.alert_chain_members : join(";", concat([member.alert], [for key in sort(keys(member.labels)) : "${key}=${member.labels[key]}"]))
+      ]))
+      error_message = "An alert is in more than one alert chain's causes or grouped (values/chains/), but it can only have one chain label. Inhibit it in the other chains instead."
+    }
+  }
 }
 
 # Probes our sites over HTTPS, from blackbox Probe resources (see local.blackbox_prober in the platform stack)
