@@ -1,0 +1,53 @@
+rule_files:
+  - ../values/alerts/loki.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # The 2026-12-11 episode: 179 failures over about 6 hours, one every 2 minutes, so every hour has about 30
+  - interval: 2m
+    input_series:
+      - series: 'loki_ingester_chunks_flush_failures_total{namespace="loki", pod="loki-0", job="loki/loki"}'
+        values: '0+1x179 179+0x400'
+    alert_rule_test:
+      # Early on, there are not yet 5 failures in the window
+      - eval_time: 4m
+        alertname: LokiFlushFailing
+        exp_alerts: []
+      # Sustained failures fire, once the for period has passed
+      - eval_time: 3h
+        alertname: LokiFlushFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Loki can't write chunks to its store
+              description: "Loki has failed to flush 30 chunks to its store in the last hour, so it's holding logs it can't store."
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # Still firing near the end of the episode (the 6 hour mark is the last failure)
+      - eval_time: 5h50m
+        alertname: LokiFlushFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Loki can't write chunks to its store
+              description: "Loki has failed to flush 30 chunks to its store in the last hour, so it's holding logs it can't store."
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # An hour after the last failure, the window is empty again and it clears
+      - eval_time: 7h30m
+        alertname: LokiFlushFailing
+        exp_alerts: []
+
+  # A one-off burst of 3 failures is under the threshold of 5, so it doesn't fire at all
+  - interval: 1m
+    input_series:
+      - series: 'loki_ingester_chunks_flush_failures_total{namespace="loki", pod="loki-0", job="loki/loki"}'
+        values: '0+0x60 3+0x200'
+    alert_rule_test:
+      - eval_time: 62m
+        alertname: LokiFlushFailing
+        exp_alerts: []
+      - eval_time: 90m
+        alertname: LokiFlushFailing
+        exp_alerts: []

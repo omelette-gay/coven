@@ -532,8 +532,12 @@ kubectl -n <namespace> logs <cluster>-<n>
 ```
 
 Each cluster normally has a primary and a replica on different nodes. After a reboot both can end up on the same
-node; the rolling reboot playbook rebalances this. `PostgresReplicationRoleChanged` fires on any switchover, which
-is expected during a rolling reboot.
+node; the rolling reboot playbook rebalances this.
+
+**`PostgresReplicationSlotInactive`** means a standby isn't streaming from the primary, which keeps WAL for it until it
+catches up, so the primary's volume fills. Find the standby with `kubectl cnpg status`: it's usually down, or on the
+other side of a broken WireGuard link, and `CNPGClusterHACritical` is firing too. If the standby is gone for good,
+CNPG removes its slot when it removes the instance.
 
 **A replica that won't start after an image change** (`CNPGClusterHACritical`, the cluster stuck in `Waiting for the
 instances to become active`, the replica's startup probe failing) is usually the new image rejecting the old
@@ -562,6 +566,28 @@ kubectl -n <namespace> logs <cluster>-<n> -c plugin-barman-cloud | grep -i 'erro
 Until archiving works, WAL builds up on the primary's volume (about 2.3 GB a day even when idle, as CNPG switches WAL
 file every 5 minutes), and Postgres stops when the volume is full. See the
 [2026-11-22 incident](./incidents/2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md).
+
+### RustFS and Loki storage alerts
+
+`RustfsScannerFailuresDetected`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Each app with object storage has its own
+RustFS (`<app>-rustfs` in the app's namespace; Loki's is `loki-rustfs` in `monitoring`), with one Longhorn volume.
+`service_name` in the alert says which.
+
+```promql
+sum by (service_name) (increase(rustfs_scanner_failed_cycles_total[1h]))
+rustfs_scanner_bucket_failure_debt
+sum by (service_name) (increase(rustfs_system_drive_timeout_errors_total[10m]))
+increase(loki_ingester_chunks_flush_failures_total[1h])
+increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_code="500"}[1h])
+```
+
+- **Scanner failures:** the reason is in the store's logs (`kubectl -n <namespace> logs deploy/<app>-rustfs`). See the
+  [2026-12-16 incident](./incidents/2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md), where it was
+  a read-only `/tmp`, not the volume.
+- **Drive timeouts, often with Loki's flush failures:** the volume is too slow to answer. Both happened after strix
+  reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. Check the volume's health in
+  Longhorn (see [`LonghornVolumeStatusWarning`](#longhornvolumestatuswarning--longhornvolumestatuscritical)) and the
+  node's disk I/O in Grafana.
 
 ### Routing problems
 

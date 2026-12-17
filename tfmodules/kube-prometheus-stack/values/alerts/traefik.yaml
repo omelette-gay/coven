@@ -1,4 +1,5 @@
-# https://monitoring.mixins.dev/traefik/
+# Adapted from https://monitoring.mixins.dev/traefik/ (grafana/jsonnet-libs' traefik-mixin), as added in July 2025
+# (commit 0818107a) and unchanged since.
 groups:
   - name: traefik
     rules:

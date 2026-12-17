@@ -1,0 +1,17 @@
+groups:
+  - name: loki
+    rules:
+      # A failed flush means Loki couldn't write a chunk to its store, and has to retry. LokiRequestErrors doesn't see
+      # this, as it only covers HTTP routes. In the 2026-12-11 episode every hour had at least 6 (no logs were lost
+      # that time); otherwise there are none
+      - alert: LokiFlushFailing
+        expr: sum(increase(loki_ingester_chunks_flush_failures_total[1h])) >= 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: Loki can't write chunks to its store
+          description: >-
+            Loki has failed to flush {{ $value | humanize }} chunks to its store in the last hour, so it's holding
+            logs it can't store.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts

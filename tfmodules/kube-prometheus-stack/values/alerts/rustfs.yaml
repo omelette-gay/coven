@@ -1,11 +1,30 @@
 groups:
   - name: rustfs
     rules:
+      # A failed cycle means the scanner couldn't finish a pass over the store, so at least its usage data stops being
+      # updated. Healthy stores have none, so any is worth a look. Loki's failed every cycle for over two weeks without
+      # an alert (the 2026-12-16 incident)
       - alert: RustfsScannerFailuresDetected
-        expr: rate(rustfs_scanner_failures_total[5m]) > 0
+        expr: sum by (service_name) (increase(rustfs_scanner_failed_cycles_total[30m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A RustFS store's background scanner is failing
+          description: >-
+            The scanner in {{ $labels.service_name }} has failed {{ $value | humanize }} cycles in the last 30 minutes.
+            Its logs say why.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # Drive timeouts mean the volume under the store is too slow to answer, and writes to it fail. In the 2026-12-11
+      # episode Loki's store had up to 239 in 10 minutes for five hours; otherwise there are at most a few an hour.
+      # rustfs_system_drive_health and rustfs_system_drive_offline_count only moved for single samples, so they miss it
+      - alert: RustfsDriveTimeouts
+        expr: sum by (service_name) (increase(rustfs_system_drive_timeout_errors_total[10m])) >= 5
         for: 15m
         labels:
           severity: warning
         annotations:
-          summary: Rustfs background scanner is failing
-          description: The Rustfs background maintenance loop for {{$labels.service}} has recorded failure increments over the last 15 minutes. This suggests data corruption, missing files, or I/O degradation.
+          summary: A RustFS store's drive keeps timing out
+          description: >-
+            {{ $labels.service_name }} has had {{ $value | humanize }} drive timeouts in the last 10 minutes, for 15
+            minutes. When this happened to Loki's store, writes to it failed.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts

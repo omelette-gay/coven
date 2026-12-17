@@ -25,6 +25,13 @@ Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule
 `additionalPrometheusRulesMap`. To add alerts, add a file. Alerts that come with a chart, such as Loki's, stay in that
 chart.
 
+[tests/](./tests/) has `promtool` unit tests for the rules whose thresholds were chosen from real data, one file per
+rule file. Run them from the repo root before changing those rules (CI doesn't run them):
+
+```shell
+promtool test rules tfmodules/kube-prometheus-stack/tests/*.test.yaml
+```
+
 ## Dashboards
 
 Dashboards that Grafana downloads (from grafana.com by `gnetId`, or by `url`) are in

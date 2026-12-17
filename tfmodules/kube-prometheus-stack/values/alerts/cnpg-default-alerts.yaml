@@ -1,4 +1,6 @@
-# https://github.com/cloudnative-pg/cloudnative-pg/blob/main/docs/src/samples/monitoring/prometheusrule.yaml
+# Adapted from CloudNativePG's sample rules (github.com/cloudnative-pg/cloudnative-pg,
+# docs/src/samples/monitoring/prometheusrule.yaml) as of v1.31.0, which fixed LastFailedArchiveTime and
+# DatabaseDeadlockConflicts staying firing for good.
 # Left out, as the cluster chart's rules cover them: PGReplication (CNPGClusterPhysicalReplicationLagCritical fires at
 # 15s instead of 300s) and ReplicaFailingReplication (the same as CNPGClusterHACritical with two instances). Also left
 # out: BackendsWaiting, as over 300 waiting backends can't happen at our connection limits.
@@ -32,16 +34,48 @@ groups:
           summary: Checks the last time archiving failed. Will be < 0 when it has not failed.
         expr: |-
           (cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time) > 1
+          and on(namespace, pod) cnpg_pg_replication_in_recovery == 0
         for: 1m
         labels:
           severity: warning
       - alert: DatabaseDeadlockConflicts
         annotations:
-          description: There are over 10 deadlock conflicts in {{ $labels.pod }}
+          description: There have been over 10 deadlocks in the last hour in {{ $labels.pod }}
           runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: Checks the number of database conflicts
         expr: |-
-          cnpg_pg_stat_database_deadlocks > 10
+          increase(cnpg_pg_stat_database_deadlocks[1h]) > 10
         for: 1m
+        labels:
+          severity: warning
+
+  # Ours, ported from the postgres-exporter mixin's rules to CNPG's own metrics, as nothing here runs postgres_exporter
+  - name: cnpg.rules
+    rules:
+      # An inactive slot makes the primary keep WAL for a standby that isn't reading it, until the volume fills. Only
+      # the primary's slots count: a standby's copies of them are inactive by design
+      - alert: PostgresReplicationSlotInactive
+        annotations:
+          description: >-
+            Replication slot {{ $labels.slot_name }} on {{ $labels.namespace }}/{{ $labels.pod }} has been inactive
+            for 30 minutes, so the primary is keeping WAL for it.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
+          summary: A Postgres replication slot is inactive.
+        expr: |-
+          cnpg_pg_replication_slots_active == 0
+          and on(namespace, pod) cnpg_pg_replication_in_recovery == 0
+        for: 30m
+        labels:
+          severity: warning
+      # Errors for a minute or two when an instance starts are normal
+      - alert: PostgresMetricsCollectionFailing
+        annotations:
+          description: >-
+            CNPG's metrics exporter in {{ $labels.namespace }}/{{ $labels.pod }} has failed to collect metrics for
+            30 minutes, so its other Postgres alerts may not be working.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
+          summary: CNPG can't collect a Postgres instance's metrics.
+        expr: cnpg_collector_last_collection_error > 0
+        for: 30m
         labels:
           severity: warning
