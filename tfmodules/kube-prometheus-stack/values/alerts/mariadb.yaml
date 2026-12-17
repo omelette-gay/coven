@@ -1,5 +1,17 @@
-# https://monitoring.mixins.dev/mysql/
+# Adapted from https://monitoring.mixins.dev/mysql/ (prometheus/mysqld_exporter's mysqld-mixin), whose alerts haven't
+# changed since July 2022 (still the same in mysqld_exporter v0.21.0). The Galera alerts only apply where wsrep_on is
+# set, as none of our MariaDBs use Galera. MariaDBBackupFailed and MariaDBBackupStale are ours.
 groups:
+  # The mixin's recording rules that MySQLReplicationLag and MySQLHeartbeatLag use (mysqld-mixin/rules/rules.yaml).
+  # They have no series until a MariaDB has replicas, but without them those alerts could never fire
+  - name: mysqld_rules
+    rules:
+      # Replica lag, allowing for a deliberate delay (sql_delay)
+      - record: instance:mysql_slave_lag_seconds
+        expr: mysql_slave_status_seconds_behind_master - mysql_slave_status_sql_delay
+      # Replica lag measured by the heartbeat method
+      - record: instance:mysql_heartbeat_lag_seconds
+        expr: mysql_heartbeat_now_timestamp_seconds - mysql_heartbeat_stored_timestamp_seconds
   - name: MySQLdAlerts
     rules:
       - alert: MySQLDown

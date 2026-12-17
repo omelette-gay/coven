@@ -1,0 +1,81 @@
+rule_files:
+  - ../values/alerts/rustfs.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # RustfsScannerFailuresDetected
+  - interval: 1m
+    input_series:
+      # Loki's store: the scanner fails for a few cycles, then recovers
+      - series: 'rustfs_scanner_failed_cycles_total{service_name="loki-rustfs", pod="loki-rustfs-0", instance="10.42.0.50:9000"}'
+        values: '0+0x4 1+1x3 4+0x100'
+      # A healthy store: the counter never moves
+      - series: 'rustfs_scanner_failed_cycles_total{service_name="outline-rustfs", pod="outline-rustfs-0", instance="10.42.0.60:9000"}'
+        values: '0+0x100'
+      # Restart: the old pod's series stops and the new pod's starts from 0 and stays there
+      - series: 'rustfs_scanner_failed_cycles_total{service_name="grist-rustfs", pod="grist-rustfs-0", instance="10.42.0.70:9000"}'
+        values: '100+0x40'
+      - series: 'rustfs_scanner_failed_cycles_total{service_name="grist-rustfs", pod="grist-rustfs-0", instance="10.42.0.71:9000"}'
+        values: '_x42 0+0x60'
+    alert_rule_test:
+      # A store whose counter goes up fires straight away (no for); the flat stores don't
+      - eval_time: 10m
+        alertname: RustfsScannerFailuresDetected
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service_name: loki-rustfs
+            exp_annotations:
+              summary: "A RustFS store's background scanner is failing"
+              description: "The scanner in loki-rustfs has failed 4 cycles in the last 30 minutes. Its logs say why."
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # Half an hour of no increase and the failing store has stopped firing too. The grist store has not fired either
+      - eval_time: 45m
+        alertname: RustfsScannerFailuresDetected
+        exp_alerts: []
+      # Shortly after the grist store's pod restarts (at about 41 minutes), the new series doesn't make it fire
+      - eval_time: 50m
+        alertname: RustfsScannerFailuresDetected
+        exp_alerts: []
+
+  # RustfsDriveTimeouts
+  - interval: 1m
+    input_series:
+      # A normal day: a blip of 2 timeouts, then 1 more five minutes later (3 in one 10-minute window)
+      - series: 'rustfs_system_drive_timeout_errors_total{service_name="outline-rustfs", pod="outline-rustfs-0"}'
+        values: '0+0x20 2+0x4 3+0x200'
+      # The 2026-12-11 episode: about 20 a minute (200 per 10 minutes) from minute 10, for five hours
+      - series: 'rustfs_system_drive_timeout_errors_total{service_name="loki-rustfs", pod="loki-rustfs-0"}'
+        values: '0+0x10 20+20x300'
+    alert_rule_test:
+      # Timeouts have started, so the expression is true, but the alert is only pending until 15 minutes have passed
+      - eval_time: 20m
+        alertname: RustfsDriveTimeouts
+        exp_alerts: []
+      # One minute before the for period ends (the expression became true at 11 minutes) it is still pending
+      - eval_time: 25m
+        alertname: RustfsDriveTimeouts
+        exp_alerts: []
+      # 15 minutes after the expression first became true it fires, for the loki store only
+      - eval_time: 27m
+        alertname: RustfsDriveTimeouts
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service_name: loki-rustfs
+            exp_annotations:
+              summary: "A RustFS store's drive keeps timing out"
+              description: "loki-rustfs has had 200 drive timeouts in the last 10 minutes, for 15 minutes. When this happened to Loki's store, writes to it failed."
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # Still firing hours into the episode
+      - eval_time: 4h
+        alertname: RustfsDriveTimeouts
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service_name: loki-rustfs
+            exp_annotations:
+              summary: "A RustFS store's drive keeps timing out"
+              description: "loki-rustfs has had 200 drive timeouts in the last 10 minutes, for 15 minutes. When this happened to Loki's store, writes to it failed."
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts

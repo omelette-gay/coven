@@ -1,0 +1,100 @@
+rule_files:
+  - ../values/alerts/mariadb.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # The recording rules
+  - interval: 1m
+    input_series:
+      # A replica 100 seconds behind with a deliberate 10 second delay: 90 seconds of real lag
+      - series: 'mysql_slave_status_seconds_behind_master{instance="mariadb-1:9104", job="mariadb-exporter"}'
+        values: '100+0x10'
+      - series: 'mysql_slave_status_sql_delay{instance="mariadb-1:9104", job="mariadb-exporter"}'
+        values: '10+0x10'
+      # A replica with a one hour delay that is on schedule has no real lag
+      - series: 'mysql_slave_status_seconds_behind_master{instance="mariadb-2:9104", job="mariadb-exporter"}'
+        values: '3600+0x10'
+      - series: 'mysql_slave_status_sql_delay{instance="mariadb-2:9104", job="mariadb-exporter"}'
+        values: '3600+0x10'
+      # Heartbeat: the stored timestamp is 45 seconds behind the current one
+      - series: 'mysql_heartbeat_now_timestamp_seconds{instance="mariadb-1:9104", job="mariadb-exporter"}'
+        values: '1765000045+60x10'
+      - series: 'mysql_heartbeat_stored_timestamp_seconds{instance="mariadb-1:9104", job="mariadb-exporter"}'
+        values: '1765000000+60x10'
+    promql_expr_test:
+      # Lag less the deliberate delay
+      - expr: instance:mysql_slave_lag_seconds
+        eval_time: 5m
+        exp_samples:
+          - labels: 'instance:mysql_slave_lag_seconds{instance="mariadb-1:9104", job="mariadb-exporter"}'
+            value: 90
+          - labels: 'instance:mysql_slave_lag_seconds{instance="mariadb-2:9104", job="mariadb-exporter"}'
+            value: 0
+      # Heartbeat lag is now less stored
+      - expr: instance:mysql_heartbeat_lag_seconds
+        eval_time: 5m
+        exp_samples:
+          - labels: 'instance:mysql_heartbeat_lag_seconds{instance="mariadb-1:9104", job="mariadb-exporter"}'
+            value: 45
+
+  # MySQLReplicationLag, which only works through the recording rule
+  - interval: 1m
+    input_series:
+      # Lag grows by 10 seconds a minute from 0: over 30 seconds and rising from minute 4
+      - series: 'mysql_slave_status_seconds_behind_master{instance="mariadb-1:9104", job="mariadb-exporter"}'
+        values: '0+10x60'
+      - series: 'mysql_slave_status_sql_delay{instance="mariadb-1:9104", job="mariadb-exporter"}'
+        values: '0+0x60'
+      # Lag of 300 seconds that is catching up fast (100 seconds a minute): over 30 seconds but predicted to reach
+      # zero within 2 minutes, so it must not fire
+      - series: 'mysql_slave_status_seconds_behind_master{instance="mariadb-2:9104", job="mariadb-exporter"}'
+        values: '300-100x3 0+0x100'
+      - series: 'mysql_slave_status_sql_delay{instance="mariadb-2:9104", job="mariadb-exporter"}'
+        values: '0+0x60'
+      # Lag of 300 seconds that is catching up slowly (10 seconds a minute): still predicted to be over zero in 2
+      # minutes, so it fires despite recovering. The alert means "not predicted to be clear within 2 minutes"
+      - series: 'mysql_slave_status_seconds_behind_master{instance="mariadb-4:9104", job="mariadb-exporter"}'
+        values: '300-10x30'
+      - series: 'mysql_slave_status_sql_delay{instance="mariadb-4:9104", job="mariadb-exporter"}'
+        values: '0+0x60'
+      # A replica with a one hour deliberate delay that is on schedule: raw value is high but real lag is 0
+      - series: 'mysql_slave_status_seconds_behind_master{instance="mariadb-3:9104", job="mariadb-exporter"}'
+        values: '3600+0x60'
+      - series: 'mysql_slave_status_sql_delay{instance="mariadb-3:9104", job="mariadb-exporter"}'
+        values: '3600+0x60'
+    alert_rule_test:
+      # At 2 minutes mariadb-1's lag is only 20 seconds, and mariadb-2's 100 seconds is about to clear. mariadb-4 is
+      # slowly recovering but still fires (see above), because it has been over 30 seconds for the for period
+      - eval_time: 2m
+        alertname: MySQLReplicationLag
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: mariadb-4:9104
+              job: mariadb-exporter
+            exp_annotations:
+              summary: MySQL slave replication is lagging.
+              description: Replication on mariadb-4:9104 has fallen behind and is not recovering.
+              dashboard_url: https://${grafana_host}/d/_9zrwMHmk
+      # Lag is over 30 seconds and growing, and has been for the for period: mariadb-1 fires, as does the slow
+      # recovery, while the fast recovery and the on-schedule delayed replica stay quiet
+      - eval_time: 10m
+        alertname: MySQLReplicationLag
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              instance: mariadb-1:9104
+              job: mariadb-exporter
+            exp_annotations:
+              summary: MySQL slave replication is lagging.
+              description: Replication on mariadb-1:9104 has fallen behind and is not recovering.
+              dashboard_url: https://${grafana_host}/d/_9zrwMHmk
+          - exp_labels:
+              severity: critical
+              instance: mariadb-4:9104
+              job: mariadb-exporter
+            exp_annotations:
+              summary: MySQL slave replication is lagging.
+              description: Replication on mariadb-4:9104 has fallen behind and is not recovering.
+              dashboard_url: https://${grafana_host}/d/_9zrwMHmk
