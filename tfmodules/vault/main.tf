@@ -55,6 +55,8 @@ resource "helm_release" "vault" {
     }
     server = merge(
       {
+        # The StatefulSet only updates its pod when the pod is deleted, so the label reaches it at the next restart
+        extraLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.vault.metadata[0].name }
         ingress = {
           enabled = true
           hosts   = [{ host = var.host }]
@@ -105,7 +107,8 @@ resource "helm_release" "vault" {
     # with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft
     # rule is enough.
     injector = {
-      resources = { requests = { cpu = "10m", memory = "80Mi" } }
+      extraLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.vault.metadata[0].name }
+      resources   = { requests = { cpu = "10m", memory = "80Mi" } }
       affinity = {
         podAntiAffinity = {
           preferredDuringSchedulingIgnoredDuringExecution = [{

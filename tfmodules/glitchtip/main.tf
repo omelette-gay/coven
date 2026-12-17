@@ -58,6 +58,7 @@ module "object_store" {
 
   name      = "glitchtip"
   namespace = kubernetes_namespace_v1.this.metadata[0].name
+  part_of   = kubernetes_namespace_v1.this.metadata[0].name
   buckets   = ["glitchtip"]
 
   memory_request = "112Mi"
@@ -268,8 +269,10 @@ resource "helm_release" "this" {
         enabled = true
       }
 
-      # The chart's default requests are well above what Valkey uses; its default limits stay
+      # The chart's default requests are well above what Valkey uses; its default limits stay. The chart can only label
+      # Valkey's pods, not GlitchTip's own
       valkey = {
+        podLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.this.metadata[0].name }
         resources = { requests = { cpu = "10m", memory = "32Mi" } }
         metrics = {
           enabled  = true
@@ -427,6 +430,7 @@ resource "kubernetes_manifest" "probe" {
       targets = {
         staticConfig = {
           static = ["https://${var.host}/"]
+          labels = { part_of = kubernetes_namespace_v1.this.metadata[0].name }
         }
       }
     }

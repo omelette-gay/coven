@@ -46,6 +46,7 @@ resource "helm_release" "this_is_fine" {
   max_history = 10
 
   values = [yamlencode({
+    podLabels = { "app.kubernetes.io/part-of" = local.name }
     thisIsFine = {
       sourceName     = var.source_name
       timeout        = "5m"

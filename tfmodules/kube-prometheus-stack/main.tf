@@ -188,8 +188,11 @@ locals {
 
   # The cluster chart names the database cluster <release>-cluster, and its app Secret <release>-cluster-app
   grafana_db_release = "grafana-db"
-  grafana_db_host    = "${local.grafana_db_release}-cluster-rw"
-  grafana_db_secret  = "${local.grafana_db_release}-cluster-app"
+
+  # Grafana's app.kubernetes.io/part-of, on its pods and database and in its alerts' part_of
+  grafana_part_of   = "grafana"
+  grafana_db_host   = "${local.grafana_db_release}-cluster-rw"
+  grafana_db_secret = "${local.grafana_db_release}-cluster-app"
 }
 
 # Grafana's database, so that its pod doesn't hold a ReadWriteOnce volume and a deploy can start the new pod before the
@@ -231,6 +234,7 @@ resource "helm_release" "kube_prometheus_stack" {
   values = [
     # the CRDs are installed separately, before Longhorn, which needs them (see the README)
     yamlencode({ crds = { enabled = false } }),
+    yamlencode({ grafana = { podLabels = { "app.kubernetes.io/part-of" = local.grafana_part_of } } }),
     templatefile("${path.module}/values/grafana.yaml.tftpl", {
       grafana_host           = var.grafana_host
       cluster_issuer         = var.cluster_issuer

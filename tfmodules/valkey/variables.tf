@@ -16,3 +16,9 @@ variable "storage_size" {
     error_message = "storage_size must be a Kubernetes quantity, e.g. 1Gi, or null."
   }
 }
+
+variable "part_of" {
+  description = "The app this belongs to, as its pods' app.kubernetes.io/part-of label (see docs/deploying-apps.md), or null for none"
+  type        = string
+  default     = null
+}

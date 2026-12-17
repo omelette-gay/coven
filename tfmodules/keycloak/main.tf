@@ -92,6 +92,7 @@ resource "helm_release" "keycloak" {
   max_history = 10
 
   values = [yamlencode({
+    podLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.keycloak.metadata[0].name }
     command = [
       "/opt/keycloak/bin/kc.sh",
       "start",

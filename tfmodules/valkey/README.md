@@ -8,7 +8,8 @@ module "valkey" {
   source = "../valkey"
 
   namespace    = local.namespace
-  storage_size = "1Gi" # or leave it out for a cache
+  part_of      = local.namespace # the app's app.kubernetes.io/part-of, for Valkey's pods
+  storage_size = "1Gi"           # or leave it out for a cache
 }
 ```
 

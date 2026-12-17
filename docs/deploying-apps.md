@@ -85,6 +85,31 @@ client to an app.
 
 Like every other change, it's applied when it's merged to `main` (see the [cluster overview](./cluster-overview.md)).
 
+## Labelling an app
+
+Label every pod the app runs, and give each of its `Probe`s a `part_of` label, with the app's name:
+
+```yaml
+metadata:
+  labels:
+    app.kubernetes.io/part-of: example
+---
+kind: Probe
+spec:
+  targets:
+    staticConfig:
+      static: [https://example.omelette.gay/]
+      labels:
+        part_of: example
+```
+
+[`app.kubernetes.io/part-of`](https://kubernetes.io/docs/concepts/overview/working-with-objects/common-labels/) is the
+standard label for the app a resource belongs to, including its database, object store and cache. Where the app has
+its own namespace, use the namespace's name: alerts without a `part_of` use their namespace instead, so the two then
+agree. Put the label on the database's pods too where the chart allows it (the CNPG `cluster` chart doesn't yet).
+
+kube-state-metrics exposes the pods' label as `label_app_kubernetes_io_part_of` on `kube_pod_labels`.
+
 ## Resource requests
 
 Set CPU and memory requests on every container the app deploys and, if it defines one, its database cluster (the

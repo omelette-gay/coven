@@ -27,6 +27,7 @@ resource "keycloak_group_roles" "admins_grafana" {
 
 # Checks over HTTPS that the services bootstrap installs are up (the HttpProbeFailed alert)
 locals {
+  # Each is named after the app's app.kubernetes.io/part-of, which its alerts carry as part_of
   probes = {
     keycloak = { namespace = local.namespaces.keycloak, url = "${var.keycloak_url}/realms/master/" }
     vault    = { namespace = local.namespaces.vault, url = "https://${var.vault_host}/ui/vault/auth" }
@@ -74,6 +75,7 @@ resource "kubernetes_manifest" "probe" {
       targets = {
         staticConfig = {
           static = [each.value.url]
+          labels = { part_of = each.key }
         }
       }
     }

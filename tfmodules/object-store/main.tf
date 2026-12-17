@@ -71,7 +71,7 @@ resource "helm_release" "this" {
   wait             = true
   max_history      = 10
 
-  # The affinity is only added when it's set, so other stores' values don't change
+  # The pod label and affinity are only added when they're set, so other stores' values don't change
   values = concat([
     yamlencode({
       mode = {
@@ -146,6 +146,7 @@ resource "helm_release" "this" {
         },
       ]
     })],
+    var.part_of == null ? [] : [yamlencode({ podLabels = { "app.kubernetes.io/part-of" = var.part_of } })],
     # With a node affinity, the chart also adds a hard anti-affinity against every RustFS pod in the namespace, which
     # would keep two stores pinned to the same node apart. There's only one pod, so it's turned off.
     length(var.required_node_labels) == 0 ? [] : [yamlencode({
