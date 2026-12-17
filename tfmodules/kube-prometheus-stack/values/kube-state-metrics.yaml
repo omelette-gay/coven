@@ -1,6 +1,14 @@
 kube-state-metrics:
   enabled: true
 
+  # Scrape kube-state-metrics' own metrics, for the KubeStateMetrics* alerts
+  selfMonitor:
+    enabled: true
+
+  # The nodes' zones, as kube_node_labels, for the CNPG chart's CNPGClusterZoneSpreadWarning
+  metricLabelsAllowlist:
+    - nodes=[topology.kubernetes.io/zone]
+
   rbac:
     extraRules:
       - apiGroups: [ "k8s.mariadb.com" ]

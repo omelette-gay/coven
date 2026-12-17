@@ -10,11 +10,22 @@ prometheus-node-exporter:
         caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
         insecureSkipVerify: true
 
-  # collect textfiles from the host
   extraArgs:
+    # collect textfiles from the host
     - --collector.textfile.directory=/run/node-exporter
+    # The state of the systemd services we look after, for NodeSystemdServiceFailed and NodeSystemdServiceCrashlooping.
+    # Only these, to keep the series down. Our timers' services are here rather than the timers, as it's the service
+    # that fails
+    - --collector.systemd
+    - --collector.systemd.enable-restarts-metrics
+    - --collector.systemd.unit-include=(k3s|k3s-datastore-backup|k3s-datastore-backup-metrics|wg-quick@wg0|wireguard-exporter|needs-restarting-exporter|dnf-automatic.*|iscsid|sshd)\.service
   extraHostVolumeMounts:
     - name: textfiles
       hostPath: /run/node-exporter
       mountPath: /run/node-exporter
+      readOnly: true
+    # the systemd collector asks systemd over D-Bus
+    - name: dbus
+      hostPath: /var/run/dbus/system_bus_socket
+      mountPath: /var/run/dbus/system_bus_socket
       readOnly: true
