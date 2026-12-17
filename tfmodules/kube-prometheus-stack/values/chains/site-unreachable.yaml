@@ -1,0 +1,18 @@
+# strix can't reach a site: the link is down (WireguardPeerDown) or the node itself is (LocationUnreachable on its own)
+causes: [LocationUnreachable, WireguardPeerDown]
+grouped: [LonghornNodeDown]
+inhibits:
+  # the node's own alerts
+  - scope: [location]
+    alerts: [KubeNodeNotReady, KubeNodeUnreachable, KubeNodeReadinessFlapping, KubeletInstanceUnreachable]
+  # the alerts that say we've lost redundancy, which don't say where. With two nodes, losing either one sets them off.
+  # this-is-fine runs on grimhilde
+  - alerts:
+      - TargetDown
+      - KubeDaemonSetRolloutStuck
+      - LonghornVolumeStatusWarning
+      - CNPGClusterHACritical
+      - CNPGInstanceMetricsAbsent
+      - CNPGClusterPhysicalReplicationLagWarning
+      - CNPGClusterPhysicalReplicationLagCritical
+      - ThisIsFineDown

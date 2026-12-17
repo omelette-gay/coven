@@ -124,13 +124,6 @@ resource "kubernetes_config_map_v1" "grafana_discord_contact_point" {
   }
 }
 
-locals {
-  site_unreachable_cause = [
-    { name = "chain", value = "site-unreachable" },
-    { name = "chain_role", value = "cause" },
-  ]
-}
-
 resource "kubernetes_manifest" "alertmanager_discord" {
   count = var.discord_alerts ? 1 : 0
 
@@ -149,29 +142,13 @@ resource "kubernetes_manifest" "alertmanager_discord" {
         groupBy        = ["namespace", "alertname"]
         receiver       = "discord-receiver"
         repeatInterval = "7d"
-        # A chain's cause and the knock-on alerts we still want to see arrive as one message. Prometheus adds the
-        # chain labels (see values/alert-relabelling.yaml in the kube-prometheus-stack module)
+        # A chain's cause and the knock-on alerts we still want to see arrive as one message. The chains, and what they
+        # inhibit, are in the kube-prometheus-stack module (see alert_chains in its main.tf)
         routes = [{
           matchers = [{ name = "chain", value = ".+", matchType = "=~" }]
           groupBy  = ["chain"]
         }]
       }
-      # While a chain's cause fires, the alerts it causes that only repeat it are inhibited. Inhibited alerts are still
-      # in Grafana (see docs/diagnosing-issues.md#inhibited-alerts). The severity ladder is in the chart's values
-      inhibitRules = [
-        # A site strix can't reach: its node's alerts
-        {
-          sourceMatch = local.site_unreachable_cause
-          targetMatch = [{ name = "alertname", value = "KubeNodeNotReady|KubeNodeUnreachable|KubeNodeReadinessFlapping|KubeletInstanceUnreachable", matchType = "=~" }]
-          equal       = ["location"]
-        },
-        # and the alerts that say we've lost redundancy, which don't say where. With two nodes, losing either one
-        # sets them off. this-is-fine runs on grimhilde
-        {
-          sourceMatch = local.site_unreachable_cause
-          targetMatch = [{ name = "alertname", value = "TargetDown|KubeDaemonSetRolloutStuck|LonghornVolumeStatusWarning|CNPGClusterHACritical|CNPGInstanceMetricsAbsent|CNPGClusterPhysicalReplicationLag(Warning|Critical)|ThisIsFineDown", matchType = "=~" }]
-        },
-      ]
       receivers = [{
         name = "discord-receiver"
         discordConfigs = [{

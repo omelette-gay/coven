@@ -94,6 +94,57 @@ locals {
     trimsuffix(file, ".yaml") => yamldecode(templatefile("${path.module}/values/alerts/${file}", { grafana_host = var.grafana_host }))
   }
 
+  # Alert chains, one file per chain in values/chains/, named after the file. A chain is a cause and the alerts it
+  # causes. Its causes and the alerts in grouped arrive as one Discord message (the platform stack's AlertmanagerConfig
+  # routes anything with a chain label that way). While a cause fires, the alerts in each of inhibits are inhibited,
+  # where they have the same values of the labels in scope (or always, with no scope). Only give an alert to grouped if
+  # it belongs to no other chain, as an alert can only have one chain label: inhibit it instead.
+  alert_chains = {
+    for file in fileset("${path.module}/values/chains", "*.yaml") :
+    trimsuffix(file, ".yaml") => yamldecode(file("${path.module}/values/chains/${file}"))
+  }
+
+  # Labels added to alerts as Prometheus sends them to Alertmanager, so that a cause can be matched up with the alerts
+  # it causes, without forking upstream rules. They don't show in promtool tests, or in Prometheus's own ALERTS series.
+  alert_relabelling = concat(
+    # location: the site, from the node name (grimhilde.gs.omelette.gay is in gs), unless the rule set one
+    [{
+      source_labels = ["location", "node"]
+      separator     = ";"
+      regex         = ";[^.]+\\.([^.]+)\\..+"
+      target_label  = "location"
+      replacement   = "$1"
+    }],
+    flatten([
+      for name, chain in local.alert_chains : [
+        {
+          source_labels = ["alertname"]
+          regex         = join("|", concat(chain.causes, try(chain.grouped, [])))
+          target_label  = "chain"
+          replacement   = name
+        },
+        {
+          source_labels = ["alertname"]
+          regex         = join("|", chain.causes)
+          target_label  = "chain_role"
+          replacement   = "cause"
+        },
+      ]
+    ]),
+  )
+
+  alert_chain_inhibit_rules = flatten([
+    for name, chain in local.alert_chains : [
+      for inhibit in try(chain.inhibits, []) : merge(
+        {
+          source_matchers = ["chain = \"${name}\"", "chain_role = \"cause\""]
+          target_matchers = ["alertname =~ \"${join("|", inhibit.alerts)}\""]
+        },
+        can(inhibit.scope) ? { equal = inhibit.scope } : {},
+      )
+    ]
+  ])
+
   # Grafana dashboards to download, grouped into files in values/dashboards/, each named after its file
   dashboards = {
     for file in fileset("${path.module}/values/dashboards", "*.yaml") :
@@ -183,12 +234,13 @@ resource "helm_release" "kube_prometheus_stack" {
       db_secret              = local.grafana_db_secret
     }),
     file("${path.module}/values/prometheus.yaml"),
-    file("${path.module}/values/alert-relabelling.yaml"),
+    yamlencode({ prometheus = { prometheusSpec = { additionalAlertRelabelConfigs = local.alert_relabelling } } }),
     yamlencode(local.k3s_components),
     file("${path.module}/values/node-exporter.yaml"),
     templatefile("${path.module}/values/alertmanager.yaml.tftpl", {
       smtp_relay     = "${var.smtp_host}:${var.smtp_port}"
       cluster_domain = var.cluster_domain
+      chain_rules    = local.alert_chain_inhibit_rules
     }),
     file("${path.module}/values/kube-state-metrics.yaml"),
     yamlencode({ additionalPrometheusRulesMap = local.alert_rules }),

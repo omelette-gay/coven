@@ -426,8 +426,8 @@ requests from outside contributors must also need approval to run (Settings → 
   namespace.
 - Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
   Alerts that belong to a chain (a cause and its knock-ons, such as `site-unreachable`) are grouped by `chain` instead.
-  Prometheus adds the `location`, `chain` and `chain_role` labels as it sends alerts, from
-  [alert-relabelling.yaml](../tfmodules/kube-prometheus-stack/values/alert-relabelling.yaml). A severity ladder
+  Prometheus adds the `location`, `chain` and `chain_role` labels as it sends alerts, from the chain files in
+  [values/chains/](../tfmodules/kube-prometheus-stack/values/chains/). A severity ladder
   (critical > error > warning > info) and the chains inhibit knock-on alerts; see
   [inhibited alerts](./diagnosing-issues.md#inhibited-alerts). Grafana-managed alerts also go to the same Discord
   channel.

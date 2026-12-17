@@ -93,9 +93,8 @@ port-forward.
 ### 1. Understand the alert
 
 Get the full set of labels for what's firing, as `namespace`, `pod`, `instance`, `node` etc. tell you where to look.
-`location`, `chain` and `chain_role` are added by
-[alert relabelling](../tfmodules/kube-prometheus-stack/values/alert-relabelling.yaml) as alerts are sent to
-Alertmanager, so they show there and in Grafana's Alertmanager view but not in Prometheus's view of the alert:
+`location`, `chain` and `chain_role` are added by alert relabelling (`alert_relabelling` in
+[the kube-prometheus-stack module](../tfmodules/kube-prometheus-stack/main.tf)) as alerts are sent to Alertmanager, so they show there and in Grafana's Alertmanager view but not in Prometheus's view of the alert:
 
 ```shell
 curl -s http://localhost:9093/api/v2/alerts | jq '.[] | {alert: .labels.alertname, labels, summary: .annotations.summary, startsAt}'
@@ -711,11 +710,12 @@ show as suppressed. Or use the Alertmanager API through a [port-forward](#port-f
 curl -s http://localhost:9093/api/v2/alerts | jq '.[] | select(.status.inhibitedBy | length > 0) | {alert: .labels.alertname, labels, inhibitedBy: .status.inhibitedBy}'
 ```
 
-The severity ladder is in `inhibit_rules` in
-[alertmanager.yaml.tftpl](../tfmodules/kube-prometheus-stack/values/alertmanager.yaml.tftpl). The chain routes and
-inhibit rules are in the `AlertmanagerConfig` in [monitoring.tf](../tfmodules/stack-platform/monitoring.tf), and the
-`location`, `chain` and `chain_role` labels are added by
-[alert-relabelling.yaml](../tfmodules/kube-prometheus-stack/values/alert-relabelling.yaml).
+Each chain is a file in
+[tfmodules/kube-prometheus-stack/values/chains/](../tfmodules/kube-prometheus-stack/values/chains/), which lists its
+causes, the alerts grouped with them and the alerts it inhibits. The module's `main.tf` turns them into the alert
+relabelling and into inhibit rules, which go after the severity ladder in `inhibit_rules` in
+[alertmanager.yaml.tftpl](../tfmodules/kube-prometheus-stack/values/alertmanager.yaml.tftpl). The route that groups
+chains is in the `AlertmanagerConfig` in [monitoring.tf](../tfmodules/stack-platform/monitoring.tf).
 
 ## Acknowledging an alert: silences
 

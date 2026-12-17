@@ -25,8 +25,12 @@ Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule
 `additionalPrometheusRulesMap`. To add alerts, add a file. Alerts that come with a chart, such as Loki's, stay in that
 chart.
 
-[values/alert-relabelling.yaml](./values/alert-relabelling.yaml) adds `location`, `chain` and `chain_role` labels to
-alerts as Prometheus sends them to Alertmanager. `promtool` tests and the `ALERTS` series don't see them.
+Alert chains are in [values/chains/](./values/chains/), one file per chain, named after it. Each lists the chain's
+`causes`, the alerts `grouped` into the same Discord message, and the alerts it `inhibits` while a cause fires, each
+set with the labels that must match (`scope`) or none. `main.tf` turns them into alert relabelling, which adds `chain`
+and `chain_role` (and `location`, from the node name) as Prometheus sends alerts, and into inhibit rules after the
+severity ladder in `values/alertmanager.yaml.tftpl`. `promtool` tests and the `ALERTS` series don't see the added
+labels. To add a chain, add a file.
 
 [tests/](./tests/) has `promtool` unit tests for the rules whose thresholds were chosen from real data, one file per
 rule file. Run them from the repo root before changing those rules (CI doesn't run them):
