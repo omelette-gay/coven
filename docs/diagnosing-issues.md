@@ -585,9 +585,12 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
   [2026-12-16 incident](./incidents/2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md), where it was
   a read-only `/tmp`, not the volume.
 - **Drive timeouts, often with Loki's flush failures:** the volume is too slow to answer. Both happened after strix
-  reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. Check the volume's health in
-  Longhorn (see [`LonghornVolumeStatusWarning`](#longhornvolumestatuswarning--longhornvolumestatuscritical)) and the
-  node's disk I/O in Grafana.
+  reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. A reboot empties the page cache,
+  and RustFS 1.0.7's delete-recovery then walks all of `loki-chunks` from disk, half of it over the tunnel to
+  grimhilde's replica ([#270](https://github.com/omelette-gay/coven/issues/270)). After a reboot, wait for it to
+  finish. At any other time, check the volume's health in Longhorn (see
+  [`LonghornVolumeStatusWarning`](#longhornvolumestatuswarning--longhornvolumestatuscritical)) and the node's disk I/O
+  in Grafana.
 
 ### Routing problems
 
