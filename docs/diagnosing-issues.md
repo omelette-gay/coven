@@ -646,9 +646,25 @@ Until archiving works, WAL builds up on the primary's volume (about 2.3 GB a day
 file every 5 minutes), and Postgres stops when the volume is full. See the
 [2026-11-22 incident](./incidents/2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md).
 
+### `LokiDown`
+
+Prometheus can't scrape Loki (`loki-0` in `monitoring`), so logs aren't being stored. Alloy keeps retrying, and
+`AlloyDroppingLogs` fires if it gives up. These, Loki's RustFS drive timeouts, `LokiFlushFailing` and Loki's own
+request alerts are grouped as the `logging-pipeline` chain, causes first. Nothing in it is inhibited, as each says
+something is broken.
+
+```shell
+kubectl get pods -n monitoring -l app.kubernetes.io/name=loki -o wide
+kubectl describe pod -n monitoring loki-0
+kubectl logs -n monitoring loki-0 --previous --tail=100
+```
+
+A Loki that starts but can't reach its store fails differently: see the next section.
+
 ### RustFS and Loki storage alerts
 
-`RustfsScannerFailuresDetected`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Each app with object storage has its own
+`RustfsScannerFailuresDetected`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Loki's drive timeouts and flush failures
+are part of the `logging-pipeline` chain (see [`LokiDown`](#lokidown)), so they arrive together. Each app with object storage has its own
 RustFS (`<app>-rustfs` in the app's namespace; Loki's is `loki-rustfs` in `monitoring`), with one Longhorn volume.
 `service_name` in the alert says which.
 

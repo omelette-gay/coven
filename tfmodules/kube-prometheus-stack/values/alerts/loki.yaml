@@ -1,6 +1,19 @@
 groups:
   - name: loki
     rules:
+      # A cause of the logging-pipeline chain (values/chains/logging-pipeline.yaml). Alloy keeps retrying while Loki is
+      # down, and AlloyDroppingLogs says when it gives up
+      - alert: LokiDown
+        expr: (sum(up{job="monitoring/loki"}) or vector(0)) == 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: Loki is down
+          description: >-
+            Prometheus can't scrape Loki, so it isn't storing logs. Alloy keeps retrying, and drops logs if it can't
+            send them for long enough.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#lokidown
       # A failed flush means Loki couldn't write a chunk to its store, and has to retry. LokiRequestErrors doesn't see
       # this, as it only covers HTTP routes. In the 2026-12-11 episode every hour had at least 6 (no logs were lost
       # that time); otherwise there are none

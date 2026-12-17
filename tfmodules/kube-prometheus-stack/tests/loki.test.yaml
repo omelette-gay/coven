@@ -51,3 +51,27 @@ tests:
       - eval_time: 90m
         alertname: LokiFlushFailing
         exp_alerts: []
+
+  # Loki's scrape fails from 5m. It fires after 2 minutes, and clears when Loki is back at 15m
+  - interval: 30s
+    input_series:
+      - series: 'up{job="monitoring/loki", namespace="monitoring", pod="loki-0"}'
+        values: '1x9 0x19 1x10'
+    alert_rule_test:
+      - eval_time: 6m30s
+        alertname: LokiDown
+        exp_alerts: []
+      - eval_time: 7m
+        alertname: LokiDown
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Loki is down
+              description: >-
+                Prometheus can't scrape Loki, so it isn't storing logs. Alloy keeps retrying, and drops logs if it
+                can't send them for long enough.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#lokidown
+      - eval_time: 15m
+        alertname: LokiDown
+        exp_alerts: []

@@ -1,0 +1,6 @@
+# Logs aren't getting into Loki: Loki is down, or its RustFS store is too slow to answer. Every alert here says
+# something is broken, so nothing is inhibited, but they're sent together, causes first
+causes:
+  - LokiDown
+  - { alert: RustfsDriveTimeouts, labels: { service_name: loki-rustfs } }
+grouped: [LokiFlushFailing, LokiRequestErrors, LokiRequestLatency, AlloyDroppingLogs]
