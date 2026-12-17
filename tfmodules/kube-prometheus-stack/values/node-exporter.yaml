@@ -10,11 +10,21 @@ prometheus-node-exporter:
         caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
         insecureSkipVerify: true
 
-  # collect textfiles from the host
   extraArgs:
+    # collect textfiles from the host
     - --collector.textfile.directory=/run/node-exporter
+    # The state of every systemd unit (apart from the default exclusions: mounts, devices, scopes and slices), for
+    # NodeSystemdServiceFailed and NodeSystemdServiceCrashlooping. Any failed unit is worth knowing about, so if one is
+    # expected to fail, exclude it with --collector.systemd.unit-exclude (replacing the default) and say why
+    - --collector.systemd
+    - --collector.systemd.enable-restarts-metrics
   extraHostVolumeMounts:
     - name: textfiles
       hostPath: /run/node-exporter
       mountPath: /run/node-exporter
+      readOnly: true
+    # the systemd collector asks systemd over D-Bus
+    - name: dbus
+      hostPath: /var/run/dbus/system_bus_socket
+      mountPath: /var/run/dbus/system_bus_socket
       readOnly: true
