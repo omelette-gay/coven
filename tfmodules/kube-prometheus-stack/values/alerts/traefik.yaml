@@ -2,17 +2,8 @@
 groups:
   - name: traefik
     rules:
-      - alert: TraefikConfigReloadFailuresIncreasing
-        annotations:
-          description: |
-            Traefik is failing to reload its config in {{ $labels.job }}.
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#traefikconfigreloadfailuresincreasing-and-routing-problems
-          summary: Traefik is failing to reload its configuration.
-        expr: |
-          sum by (job) (rate(traefik_config_reloads_failure_total{}[5m])) > 0
-        for: 5m
-        labels:
-          severity: critical
+      # The mixin's TraefikConfigReloadFailuresIncreasing is left out: Traefik v3 no longer has
+      # traefik_config_reloads_failure_total
       - alert: TraefikTLSCertificatesExpiring
         annotations:
           description: |

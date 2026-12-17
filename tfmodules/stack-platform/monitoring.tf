@@ -136,8 +136,9 @@ resource "kubernetes_manifest" "alertmanager_discord" {
     }
     spec = {
       route = {
-        # Watchdog always fires: it goes to this-is-fine instead, as its heartbeat (see below)
-        matchers       = [{ name = "alertname", value = "Watchdog", matchType = "!=" }]
+        # Watchdog always fires: it goes to this-is-fine instead, as its heartbeat (see below). InfoInhibitor only
+        # exists to inhibit info alerts, so it goes nowhere
+        matchers       = [{ name = "alertname", value = "Watchdog|InfoInhibitor", matchType = "!~" }]
         groupBy        = ["namespace", "alertname"]
         receiver       = "discord-receiver"
         repeatInterval = "7d"

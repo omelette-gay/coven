@@ -125,8 +125,7 @@ resource "helm_release" "vault" {
       }
     }
     serverTelemetry = {
-      serviceMonitor  = { enabled = true }
-      prometheusRules = { enabled = true }
+      serviceMonitor = { enabled = true }
     }
   })]
 
