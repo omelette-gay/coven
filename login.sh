@@ -18,6 +18,10 @@ vault login -method=oidc -path=keycloak role=admin
 # get k8s cluster token
 k8s_token=$(vault write -field service_account_token kubernetes/creds/admin cluster_role_binding=true kubernetes_namespace=default)
 
+# replace the kubeconfig user, not merge into it: the API server would use a client certificate left by
+# bootstrap-auth.sh in preference to the token, so you'd keep acting (and being audited) as system:admin
+kubectl config delete-user "${1#--}" > /dev/null 2>&1 || true
+
 # create kubectl context
 if [ "$1" == "--coven" ] ; then
   ca_temp=$(mktemp)
