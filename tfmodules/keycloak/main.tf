@@ -36,108 +36,34 @@ locals {
 
 # Keycloak's database. Backups go to GCS with the service account key platform syncs from Vault, so on a fresh cluster
 # they fail until platform has been applied. Without a backup_bucket there are no backups.
-resource "helm_release" "keycloak_db" {
-  name        = "db"
-  namespace   = kubernetes_namespace_v1.keycloak.metadata[0].name
-  repository  = "https://cloudnative-pg.github.io/charts"
-  chart       = "cluster"
-  version     = "0.9.0"
-  atomic      = true
-  wait        = true
-  max_history = 10
+module "keycloak_db" {
+  source = "../postgres-cluster"
 
-  # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
-  values = concat(
-    [yamlencode({
-      # Keycloak's major version, with its image from the shared catalog (see ADR 009). Changing the major upgrades the
-      # database in place
-      version = { postgresql = local.postgresql_major }
-      cluster = {
-        instances = var.postgresql_instances
-        resources = { requests = { cpu = "15m", memory = "176Mi" } }
-        imageCatalogRef = {
-          kind = "ClusterImageCatalog"
-          name = var.postgresql_image_catalog
-        }
-        initdb = {
-          database = "keycloak"
-        }
-        # The database was created on the legacy `postgresql:16` image, whose initdb wrote en_US.utf8 into
-        # postgresql.conf for these. The catalog's minimal images only have the C locales, so Postgres won't start
-        # with those lines. Setting them here puts them in CNPG's include file, which comes later and wins
-        postgresql = {
-          parameters = {
-            lc_messages = "C.UTF-8"
-            lc_monetary = "C.UTF-8"
-            lc_numeric  = "C.UTF-8"
-            lc_time     = "C.UTF-8"
-          }
-        }
-        monitoring = {
-          enabled = true
-          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it
-          # never stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's
-          # no standby. CNPGClusterHighReplicationLag has the same expression as
-          # CNPGClusterPhysicalReplicationLagWarning, and the logical replication rules have nothing to watch, as we
-          # have no subscriptions
-          prometheusRule = {
-            excludeRules = concat(
-              [
-                "CNPGClusterHighReplicationLag",
-                "CNPGClusterLogicalReplicationErrors",
-                "CNPGClusterLogicalReplicationErrorsCritical",
-                "CNPGClusterLogicalReplicationLagging",
-                "CNPGClusterLogicalReplicationLaggingCritical",
-                "CNPGClusterLogicalReplicationStopped",
-                "CNPGClusterLogicalReplicationStoppedCritical",
-              ],
-              var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : [],
-            )
-          }
-        }
-      }
-    })],
-    # with no backup bucket (the testlab), the database isn't backed up
-    var.backup_bucket == null ? [] : [yamlencode({
-      cluster = {
-        plugins = [{
-          name = "barman-cloud.cloudnative-pg.io"
-          parameters = {
-            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same
-            # archive, so each major archives under its own name (see docs/backups-and-recovery.md)
-            serverName = "db-cluster-pg${local.postgresql_major}"
-          }
-        }]
-      }
-      backups = {
-        enabled = true
-        method  = "plugin"
-        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
-        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
-        pluginConfiguration = {
-          name = "barman-cloud.cloudnative-pg.io"
-        }
-        provider = "google"
-        google = {
-          bucket = var.backup_bucket
-          path   = "/cnpg/keycloak/"
-        }
-        secret = {
-          name   = var.backup_credentials_secret
-          create = false
-        }
-        scheduledBackups = [{
-          name                 = "daily-backup"
-          schedule             = "0 30 8,20 * * *"
-          backupOwnerReference = "self"
-          method               = "plugin"
-          pluginConfiguration = {
-            name = "barman-cloud.cloudnative-pg.io"
-          }
-        }]
-      }
-    })],
-  )
+  namespace        = kubernetes_namespace_v1.keycloak.metadata[0].name
+  database         = "keycloak"
+  postgresql_major = local.postgresql_major
+  instances        = var.postgresql_instances
+  memory_request   = "176Mi"
+  # The database was created on the legacy `postgresql:16` image, whose initdb wrote en_US.utf8 into postgresql.conf
+  # for these. The catalog's minimal images only have the C locales, so Postgres won't start with those lines
+  postgresql_parameters = {
+    lc_messages = "C.UTF-8"
+    lc_monetary = "C.UTF-8"
+    lc_numeric  = "C.UTF-8"
+    lc_time     = "C.UTF-8"
+  }
+
+  # with no backup bucket (the testlab), the database isn't backed up
+  backup_bucket = var.backup_bucket
+  # the folder its credentials, made in the platform stack, are limited to
+  backup_path               = "/cnpg/keycloak/"
+  backup_credentials_secret = var.backup_credentials_secret
+  backup_schedule           = "0 30 8,20 * * *"
+}
+
+moved {
+  from = helm_release.keycloak_db
+  to   = module.keycloak_db.helm_release.cluster
 }
 
 # The temporary admin Keycloak creates on its first start, only on a fresh cluster. Keycloak reads it through optional
@@ -216,7 +142,7 @@ resource "helm_release" "keycloak" {
         requiredDuringSchedulingIgnoredDuringExecution = [{
           labelSelector = {
             matchLabels = {
-              "cnpg.io/cluster"      = "${helm_release.keycloak_db.name}-cluster"
+              "cnpg.io/cluster"      = module.keycloak_db.cluster_name
               "cnpg.io/instanceRole" = "primary"
             }
           }
@@ -228,11 +154,11 @@ resource "helm_release" "keycloak" {
     database = {
       vendor = "postgres"
       # the cluster chart names the database cluster <release>-cluster
-      hostname          = "${helm_release.keycloak_db.name}-cluster-rw"
+      hostname          = module.keycloak_db.host
       port              = 5432
       database          = "keycloak"
       username          = "keycloak"
-      existingSecret    = "${helm_release.keycloak_db.name}-cluster-app"
+      existingSecret    = module.keycloak_db.app_secret_name
       existingSecretKey = "password"
     }
 
@@ -263,5 +189,5 @@ resource "helm_release" "keycloak" {
     }
   })]
 
-  depends_on = [helm_release.keycloak_db]
+  depends_on = [module.keycloak_db]
 }

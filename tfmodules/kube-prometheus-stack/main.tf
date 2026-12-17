@@ -133,97 +133,28 @@ locals {
 # Grafana's database, so that its pod doesn't hold a ReadWriteOnce volume and a deploy can start the new pod before the
 # old one stops. Backups go to GCS with the service account key platform syncs from Vault, so on a fresh cluster they
 # fail until platform has been applied. Without a backup_bucket there are no backups.
-resource "helm_release" "grafana_db" {
-  name        = local.grafana_db_release
-  namespace   = var.namespace
-  repository  = "https://cloudnative-pg.github.io/charts"
-  chart       = "cluster"
-  version     = "0.9.0"
-  atomic      = true
-  wait        = true
-  max_history = 10
+module "grafana_db" {
+  source = "../postgres-cluster"
 
-  # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
-  values = concat(
-    [yamlencode({
-      # Grafana's major version, with its image from the shared catalog (see ADR 009). Changing the major upgrades the
-      # database in place
-      version = { postgresql = local.grafana_postgresql_major }
-      cluster = {
-        instances = var.postgresql_instances
-        resources = { requests = { cpu = "10m", memory = "128Mi" } }
-        imageCatalogRef = {
-          kind = "ClusterImageCatalog"
-          name = var.postgresql_image_catalog
-        }
-        initdb = {
-          database = "grafana"
-        }
-        monitoring = {
-          enabled = true
-          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it
-          # never stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's
-          # no standby. CNPGClusterHighReplicationLag has the same expression as
-          # CNPGClusterPhysicalReplicationLagWarning, and the logical replication rules have nothing to watch, as we
-          # have no subscriptions
-          prometheusRule = {
-            excludeRules = concat(
-              [
-                "CNPGClusterHighReplicationLag",
-                "CNPGClusterLogicalReplicationErrors",
-                "CNPGClusterLogicalReplicationErrorsCritical",
-                "CNPGClusterLogicalReplicationLagging",
-                "CNPGClusterLogicalReplicationLaggingCritical",
-                "CNPGClusterLogicalReplicationStopped",
-                "CNPGClusterLogicalReplicationStoppedCritical",
-              ],
-              var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : [],
-            )
-          }
-        }
-      }
-    })],
-    # with no backup bucket (the testlab), the database isn't backed up
-    var.backup_bucket == null ? [] : [yamlencode({
-      cluster = {
-        plugins = [{
-          name = "barman-cloud.cloudnative-pg.io"
-          parameters = {
-            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same
-            # archive, so each major archives under its own name (see docs/backups-and-recovery.md)
-            serverName = "${local.grafana_db_release}-cluster-pg${local.grafana_postgresql_major}"
-          }
-        }]
-      }
-      backups = {
-        enabled = true
-        method  = "plugin"
-        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
-        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
-        pluginConfiguration = {
-          name = "barman-cloud.cloudnative-pg.io"
-        }
-        provider = "google"
-        google = {
-          bucket = var.backup_bucket
-          path   = "/cnpg/grafana/"
-        }
-        secret = {
-          name   = var.backup_credentials_secret
-          create = false
-        }
-        scheduledBackups = [{
-          name                 = "daily-backup"
-          schedule             = "0 0 10,22 * * *"
-          backupOwnerReference = "self"
-          method               = "plugin"
-          pluginConfiguration = {
-            name = "barman-cloud.cloudnative-pg.io"
-          }
-        }]
-      }
-    })],
-  )
+  name             = local.grafana_db_release
+  namespace        = var.namespace
+  database         = "grafana"
+  postgresql_major = local.grafana_postgresql_major
+  instances        = var.postgresql_instances
+  cpu_request      = "10m"
+  memory_request   = "128Mi"
+
+  # with no backup bucket (the testlab), the database isn't backed up
+  backup_bucket = var.backup_bucket
+  # the folder its credentials, made in the platform stack, are limited to
+  backup_path               = "/cnpg/grafana/"
+  backup_credentials_secret = var.backup_credentials_secret
+  backup_schedule           = "0 0 10,22 * * *"
+}
+
+moved {
+  from = helm_release.grafana_db
+  to   = module.grafana_db.helm_release.cluster
 }
 
 resource "helm_release" "kube_prometheus_stack" {
@@ -271,7 +202,7 @@ resource "helm_release" "kube_prometheus_stack" {
   ]
 
   # Grafana needs its database to start
-  depends_on = [helm_release.grafana_db]
+  depends_on = [module.grafana_db]
 }
 
 # Probes our sites over HTTPS, from blackbox Probe resources (see local.blackbox_prober in the platform stack)

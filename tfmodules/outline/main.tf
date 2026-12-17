@@ -112,100 +112,27 @@ module "backup_gcp_credentials" {
 }
 
 # Everything except attachments, including the MCP OAuth server's tokens
-resource "helm_release" "db" {
-  name        = "db"
-  namespace   = local.namespace
-  repository  = "https://cloudnative-pg.github.io/charts"
-  chart       = "cluster"
-  version     = "0.9.0"
-  atomic      = true
-  wait        = true
-  max_history = 10
+module "db" {
+  source = "../postgres-cluster"
 
-  # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
-  values = concat(
-    [yamlencode({
-      version = { postgresql = local.postgresql_major }
-      cluster = {
-        instances = var.postgresql_instances
-        resources = { requests = { cpu = "15m", memory = "160Mi" } }
-        imageCatalogRef = {
-          kind = "ClusterImageCatalog"
-          name = var.postgresql_image_catalog
-        }
-        initdb = {
-          database = "outline"
-        }
-        storage = {
-          size = var.postgresql_storage_size
-        }
-        monitoring = {
-          enabled = true
-          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it
-          # never stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's
-          # no standby. CNPGClusterHighReplicationLag has the same expression as
-          # CNPGClusterPhysicalReplicationLagWarning, and the logical replication rules have nothing to watch, as we
-          # have no subscriptions
-          prometheusRule = {
-            excludeRules = concat(
-              [
-                "CNPGClusterHighReplicationLag",
-                "CNPGClusterLogicalReplicationErrors",
-                "CNPGClusterLogicalReplicationErrorsCritical",
-                "CNPGClusterLogicalReplicationLagging",
-                "CNPGClusterLogicalReplicationLaggingCritical",
-                "CNPGClusterLogicalReplicationStopped",
-                "CNPGClusterLogicalReplicationStoppedCritical",
-              ],
-              var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : [],
-            )
-          }
-        }
-      }
-    })],
-    # with no backup bucket (the testlab), the database isn't backed up
-    var.backup_bucket == null ? [] : [yamlencode({
-      cluster = {
-        plugins = [{
-          name = "barman-cloud.cloudnative-pg.io"
-          parameters = {
-            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same
-            # archive, so each major archives under its own name (see docs/backups-and-recovery.md)
-            serverName = "db-cluster-pg${local.postgresql_major}"
-          }
-        }]
-      }
-      backups = {
-        enabled = true
-        method  = "plugin"
-        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
-        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
-        pluginConfiguration = {
-          name = "barman-cloud.cloudnative-pg.io"
-        }
-        provider = "google"
-        google = {
-          bucket = var.backup_bucket
-          path   = "/cnpg/${local.namespace}/"
-        }
-        secret = {
-          create = false
-          name   = module.backup_gcp_credentials[0].k8s_secret_name
-        }
-        # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00), GlitchTip (09:30 and 21:30) and Grist
-        # (10:00 and 22:00)
-        scheduledBackups = [{
-          name                 = "daily-backup"
-          schedule             = "0 30 10,22 * * *"
-          backupOwnerReference = "self"
-          method               = "plugin"
-          pluginConfiguration = {
-            name = "barman-cloud.cloudnative-pg.io"
-          }
-        }]
-      }
-    })]
-  )
+  namespace        = local.namespace
+  database         = "outline"
+  postgresql_major = local.postgresql_major
+  instances        = var.postgresql_instances
+  memory_request   = "160Mi"
+  storage_size     = var.postgresql_storage_size
+
+  # with no backup bucket (the testlab), the database isn't backed up
+  backup_bucket             = var.backup_bucket
+  backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
+  # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00), GlitchTip (09:30 and 21:30) and Grist
+  # (10:00 and 22:00)
+  backup_schedule = "0 30 10,22 * * *"
+}
+
+moved {
+  from = helm_release.db
+  to   = module.db.helm_release.cluster
 }
 
 # Browsers upload and download attachments directly with presigned URLs, so the bucket is served on its own public host.
@@ -272,7 +199,7 @@ resource "helm_release" "outline" {
                 requiredDuringSchedulingIgnoredDuringExecution = [{
                   labelSelector = {
                     matchLabels = {
-                      "cnpg.io/cluster"      = "${helm_release.db.name}-cluster"
+                      "cnpg.io/cluster"      = module.db.cluster_name
                       "cnpg.io/instanceRole" = "primary"
                     }
                   }
@@ -417,7 +344,7 @@ resource "helm_release" "outline" {
     })
   ]
 
-  depends_on = [helm_release.db, module.object_store, module.valkey]
+  depends_on = [module.db, module.object_store, module.valkey]
 }
 
 # Outline fetches URLs on users' behalf (images pasted by link, claude.ai's client metadata document), so it needs HTTPS

@@ -28,7 +28,8 @@ started, and it served its metrics on the public port, under each realm.
 
 ## Database image
 
-The database takes its image from the shared ClusterImageCatalog (`postgresql_image_catalog`, see
+The database takes its image from the shared ClusterImageCatalog (through the
+[postgres-cluster](../postgres-cluster/README.md) module, see
 [ADR 009](../../docs/adr/009-take-postgres-images-from-a-shared-image-catalog.md)), at the major version set in
 `main.tf`. Changing the major upgrades the database in place, which takes Keycloak (and so SSO for everything) down for
 a few minutes: follow "Major upgrades" in [backups and recovery](../../docs/backups-and-recovery.md#major-upgrades).

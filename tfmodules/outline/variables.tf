@@ -75,11 +75,6 @@ variable "postgresql_storage_size" {
   }
 }
 
-variable "postgresql_image_catalog" {
-  description = "ClusterImageCatalog the database takes its PostgreSQL image from (see ADR 009)"
-  type        = string
-}
-
 variable "backup_bucket" {
   description = "GCS bucket the database's base backups and WAL are archived to, or null for no backups (as on the testlab)"
   type        = string

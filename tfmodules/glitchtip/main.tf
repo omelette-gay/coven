@@ -107,101 +107,28 @@ module "backup_gcp_credentials" {
 # GlitchTip's database. It's made with the CNPG cluster chart rather than the GlitchTip chart's own `postgresql`, which
 # can't set an image (so it couldn't use the shared catalog, see ADR 009) and ignores monitoring.
 # It was created by importing the database from the GlitchTip chart's old cluster, `glitchtip-pg` (#128).
-resource "helm_release" "db" {
-  name        = "db"
-  namespace   = kubernetes_namespace_v1.this.metadata[0].name
-  repository  = "https://cloudnative-pg.github.io/charts"
-  chart       = "cluster"
-  version     = "0.9.0"
-  atomic      = true
-  wait        = true
-  max_history = 10
+module "db" {
+  source = "../postgres-cluster"
 
-  # Two values documents, which Helm merges deeply, so the backup settings can add to `cluster`
-  values = concat(
-    [yamlencode({
-      # GlitchTip's major version, with its image from the shared catalog (see ADR 009)
-      version = { postgresql = local.postgresql_major }
-      cluster = {
-        instances = var.postgresql_instances
-        resources = { requests = { cpu = "15m", memory = "208Mi" } }
-        imageCatalogRef = {
-          kind = "ClusterImageCatalog"
-          name = var.postgresql_image_catalog
-        }
-        initdb = {
-          database = "glitchtip"
-          owner    = "glitchtip"
-        }
-        storage = {
-          size = var.postgresql_storage_size
-        }
-        monitoring = {
-          enabled = true
-          # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it
-          # never stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if there's
-          # no standby. CNPGClusterHighReplicationLag has the same expression as
-          # CNPGClusterPhysicalReplicationLagWarning, and the logical replication rules have nothing to watch, as we
-          # have no subscriptions
-          prometheusRule = {
-            excludeRules = concat(
-              [
-                "CNPGClusterHighReplicationLag",
-                "CNPGClusterLogicalReplicationErrors",
-                "CNPGClusterLogicalReplicationErrorsCritical",
-                "CNPGClusterLogicalReplicationLagging",
-                "CNPGClusterLogicalReplicationLaggingCritical",
-                "CNPGClusterLogicalReplicationStopped",
-                "CNPGClusterLogicalReplicationStoppedCritical",
-              ],
-              var.postgresql_instances < 3 ? ["CNPGClusterHAWarning"] : [],
-            )
-          }
-        }
-      }
-    })],
-    # with no backup bucket (the testlab), the database isn't backed up
-    var.backup_bucket == null ? [] : [yamlencode({
-      cluster = {
-        plugins = [{
-          name = "barman-cloud.cloudnative-pg.io"
-          parameters = {
-            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same
-            # archive, so each major archives under its own name (see docs/backups-and-recovery.md)
-            serverName = "db-cluster-pg${local.postgresql_major}"
-          }
-        }]
-      }
-      backups = {
-        enabled = true
-        method  = "plugin"
-        # The Barman Cloud plugin's sidecar in each instance pod, which uses more during backups
-        instanceSidecarConfiguration = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
-        pluginConfiguration = {
-          name = "barman-cloud.cloudnative-pg.io"
-        }
-        provider = "google"
-        google = {
-          bucket = var.backup_bucket
-          path   = "/cnpg/glitchtip/"
-        }
-        secret = {
-          name   = module.backup_gcp_credentials[0].k8s_secret_name
-          create = false
-        }
-        # Staggered from Keycloak (08:30 and 20:30) and Vikunja (09:00 and 21:00)
-        scheduledBackups = [{
-          name                 = "daily-backup"
-          schedule             = "0 30 9,21 * * *"
-          backupOwnerReference = "self"
-          method               = "plugin"
-          pluginConfiguration = {
-            name = "barman-cloud.cloudnative-pg.io"
-          }
-        }]
-      }
-    })],
-  )
+  namespace        = kubernetes_namespace_v1.this.metadata[0].name
+  database         = "glitchtip"
+  owner            = "glitchtip"
+  postgresql_major = local.postgresql_major
+  instances        = var.postgresql_instances
+  memory_request   = "208Mi"
+  storage_size     = var.postgresql_storage_size
+
+  # with no backup bucket (the testlab), the database isn't backed up
+  backup_bucket             = var.backup_bucket
+  backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
+  # Staggered from Keycloak (08:30 and 20:30) and Vikunja (09:00 and 21:00)
+  backup_schedule               = "0 30 9,21 * * *"
+  backup_sidecar_memory_request = "80Mi"
+}
+
+moved {
+  from = helm_release.db
+  to   = module.db.helm_release.cluster
 }
 
 # Backs up RustFS's volume (uploaded files such as source maps) with a Longhorn recurring job. The RustFS chart made the
@@ -375,7 +302,7 @@ resource "helm_release" "this" {
           requiredDuringSchedulingIgnoredDuringExecution = [{
             labelSelector = {
               matchLabels = {
-                "cnpg.io/cluster"      = "${helm_release.db.name}-cluster"
+                "cnpg.io/cluster"      = module.db.cluster_name
                 "cnpg.io/instanceRole" = "primary"
               }
             }
@@ -386,7 +313,7 @@ resource "helm_release" "this" {
     })
   ]
 
-  depends_on = [module.object_store, module.block_metrics_path, helm_release.db]
+  depends_on = [module.object_store, module.block_metrics_path, module.db]
 }
 
 # The Job below copies the Keycloak client secret into GlitchTip's database, and a Job only runs once, so it has to be
