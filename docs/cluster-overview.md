@@ -316,7 +316,7 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 - **kubectl, when Vault or Keycloak is down**: run `./bootstrap-auth.sh --coven`. It SSHes to strix and copies the
   k3s admin client certificate from `/etc/rancher/k3s/k3s.yaml` into your local kubeconfig, so it doesn't need Vault.
   These credentials are full cluster-admin and long-lived, so only use them when `login.sh` won't work, and switch
-  back to `login.sh` once Vault is available. You can also SSH to strix and run `sudo k3s kubectl ...` there.
+  back to `login.sh` once Vault is available, which replaces them. You can also SSH to strix and run `sudo k3s kubectl ...` there.
 - **SSH**: users in the `ssh_users` group var can SSH to the hosts and have passwordless sudo. See
   [How people and automation reach the nodes](#how-people-and-automation-reach-the-nodes) for which host is
   reachable from where.
