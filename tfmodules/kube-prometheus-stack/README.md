@@ -25,6 +25,9 @@ Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule
 `additionalPrometheusRulesMap`. To add alerts, add a file. Alerts that come with a chart, such as Loki's, stay in that
 chart.
 
+[values/alert-relabelling.yaml](./values/alert-relabelling.yaml) adds `location`, `chain` and `chain_role` labels to
+alerts as Prometheus sends them to Alertmanager. `promtool` tests and the `ALERTS` series don't see them.
+
 [tests/](./tests/) has `promtool` unit tests for the rules whose thresholds were chosen from real data, one file per
 rule file. Run them from the repo root before changing those rules (CI doesn't run them):
 

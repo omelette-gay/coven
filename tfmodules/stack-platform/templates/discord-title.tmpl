@@ -1,5 +1,17 @@
+{{- /* A chain group (see the AlertmanagerConfig) has no alertname: name it after its chain and its cause */ -}}
+{{- $name := .GroupLabels.alertname -}}
+{{- if .GroupLabels.chain -}}
+{{- $first := "" -}}
+{{- range .Alerts }}{{ if and (not $first) (eq (index .Labels "chain_role") "cause") }}{{ $first = .Labels.alertname }}{{ end }}{{ end -}}
+{{- range .Alerts }}{{ if not $first }}{{ $first = .Labels.alertname }}{{ end }}{{ end -}}
+{{- $name = printf "%s: %s" .GroupLabels.chain $first -}}
+{{- end -}}
+{{- $severity := "info" -}}
+{{- range .Alerts.Firing -}}
+{{- if eq .Labels.severity "critical" }}{{ $severity = "critical" }}{{ else if and (eq .Labels.severity "error") (ne $severity "critical") }}{{ $severity = "error" }}{{ else if and (eq .Labels.severity "warning") (eq $severity "info") }}{{ $severity = "warning" }}{{ end -}}
+{{- end -}}
 {{- if and (not .Alerts.Firing) .Alerts.Resolved -}}
-✅ Resolved: {{ if gt (len .Alerts.Resolved) 1 }}{{ len .Alerts.Resolved }}× {{ end }}{{ .GroupLabels.alertname }}
+✅ Resolved: {{ if gt (len .Alerts.Resolved) 1 }}{{ len .Alerts.Resolved }}× {{ end }}{{ $name }}
 {{- else -}}
-{{ if eq .CommonLabels.severity "critical" }}🔴{{ else if eq .CommonLabels.severity "error" }}🟠{{ else if eq .CommonLabels.severity "warning" }}🟡{{ else }}🔵{{ end }} {{ if gt (len .Alerts.Firing) 1 }}{{ len .Alerts.Firing }}× {{ end }}{{ .GroupLabels.alertname }}
+{{ if eq $severity "critical" }}🔴{{ else if eq $severity "error" }}🟠{{ else if eq $severity "warning" }}🟡{{ else }}🔵{{ end }} {{ if gt (len .Alerts.Firing) 1 }}{{ len .Alerts.Firing }}× {{ end }}{{ $name }}
 {{- end -}}

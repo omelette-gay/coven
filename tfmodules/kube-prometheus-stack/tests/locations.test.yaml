@@ -1,0 +1,60 @@
+rule_files:
+  - ../values/alerts/locations.yaml
+  - ../values/alerts/wireguard.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # grimhilde's node-exporter misses two scrapes at 5m, a blip like those on 2026-12-11 and 2026-12-12, which doesn't
+  # fire. It stops answering at 11m, and that fires a minute later, before the alerts it causes
+  - interval: 30s
+    input_series:
+      - series: 'up{job="node-exporter", node="grimhilde.gs.omelette.gay", instance="grimhilde.gs.omelette.gay", pod="node-exporter-a"}'
+        values: '1x9 0x1 1x9 0x20'
+      - series: 'up{job="node-exporter", node="strix.xdc.omelette.gay", instance="strix.xdc.omelette.gay", pod="node-exporter-b"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: LocationUnreachable
+        exp_alerts: []
+      - eval_time: 11m30s
+        alertname: LocationUnreachable
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: LocationUnreachable
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              node: grimhilde.gs.omelette.gay
+              location: gs
+            exp_annotations:
+              summary: gs is unreachable
+              description: >-
+                Prometheus can't reach node-exporter on grimhilde.gs.omelette.gay, so the link to gs or the node
+                itself is down. If WireguardPeerDown is also firing, it's the link.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready
+
+  # The last handshake was at 0s, so the handshake is over 5 minutes old from 5m, and it fires 2 minutes later
+  - interval: 1m
+    input_series:
+      - series: 'wireguard_latest_handshake_seconds{job="node-exporter", instance="strix.xdc.omelette.gay", node="strix.xdc.omelette.gay", interface="wg0", peer="key"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: WireguardPeerDown
+        exp_alerts: []
+      - eval_time: 8m
+        alertname: WireguardPeerDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              location: gs
+              job: node-exporter
+              instance: strix.xdc.omelette.gay
+              node: strix.xdc.omelette.gay
+              interface: wg0
+              peer: key
+            exp_annotations:
+              summary: WireGuard tunnel to gs down
+              description: strix.xdc.omelette.gay hasn't completed a WireGuard handshake with gs on wg0 in the last 5 minutes.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready

@@ -183,6 +183,7 @@ resource "helm_release" "kube_prometheus_stack" {
       db_secret              = local.grafana_db_secret
     }),
     file("${path.module}/values/prometheus.yaml"),
+    file("${path.module}/values/alert-relabelling.yaml"),
     yamlencode(local.k3s_components),
     file("${path.module}/values/node-exporter.yaml"),
     templatefile("${path.module}/values/alertmanager.yaml.tftpl", {
