@@ -5,6 +5,19 @@ groups:
     rules:
       # The mixin's TraefikConfigReloadFailuresIncreasing is left out: Traefik v3 no longer has
       # traefik_config_reloads_failure_total
+      # Ours, not the mixin's: the cause of the ingress-down chain (values/chains/ingress-down.yaml). Every site goes
+      # through the one Traefik on strix, so this fires before the probes, which take 2 minutes
+      - alert: TraefikDown
+        expr: (sum(up{job="traefik"}) or vector(0)) == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: Traefik is down, so every site is
+          description: >-
+            Prometheus can't scrape Traefik, which every site and probe goes through, so they're all unreachable.
+            Probe failures are held back until it's back.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#traefikdown
       - alert: TraefikTLSCertificatesExpiring
         annotations:
           description: |

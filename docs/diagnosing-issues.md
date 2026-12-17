@@ -510,6 +510,24 @@ A blackbox exporter `Probe` failed for the URL in the `instance` label. Work alo
 4. Is the backing Service's endpoints list empty (`kubectl -n <ns> get endpoints`)? Are the pods ready?
 5. What do the app's logs say? If the pods are on grimhilde, is the tunnel up?
 
+While `TraefikDown` fires, probe failures are [inhibited](#inhibited-alerts): every probe goes through Traefik.
+
+### `TraefikDown`
+
+Prometheus can't scrape Traefik, or there's no Traefik pod at all. Every site and probe goes through the one Traefik
+on strix, so everything public is unreachable, and the `ingress-down` chain holds back `HttpProbeFailed` until it's
+back. Probe failures still firing then are sent, so a site that stays down afterwards still shows up.
+
+```shell
+kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik -o wide
+kubectl describe pod -n kube-system -l app.kubernetes.io/name=traefik
+kubectl logs -n kube-system -l app.kubernetes.io/name=traefik --tail=100
+```
+
+k3s deploys Traefik from its bundled Helm chart, with our settings in a `HelmChartConfig`. A failed install shows in the
+`helm-install-traefik` job's logs in `kube-system`. If the pod is running but Prometheus can't scrape it, check the
+`traefik` ServiceMonitor's target in Prometheus (Status → Targets).
+
 ### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`
 
 ```shell
