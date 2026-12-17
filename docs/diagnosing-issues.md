@@ -250,7 +250,9 @@ From strix, you can check the tunnel to the home network with `ping 192.168.178.
 
 Vault has restarted (e.g. the pod was rescheduled, the node rebooted, or a Terraform change to its config) and needs
 unsealing with the offline keys. While it's sealed, External Secrets can't sync, Terraform can't run,
-and `./login.sh` won't work - so expect `ExternalSecretSyncError` alongside it.
+and `./login.sh` won't work. The `vault-sealed` chain holds back `ExternalSecretSyncError` everywhere, and Vault's own
+probe and not-ready alerts, until it's unsealed. Any still firing then are sent: External Secrets only retries on its
+own schedule, so some may arrive after Vault is unsealed and clear by themselves.
 
 **This needs a human.** For reference, the procedure is: if Vault's config was changed, restart it first with
 `kubectl -n vault delete pod vault-0` (otherwise it'll break itself in the middle of a run), then unseal with
@@ -460,7 +462,8 @@ kubectl get secretstore -A
 kubectl -n external-secrets logs deploy/external-secrets
 ```
 
-Usually Vault is sealed, the Vault role/policy for that namespace is missing, or the secret doesn't exist in Vault.
+Usually Vault is sealed (in which case `VaultIsSealed` holds these back), the Vault role/policy for that namespace is
+missing, or the secret doesn't exist in Vault.
 The roles are created by the `vault-k8s-secret` Terraform module.
 
 ### `PodSecurityAdmissionDenied` / `AdmissionPolicyDenied`

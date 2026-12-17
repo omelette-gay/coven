@@ -1,0 +1,8 @@
+# Vault is sealed, and needs a human to unseal it. Until then External Secrets can't sync anywhere, and Vault itself
+# is down for its users, so its own probe and readiness only say that again
+causes: [VaultIsSealed]
+inhibits:
+  - alerts: [ExternalSecretSyncError]
+  # VaultIsSealed only has a namespace when Vault is running, so these stay visible if it's gone altogether
+  - scope: [namespace]
+    alerts: [HttpProbeFailed, KubePodNotReady, KubeStatefulSetReplicasMismatch]
