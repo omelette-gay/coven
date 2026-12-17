@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
-| **Date** | 2026-12-16 |
+| **Date** | 2026-12-17 |
 | **Related** | #270 (and [its findings](https://github.com/omelette-gay/coven/issues/270#issuecomment-7788663796)), #272 (the work), [ADR 011](./011-watch-alerting-with-our-own-dead-mans-switch-on-grimhilde.md), [2026-12-16 incident](../incidents/2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md) |
 
 ## Context
@@ -41,25 +41,67 @@ Chris and Meg are happy for everything else to run on strix. strix has 67 GB of 
 request about 30 GB on strix and 14 GB on grimhilde, and part of grimhilde's share (per-node agents, the CNPG
 standbys) stays there.
 
+Two facts about Longhorn 1.13 shape how volumes follow their pods:
+
+- With `strict-local` data locality, Longhorn ignores CSI topology, so the PV gets no node affinity. The scheduler
+  doesn't know where the volume's only replica is, and a pod scheduled on another node can't start.
+- With the `volumeTopology: zonal` StorageClass parameter, Longhorn records the zone of the node the first pod is
+  scheduled to, keeps every replica in that zone, and writes the zone into the PV's node affinity, so pods follow the
+  volume. Each of our nodes is its own zone (`topology.kubernetes.io/zone` has the same value as `location`). It only
+  applies to volumes created with it: a volume's topology can't be added or changed afterwards.
+
 ## Decision
 
-**strix runs everything by default. grimhilde runs only what needs the home network, the dead man's switch, the CNPG
-standbys, and jobs with no volume that can run anywhere. Every Longhorn volume has one replica, on the node that uses
-it (`strict-local` data locality).**
+**Keep as little as possible running over the home internet connection. Nodes at home are opt-in: only what needs the
+home network, the dead man's switch, the CNPG standbys and stateless workloads that can run anywhere run there.
+Everything else runs on strix. Every Longhorn volume has one replica, kept in its pod's zone.**
 
-- **grimhilde is tainted** with `coven.omelette.gay/location=gs:NoSchedule`, so strix is where anything goes unless
-  it says otherwise. This also covers self-deploying apps and anything new, which would otherwise need to remember a
-  node selector. Workloads that must run at home tolerate the taint and select `location=gs` as now. Workloads that
-  can run on either node (jobs such as Trivy's scans, and DaemonSets) only tolerate it. The taint is applied by
-  Terraform (`kubernetes_node_taint` in the bootstrap stack), because k3s only applies `node-taint` when a node first
-  registers. The `location` labels stay where they are, set by Ansible.
-- **Longhorn's defaults change** to one replica with `strict-local` data locality, and existing volumes are moved to
-  one replica, keeping the replica on the node that uses the volume. Longhorn's components tolerate the taint (through
-  the chart and the `taintToleration` setting) before it's applied.
-- **CNPG instances stay on their own node** (`podAntiAffinityType: required`). While a node reboots, its instance
-  waits, and when the node is back it catches up from the primary's WAL. `rolling-reboot.yml` switches each primary
-  back to strix afterwards, as CNPG can't prefer a node for the primary itself.
-- **Longhorn's backups and snapshots stay as they are.** Nothing changes in how volumes are backed up or restored.
+### Placement
+
+grimhilde is tainted with `coven.omelette.gay/location=gs:NoSchedule`. Anything that doesn't tolerate the taint runs
+on strix, including self-deploying apps and anything new, without having to say so. The taint is applied by Terraform
+(`kubernetes_node_taint` in the bootstrap stack), because k3s only applies `node-taint` when a node first registers.
+
+Workloads say where they need to be in terms of what a node provides, using labels that already exist:
+
+| Label | Means | Set by |
+|---|---|---|
+| `coven.omelette.gay/location` (and `topology.kubernetes.io/zone`, with the same value) | Which network the node is on: `gs` (home) or `xdc` (the datacentre) | Ansible inventory |
+| `svccontroller.k3s.cattle.io/enablelb=true` | The node runs svclb, so public traffic comes in there | Ansible inventory, and it's what makes svclb run there |
+| `node-role.kubernetes.io/control-plane=true` | The node runs the API server | k3s |
+
+| Workload | Rule |
+|---|---|
+| Most things (web apps, databases' primaries, RustFS stores, Vault) | None: they run on strix because of the taint |
+| Home Assistant, the Matter server | Tolerate the taint, `required` affinity for `location=gs` |
+| The dead man's switch | Tolerates the taint, `required` affinity for `location=gs` (as now) |
+| Outbound mail | `required` affinity for `location=xdc`, for the datacentre IP |
+| Traefik | `required` affinity for `enablelb`. Its Service uses `externalTrafficPolicy: Local`, so it only gets traffic on nodes that run svclb |
+| Game servers | `preferred` affinity for `enablelb`, for speed. Their Services use `externalTrafficPolicy: Cluster`, so they work from any node |
+| Monitoring | `required` affinity for `control-plane`. It talks to the API constantly, and has to stay on strix's side when the tunnel breaks so strix keeps alerting |
+| CNPG instances | Tolerate the taint, with `podAntiAffinityType: required` on the zone, so the standby runs at home |
+| Stateless workloads that can run anywhere (operators, controllers, Trivy's scans) | Tolerate the taint |
+| DaemonSets (Longhorn, Alloy, `loki-canary`, node-exporter) | Tolerate the taint |
+
+Only stateless, internal workloads tolerate the taint without also needing to be at home. Nothing public-facing or
+with a volume does, apart from the CNPG standbys. Longhorn's components tolerate it (through the chart and the
+`taintToleration` setting) before it's applied.
+
+### Volumes
+
+- A new default StorageClass with one replica, `volumeTopology: zonal`, best-effort data locality and
+  `volumeBindingMode: WaitForFirstConsumer`, with `topology.kubernetes.io/zone` added to Longhorn's
+  `csi-allowed-topology-keys` setting. A volume is created where its first pod is scheduled, and the PV's node
+  affinity keeps its pods there.
+- Existing volumes move to the new StorageClass (by cloning or restoring from a backup), as Longhorn can't add topology
+  to an existing volume.
+- Longhorn's backups and snapshots stay as they are. Nothing changes in how volumes are backed up or restored.
+
+### CNPG and reboots
+
+CNPG instances stay on their own node. While a node reboots, its instance waits, and when the node is back it catches
+up from the primary's WAL. `rolling-reboot.yml` switches each primary back to strix afterwards, as CNPG can't prefer a
+node for the primary itself.
 
 The steps, and the order to do them in, are in #272.
 
@@ -72,6 +114,10 @@ volumes over the home upload, for redundancy most volumes don't use (see above).
 much of today's pinning is incidental. Most workloads that can move only move to grimhilde while strix is down, when
 nothing can reach them. And CNPG instances, which do move during a reboot, don't need to. That split would keep the
 tunnel in the path of most volumes for little benefit.
+
+**One replica with `strict-local` data locality.** It keeps reads and writes local, but the scheduler can't see where
+the replica is (see Context). A pod scheduled on the other node can't start until it's moved back. Zonal topology gives
+the same local replica and lets the scheduler place pods correctly.
 
 **Leave Longhorn for local volumes (k3s's local-path, or a snapshot-capable driver such as OpenEBS LocalPV or
 TopoLVM).** Local-path would be faster still and simpler, but it can't take snapshots. Backing up its volumes would
@@ -86,13 +132,20 @@ the iSCSI layer and the CPU reserved for its instance managers.
 second copy at home without slowing writes. But it's a large migration, failover would still be manual with two sites
 and no third to break a tie, and few of our volumes need it.
 
-**Pin each workload to strix with node selectors, without a taint.** That needs a change to every chart and app,
-including the self-deploying apps' repos, and anything that forgets lands on either node. The taint makes strix the
-default and grimhilde something each workload opts in to.
+**Pin what needs strix, without a taint.** Every public-facing workload and everything heavy on the API would need an
+affinity, including in the self-deploying apps' repos, and one that's forgotten can land at home and serve every
+request over the tunnel, with nothing failing to show it. Anything that moves to grimhilde while strix is drained
+stays there afterwards. The taint makes the home connection the exception, so forgetting means running on strix.
 
-**Make the taint `PreferNoSchedule`.** Workloads could then overflow to grimhilde when strix is full or drained. But a
-workload with a `strict-local` volume can't follow, and a workload without one gains nothing from running on
-grimhilde while strix is down. Once strix was back, nothing would move them back either.
+**Make the taint `PreferNoSchedule`.** Workloads could then overflow to grimhilde when strix is full or drained. Once
+strix was back, nothing would move them back, and a workload with a volume would stay at home for good.
+
+**Name the taint after a role (e.g. `remote`) instead of the location.** `location=gs` says what we're avoiding: the
+home internet connection. Workloads that must be at home tolerate and select the same key and value.
+
+**Pin every workload that belongs on strix explicitly, to record the intent.** Under the taint these pins do nothing,
+but would look as if they were doing the work, and would all need changing if the layout changed. Affinities on a
+node's role (`enablelb`, `control-plane`) are used where they say why a workload is there.
 
 ## Consequences
 
@@ -106,15 +159,20 @@ grimhilde while strix is down. Once strix was back, nothing would move them back
 - **Disk redundancy depends on the node.** strix's Longhorn disk is on RAID 1. grimhilde's metrics show one NVMe
   drive, so a disk failure there loses its volumes: the CNPG standbys (rebuilt from their primaries), and Home
   Assistant's config and the Matter server's data (restored from backup, if backed up).
+- **A volume's first placement is permanent.** Its pods always run in that zone afterwards, and if the zone has no
+  room, they wait rather than run elsewhere. Moving a volume to the other zone means cloning or restoring it.
+- **Moving existing volumes is the largest piece of work**, as each one has to be recreated to get topology.
 - **Rebooting strix is a planned outage of everything.** It nearly was already, as the API server and Traefik go
-  with it. Rebooting grimhilde affects only Home Assistant, the dead man's switch and the standbys.
-- **The scheduler doesn't know where a `strict-local` volume's replica is.** With the taint, only pods that tolerate
-  it can be scheduled on the wrong node. A pod that is can't attach its volume and stays `ContainerCreating` until
-  deleted, with no data lost. #272 checks whether Longhorn can prevent this.
+  with it. Rebooting grimhilde affects only Home Assistant, the dead man's switch, the standbys and whatever
+  stateless work is running there.
 - **After an unplanned failover a CNPG primary may be left on grimhilde**, with apps on strix reaching it over the
   tunnel until it's switched back. We'll need an alert for that.
 - **strix has less memory to spare,** about 45 GB requested out of 67, with less left for the page cache. Watch it,
-  and move things that can run anywhere to grimhilde if it gets tight.
+  and let more stateless workloads tolerate the taint if it gets tight.
 - **Some settings exist only because of the tunnel** (the 30 s replica timeout, checksums on new snapshots, the daily
   snapshot job, the drain policy, the reboot play's wait for healthy volumes). They're reviewed as part of #272.
-- **Adding a workload that must run at home** needs a toleration as well as the node selector, or it won't schedule.
+- **Adding a workload that must run at home** needs a toleration as well as the affinity, or it won't schedule.
+- **A third node needs only labels, not changes to workloads.** Another node in the datacentre would have no taint and
+  share strix's work, and zonal volumes could move between the two over the local network. A second ingress node gets
+  `enablelb`. Another node at home gets `location=gs` and the taint. A highly available control plane would mean
+  revisiting monitoring's affinity.
