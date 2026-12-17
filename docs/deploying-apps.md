@@ -108,7 +108,8 @@ standard label for the app a resource belongs to, including its database, object
 its own namespace, use the namespace's name: alerts without a `part_of` use their namespace instead, so the two then
 agree. Put the label on the database's pods too where the chart allows it (the CNPG `cluster` chart doesn't yet).
 
-kube-state-metrics exposes the pods' label as `label_app_kubernetes_io_part_of` on `kube_pod_labels`.
+Alerts carry it as `part_of`, from the `Probe`'s label, and otherwise their namespace. kube-state-metrics exposes the
+pods' label as `label_app_kubernetes_io_part_of` on `kube_pod_labels`.
 
 ## Resource requests
 

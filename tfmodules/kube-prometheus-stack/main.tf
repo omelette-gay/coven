@@ -131,6 +131,43 @@ locals {
       target_label  = "location"
       replacement   = "$1"
     }],
+    # part_of: the app an alert is about, for scoping chains to an app (docs/deploying-apps.md). Probes and metrics
+    # can carry it; Grafana's database alerts get it here, as they share the monitoring namespace with Loki and
+    # Prometheus. Otherwise it's the namespace, which is the app's name wherever a namespace holds one app
+    [
+      {
+        source_labels = ["namespace", "cnpg_cluster"]
+        separator     = ";"
+        regex         = "${var.namespace};${module.grafana_db.cluster_name}"
+        target_label  = "part_of"
+        replacement   = local.grafana_part_of
+      },
+      {
+        source_labels = ["part_of", "namespace"]
+        separator     = ";"
+        regex         = ";(.+)"
+        target_label  = "part_of"
+        replacement   = "$1"
+      },
+    ],
+    # family: the alert's name without Warning or Critical, so the severity ladder covers CNPG's pairs of alerts at
+    # two severities (such as CNPGClusterLowDiskSpaceWarning and CNPGClusterLowDiskSpaceCritical). Otherwise it's the
+    # alert's name
+    [
+      {
+        source_labels = ["alertname"]
+        regex         = "(CNPG.+)(Warning|Critical)"
+        target_label  = "family"
+        replacement   = "$1"
+      },
+      {
+        source_labels = ["family", "alertname"]
+        separator     = ";"
+        regex         = ";(.+)"
+        target_label  = "family"
+        replacement   = "$1"
+      },
+    ],
     flatten([
       for member in local.alert_chain_members : [
         for label, value in merge({ chain = member.chain }, member.cause ? { chain_role = "cause" } : {}) : {
