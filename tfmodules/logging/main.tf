@@ -121,7 +121,23 @@ resource "kubernetes_config_map_v1" "web_traffic_dashboard" {
   }
 }
 
-# Runs on every node, sending pods' logs, the systemd journal and Kubernetes events to Loki
+# Who or what changed things in the cluster, and denied requests, from the API server's audit log (see
+# roles/omelette.k3s-audit-log). Picked up by Grafana's dashboard sidecar like the one above.
+resource "kubernetes_config_map_v1" "kubernetes_audit_dashboard" {
+  metadata {
+    name      = "kubernetes-audit-dashboard"
+    namespace = var.namespace
+    labels = {
+      grafana_dashboard = "1"
+    }
+  }
+
+  data = {
+    "kubernetes-audit.json" = file("${path.module}/dashboards/kubernetes-audit.json")
+  }
+}
+
+# Runs on every node, sending pods' logs, the systemd journal, Kubernetes events and the API server's audit log to Loki
 resource "helm_release" "alloy" {
   name        = "alloy"
   namespace   = var.namespace

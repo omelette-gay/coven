@@ -123,6 +123,8 @@ Most incidents follow a change. Check:
 - For self-deployed apps, recent deploys in the app's own repo
 - Whether a node has recently rebooted or had OS updates (`uptime`, `dnf history` on the host)
 - Whether backup credentials have just been rotated (every 30 days by Terraform)
+- Who or what changed something in the cluster, in the Kubernetes API audit log (the "Kubernetes API audit" dashboard in
+  Grafana, or the queries under [Search logs](#5-search-logs))
 
 It's also worth searching the [incident log](./incidents/README.md) for the alert or symptom, in case it's happened
 before.
@@ -177,6 +179,7 @@ port-forward above (`logcli --addr=http://localhost:3100 query '<LogQL>'`). The 
 | Pod logs             | `namespace`, `pod`, `container`, `app`, `instance`, `component`, `node_name`, `job` (`<namespace>/<app>`) |
 | Host systemd journal | `service="systemd-journal"`, `unit`, `node_name`                                  |
 | Kubernetes events    | `job="loki.source.kubernetes_events"`, `namespace` (filter on `reason=` and `type=` in the line) |
+| Kubernetes API audit log | `job="kubernetes-audit"`, `node_name` (JSON: use `| json`, then `user_username`, `verb`, `objectRef_resource`, `objectRef_namespace`, `objectRef_name`, `responseStatus_code`) |
 
 Example queries:
 
@@ -189,7 +192,23 @@ Example queries:
 
 # warning events across the cluster
 {job="loki.source.kubernetes_events"} |= "type=Warning"
+
+# who changed things in a namespace in the last day, and what
+{job="kubernetes-audit"} | json | verb=~"create|update|patch|delete" | objectRef_namespace="keycloak"
+  | line_format "{{.user_username}} {{.verb}} {{.objectRef_resource}} {{.objectRef_name}} -> {{.responseStatus_code}}"
+
+# everything one user or service account did
+{job="kubernetes-audit"} | json | user_username="system:serviceaccount:cert-manager:cert-manager"
+
+# denied requests
+{job="kubernetes-audit"} | json | responseStatus_code=~"401|403"
 ```
+
+The audit log records who made each request, what to and the response code, but never the request body, and Secrets'
+and ConfigMaps' contents stay out of Loki. It leaves out reads by service accounts, nodes and control-plane
+components, events and leases, so a missing read doesn't mean it didn't happen; changes are always there. Policy:
+[`roles/omelette.k3s-audit-log/files/audit-policy.yaml`](../roles/omelette.k3s-audit-log/files/audit-policy.yaml). The
+log is also on strix, in `/var/log/kubernetes/audit/` (the last few hundred MB), if Loki is down.
 
 Kubernetes only keeps events for about an hour, so Loki is the place to look for events from earlier incidents.
 Note that journal logs are only picked up when they are less than 12 hours old, so if Alloy has been down for longer

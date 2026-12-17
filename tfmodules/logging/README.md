@@ -2,13 +2,18 @@
 
 Installs [Loki](https://grafana.com/oss/loki/) in single-binary mode, with its logs in a RustFS object store (the
 [object-store](../object-store/) module), and [Alloy](https://grafana.com/oss/alloy/) on every node, which sends pods'
-logs, the systemd journal and Kubernetes events to Loki. Adds Loki to Grafana as a data source (a ConfigMap Grafana's
-sidecar reads at startup; the `grafana_datasource_data` output lets the platform stack restart Grafana when it changes).
+logs, the systemd journal, Kubernetes events and the API server's audit log to Loki. Adds Loki to Grafana as a data
+source (a ConfigMap Grafana's sidecar reads at startup; the `grafana_datasource_data` output lets the platform stack restart Grafana when it changes).
 Called by the platform stack.
 
 Traefik's access logs get their own `log_type="access"` stream, with a `host` label for each site that matched a router.
 The "Web traffic" dashboard (`dashboards/web-traffic.json`, provisioned as a ConfigMap that Grafana's dashboard
 sidecar picks up without a restart) is built on them. To change it, edit it in Grafana and export the JSON back here.
+
+The API server's audit log (`/var/log/kubernetes/audit/audit.log` on the controller, written by k3s as set up in
+`roles/omelette.k3s-audit-log`) is `job="kubernetes-audit"`, one stream with its fields in the JSON line. The
+"Kubernetes API audit" dashboard (`dashboards/kubernetes-audit.json`, provisioned the same way as the web traffic one)
+shows changes by user and denied requests.
 
 Logs are kept for 12 weeks. Loki's volume isn't backed up, as losing logs is acceptable.
 

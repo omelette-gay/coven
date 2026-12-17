@@ -1,0 +1,28 @@
+---
+# Kubernetes API audit logging. The k3s config that turns it on is in the inventory (kube-apiserver-arg in
+# group_vars/k3s_controllers), and Alloy ships the log to Loki (tfmodules/logging). This puts the policy and the log
+# directory on the host, so it has to run before k3s starts with those args or the API server won't start.
+- name: Create the audit log directory
+  ansible.builtin.file:
+    path: /var/log/kubernetes/audit
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Create k3s's config directory, which doesn't exist before k3s's first install
+  ansible.builtin.file:
+    path: /etc/rancher/k3s
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the audit policy
+  ansible.builtin.copy:
+    src: audit-policy.yaml
+    dest: /etc/rancher/k3s/audit-policy.yaml
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart k3s systemd
