@@ -26,11 +26,32 @@ Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule
 chart.
 
 Alert chains are in [values/chains/](./values/chains/), one file per chain, named after it. Each lists the chain's
-`causes`, the alerts `grouped` into the same Discord message, and the alerts it `inhibits` while a cause fires, each
-set with the labels that must match (`scope`) or none. `main.tf` turns them into alert relabelling, which adds `chain`
-and `chain_role` (and `location`, from the node name) as Prometheus sends alerts, and into inhibit rules after the
-severity ladder in `values/alertmanager.yaml.tftpl`. `promtool` tests and the `ALERTS` series don't see the added
-labels. To add a chain, add a file.
+`causes`, the alerts `grouped` with them in Discord, and the alerts it `inhibits` while a cause fires, each set with
+the labels that must match (`scope`) or none. An entry in `causes` or `grouped` is an alert name, or
+`{ alert: <name>, labels: { <label>: <value> } }` to take that alert only where it has those labels. An alert can only
+be in one chain's `causes` or `grouped`, and the plan fails if it's in two. `main.tf` turns the files into alert
+relabelling, which adds `chain` and `chain_role` (and `location`, from the node name) as Prometheus sends alerts, and
+into inhibit rules after the severity ladder in `values/alertmanager.yaml.tftpl`. To add a chain, add a file. A chain
+only inhibits alerts that repeat its cause, never one that something is down for users (unless the cause already means
+it is) or that needs a human: see [ADR 014](../../docs/adr/014-group-and-inhibit-knock-on-alerts-through-alert-chains.md).
+
+`promtool` tests and Prometheus's `ALERTS` series don't see the labels relabelling adds, so check a chain in the
+testlab's Alertmanager with synthetic alerts. Port-forward it (`kubectl -n monitoring port-forward
+svc/kube-prometheus-kube-prome-alertmanager 9093`), post alerts with the labels Prometheus would send, including
+`chain` and `chain_role` for the chain's own alerts, then see which are suppressed and how they're grouped:
+
+```shell
+now=$(date -u +%Y-%m-%dT%H:%M:%SZ); end=$(date -u -d '+5 min' +%Y-%m-%dT%H:%M:%SZ)
+curl -s -XPOST -H 'Content-Type: application/json' http://localhost:9093/api/v2/alerts -d '[
+  {"labels": {"alertname": "NodeCordoned", "chain": "node-maintenance", "chain_role": "cause", "node": "a.gs.example", "severity": "info", "test": "chain"}, "startsAt": "'$now'", "endsAt": "'$end'"},
+  {"labels": {"alertname": "KubeNodeNotReady", "node": "a.gs.example", "severity": "warning", "test": "chain"}, "startsAt": "'$now'", "endsAt": "'$end'"}
+]'
+curl -s 'http://localhost:9093/api/v2/alerts?filter=test="chain"' | jq '.[] | {alert: .labels.alertname, state: .status.state}'
+curl -s 'http://localhost:9093/api/v2/alerts/groups?filter=test="chain"' | jq '.[] | {labels, alerts: [.alerts[].labels.alertname]}'
+```
+
+The testlab has no Discord `AlertmanagerConfig`, so the chain route isn't there: inhibition can be checked as it is,
+but grouping needs a temporary copy of the route with a receiver that sends nowhere. They expire at `endsAt`.
 
 [tests/](./tests/) has `promtool` unit tests for the rules whose thresholds were chosen from real data, one file per
 rule file. Run them from the repo root before changing those rules (CI doesn't run them):

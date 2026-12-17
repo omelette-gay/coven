@@ -458,7 +458,8 @@ These are worth knowing about as they can explain alerts and restarts:
 - **OS updates** are applied automatically by `dnf-automatic`. Nodes are not rebooted automatically; when one needs
   rebooting, `NodeNeedsRestarting` fires and a human runs [plays/rolling-reboot.yml](../plays/rolling-reboot.yml)
   (which switches over CNPG primaries, drains, reboots and uncordons each node in turn, then moves CNPG replicas off
-  their primary's node).
+  their primary's node). While a node is cordoned, `NodeCordoned` holds back the alerts the reboot sets off (see
+  [diagnosing-issues.md](./diagnosing-issues.md#nodecordoned)).
 - **Longhorn backups** of labelled volumes run at 07:30 and 19:30 UTC, keeping 14.
 - **Longhorn snapshots** of every volume that has no recurring job of its own (Longhorn's `default` group) are
   taken by the `daily-snapshot` job at 03:00 UTC, keeping 2. This is so that replica rebuilds after a node reboot
