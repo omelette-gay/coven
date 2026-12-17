@@ -73,3 +73,4 @@ What we gain, what we give up, and what we'll need to watch for.
 | [010](./010-run-grists-full-edition-with-a-gvisor-formula-sandbox.md) | Run Grist's full edition for its MCP server, with formulas sandboxed by gVisor | Accepted |
 | [011](./011-watch-alerting-with-our-own-dead-mans-switch-on-grimhilde.md) | Watch alerting with our own dead man's switch, this-is-fine, on grimhilde | Accepted |
 | [012](./012-scrape-k3s-shared-metrics-once.md) | Scrape k3s shared metrics once instead of five times | Accepted |
+| [014](./014-group-and-inhibit-knock-on-alerts-through-alert-chains.md) | Group and inhibit knock-on alerts through alert chains, never inhibiting alerts that something is down for users | Accepted |

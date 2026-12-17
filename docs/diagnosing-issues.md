@@ -744,6 +744,7 @@ off. It never inhibits an alert that something is down for users, such as `HttpP
 means that thing is down (every site is down when Traefik is), or one that needs a human, such as `VaultIsSealed`: a
 missed alert is worse than a noisy outage. Where an inhibited alert can be scoped to the cause (by `location` or
 `node`), it is. Unscoped ones are held back for the whole cluster while the cause fires, however long that is.
+[ADR 014](./adr/014-group-and-inhibit-knock-on-alerts-through-alert-chains.md) says why.
 
 Inhibition only applies while the cause is firing. A knock-on that fired before the cause, such as an alert on a node
 that went down a minute earlier, may already have been sent. An inhibited alert can still inhibit others: during a
