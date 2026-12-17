@@ -108,8 +108,11 @@ standard label for the app a resource belongs to, including its database, object
 its own namespace, use the namespace's name: alerts without a `part_of` use their namespace instead, so the two then
 agree. Put the label on the database's pods too where the chart allows it (the CNPG `cluster` chart doesn't yet).
 
-Alerts carry it as `part_of`, from the `Probe`'s label, and otherwise their namespace. kube-state-metrics exposes the
-pods' label as `label_app_kubernetes_io_part_of` on `kube_pod_labels`.
+Alerts carry it as `part_of`, from the `Probe`'s label, and otherwise their namespace. The
+[`database-down` chain](./diagnosing-issues.md#inhibited-alerts) uses it to hold back an app's probe failures while its
+database is down. Database alerts only have their namespace, so in a namespace that holds several apps, such as
+`pling-org-uk`, they hold nothing back, as long as each app's `Probe` has its own `part_of`. kube-state-metrics
+exposes the pods' label as `label_app_kubernetes_io_part_of` on `kube_pod_labels`.
 
 ## Resource requests
 
