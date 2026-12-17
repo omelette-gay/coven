@@ -1,0 +1,39 @@
+rule_files:
+  - ../values/alerts/traefik.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # Traefik's scrape fails from 5m, then its pod goes away altogether, so up has no series once the last sample goes
+  # stale (from about 13m). It fires a minute after the first failure, before the probes (2 minutes), and stays firing
+  # with no series at all
+  - interval: 30s
+    input_series:
+      - series: 'up{job="traefik", namespace="kube-system", pod="traefik-a"}'
+        values: '1x9 0x5 _x20'
+    alert_rule_test:
+      - eval_time: 5m30s
+        alertname: TraefikDown
+        exp_alerts: []
+      - eval_time: 6m
+        alertname: TraefikDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Traefik is down, so every site is
+              description: >-
+                Prometheus can't scrape Traefik, which every site and probe goes through, so they're all
+                unreachable. Probe failures are held back until it's back.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#traefikdown
+      - eval_time: 14m
+        alertname: TraefikDown
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: Traefik is down, so every site is
+              description: >-
+                Prometheus can't scrape Traefik, which every site and probe goes through, so they're all
+                unreachable. Probe failures are held back until it's back.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#traefikdown

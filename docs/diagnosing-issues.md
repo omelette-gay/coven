@@ -250,7 +250,9 @@ From strix, you can check the tunnel to the home network with `ping 192.168.178.
 
 Vault has restarted (e.g. the pod was rescheduled, the node rebooted, or a Terraform change to its config) and needs
 unsealing with the offline keys. While it's sealed, External Secrets can't sync, Terraform can't run,
-and `./login.sh` won't work - so expect `ExternalSecretSyncError` alongside it.
+and `./login.sh` won't work. The `vault-sealed` chain holds back `ExternalSecretSyncError` everywhere, and Vault's own
+probe and not-ready alerts, until it's unsealed. Any still firing then are sent: External Secrets only retries on its
+own schedule, so some may arrive after Vault is unsealed and clear by themselves.
 
 **This needs a human.** For reference, the procedure is: if Vault's config was changed, restart it first with
 `kubectl -n vault delete pod vault-0` (otherwise it'll break itself in the middle of a run), then unseal with
@@ -460,7 +462,8 @@ kubectl get secretstore -A
 kubectl -n external-secrets logs deploy/external-secrets
 ```
 
-Usually Vault is sealed, the Vault role/policy for that namespace is missing, or the secret doesn't exist in Vault.
+Usually Vault is sealed (in which case `VaultIsSealed` holds these back), the Vault role/policy for that namespace is
+missing, or the secret doesn't exist in Vault.
 The roles are created by the `vault-k8s-secret` Terraform module.
 
 ### `PodSecurityAdmissionDenied` / `AdmissionPolicyDenied`
@@ -509,6 +512,24 @@ A blackbox exporter `Probe` failed for the URL in the `instance` label. Work alo
 3. Does Traefik have a router for the host (Traefik dashboard)? Are there errors there?
 4. Is the backing Service's endpoints list empty (`kubectl -n <ns> get endpoints`)? Are the pods ready?
 5. What do the app's logs say? If the pods are on grimhilde, is the tunnel up?
+
+While `TraefikDown` fires, probe failures are [inhibited](#inhibited-alerts): every probe goes through Traefik.
+
+### `TraefikDown`
+
+Prometheus can't scrape Traefik, or there's no Traefik pod at all. Every site and probe goes through the one Traefik
+on strix, so everything public is unreachable, and the `ingress-down` chain holds back `HttpProbeFailed` until it's
+back. Probe failures still firing then are sent, so a site that stays down afterwards still shows up.
+
+```shell
+kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik -o wide
+kubectl describe pod -n kube-system -l app.kubernetes.io/name=traefik
+kubectl logs -n kube-system -l app.kubernetes.io/name=traefik --tail=100
+```
+
+k3s deploys Traefik from its bundled Helm chart, with our settings in a `HelmChartConfig`. A failed install shows in the
+`helm-install-traefik` job's logs in `kube-system`. If the pod is running but Prometheus can't scrape it, check the
+`traefik` ServiceMonitor's target in Prometheus (Status → Targets).
 
 ### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`
 
@@ -628,9 +649,25 @@ Until archiving works, WAL builds up on the primary's volume (about 2.3 GB a day
 file every 5 minutes), and Postgres stops when the volume is full. See the
 [2026-11-22 incident](./incidents/2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md).
 
+### `LokiDown`
+
+Prometheus can't scrape Loki (`loki-0` in `monitoring`), so logs aren't being stored. Alloy keeps retrying, and
+`AlloyDroppingLogs` fires if it gives up. These, Loki's RustFS drive timeouts, `LokiFlushFailing` and Loki's own
+request alerts are grouped as the `logging-pipeline` chain, causes first. Nothing in it is inhibited, as each says
+something is broken.
+
+```shell
+kubectl get pods -n monitoring -l app.kubernetes.io/name=loki -o wide
+kubectl describe pod -n monitoring loki-0
+kubectl logs -n monitoring loki-0 --previous --tail=100
+```
+
+A Loki that starts but can't reach its store fails differently: see the next section.
+
 ### RustFS and Loki storage alerts
 
-`RustfsScannerFailuresDetected`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Each app with object storage has its own
+`RustfsScannerFailuresDetected`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Loki's drive timeouts and flush failures
+are part of the `logging-pipeline` chain (see [`LokiDown`](#lokidown)), so they arrive together. Each app with object storage has its own
 RustFS (`<app>-rustfs` in the app's namespace; Loki's is `loki-rustfs` in `monitoring`), with one Longhorn volume.
 `service_name` in the alert says which.
 

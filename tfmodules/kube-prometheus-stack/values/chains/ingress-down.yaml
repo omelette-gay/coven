@@ -1,0 +1,4 @@
+# Traefik is down. Every site and probe goes through it, so every probe failing only says that again
+causes: [TraefikDown]
+inhibits:
+  - alerts: [HttpProbeFailed]
