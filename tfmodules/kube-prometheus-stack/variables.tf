@@ -92,6 +92,17 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
+variable "postgresql_tolerations" {
+  description = "Tolerations for the database's instances (see the postgres-cluster module). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}
+
 variable "postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances for Grafana's database. Keep it at 2 or more on coven, as the cluster chart's alerts expect a standby. The single-node testlab can use 1"
   type        = number

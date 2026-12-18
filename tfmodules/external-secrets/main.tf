@@ -37,6 +37,8 @@ resource "helm_release" "external_secrets" {
   values = [yamlencode({
     serviceMonitor = { enabled = true }
     resources      = { requests = { cpu = "10m", memory = "128Mi" } }
+    # The operator, webhook and certificate controller all take these
+    global = { tolerations = var.tolerations }
     webhook = {
       serviceMonitor = { enabled = true }
       resources      = { requests = { cpu = "10m", memory = "80Mi" } }

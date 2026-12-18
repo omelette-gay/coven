@@ -72,6 +72,7 @@ resource "helm_release" "this_is_fine" {
     # Sized from observed usage, about 26Mi
     resources    = { requests = { cpu = "5m", memory = "32Mi" } }
     nodeSelector = var.required_node_labels
+    tolerations  = var.tolerations
   })]
 
   # The pod can't start until External Secrets has created the token's Secret

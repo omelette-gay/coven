@@ -1,6 +1,8 @@
 module "longhorn" {
   source = "../longhorn"
 
+  tolerations = var.location_tolerations
+
   backup_bucket = var.backup_bucket
 
   monitoring_namespace         = kubernetes_namespace_v1.monitoring.metadata[0].name

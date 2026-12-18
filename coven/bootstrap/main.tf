@@ -106,5 +106,9 @@ module "bootstrap" {
   # Keycloak's and Grafana's databases serve from strix, with the apps using them (ADR 013)
   postgresql_preferred_zone = "xdc"
 
+  # grimhilde's taint, which keeps everything that doesn't need the home network on strix (ADR 013). Keep this the
+  # same as in ../platform/main.tf and ../apps/main.tf
+  location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
+
   keycloak_bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 }

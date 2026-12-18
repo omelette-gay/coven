@@ -22,3 +22,14 @@ variable "letsencrypt_server" {
     error_message = "letsencrypt_server must start with https://."
   }
 }
+
+variable "tolerations" {
+  description = "Tolerations for every cert-manager component, so they can run on tainted nodes (see ADR 013). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

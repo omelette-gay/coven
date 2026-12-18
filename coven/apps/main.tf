@@ -107,6 +107,10 @@ locals {
   # The zone CNPG databases' primaries serve from, with the apps using them on strix (ADR 013)
   postgresql_preferred_zone = "xdc"
 
+  # grimhilde's taint (ADR 013), for the databases and Trivy's scan jobs. Keep this the same as in
+  # ../bootstrap/main.tf
+  location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
+
   # Outbound mail, installed by the platform stack
   smtp_host = "mail.mail.svc.cluster.local"
   smtp_port = 587

@@ -120,6 +120,7 @@ module "db" {
   postgresql_major = local.postgresql_major
   instances        = var.postgresql_instances
   preferred_zone   = var.postgresql_preferred_zone
+  tolerations      = var.postgresql_tolerations
   memory_request   = "160Mi"
   storage_size     = var.postgresql_storage_size
 

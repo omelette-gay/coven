@@ -9,3 +9,13 @@ bucket, so it only takes local snapshots.
 
 k3s's own local-path storage class is disabled in the Ansible inventory (`disable: [local-storage]`), so Longhorn's is
 the only one.
+
+## Tolerations
+
+`tolerations` lets Longhorn run on tainted nodes (see
+[ADR 013](../../docs/adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). The chart's components (the
+managers, UI and driver deployer) get them on the next apply. The components Longhorn runs itself (the CSI driver,
+engine images and instance managers) get them through the `taint-toleration` setting, which Longhorn only applies
+while no volume is attached: until then the setting shows `applied: false`, and Longhorn applies it within a minute of
+the last volume detaching. Changing the tolerations on coven means a window with every workload that has a volume
+stopped.

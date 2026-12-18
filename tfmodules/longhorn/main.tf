@@ -51,7 +51,11 @@ resource "helm_release" "longhorn" {
       snapshotDataIntegrity                                    = "fast-check"
       snapshotDataIntegrityImmediateCheckAfterSnapshotCreation = true
       fastReplicaRebuildEnabled                                = true
+      # For the components Longhorn manages itself: the CSI driver, engine images and instance managers
+      taintToleration = join(";", [for t in var.tolerations : "${t.key}${t.value == null ? "" : "=${t.value}"}:${t.effect}"])
     }
+    # For the components the chart deploys: the managers, the UI and the driver deployer
+    global = { tolerations = var.tolerations }
     # with no backup bucket (the testlab), volumes aren't backed up off-site
     defaultBackupStore = var.backup_bucket == null ? {} : {
       backupTarget                 = "s3://${var.backup_bucket}@europe-west2/"
