@@ -99,9 +99,9 @@ module "bootstrap" {
   backup_bucket                     = local.backup_bucket
   keycloak_bootstrap_admin_username = var.keycloak_bootstrap_admin_username
 
-  # Keep monitoring on strix's side of the WireGuard link, which wins when the link breaks: strix runs the only k3s
-  # server and Traefik, so the cluster is down without it anyway. Keep this the same as in ../platform/main.tf.
-  observability_node_labels = { "coven.omelette.gay/location" = "xdc" }
+  # Keep monitoring on the control plane, which it talks to constantly, and so on strix's side of the WireGuard link
+  # when it breaks: the cluster is down without strix anyway (ADR 013). Keep this the same as in ../platform/main.tf.
+  observability_node_labels = { "node-role.kubernetes.io/control-plane" = "true" }
 
   # Keycloak's and Grafana's databases serve from strix, with the apps using them (ADR 013)
   postgresql_preferred_zone = "xdc"
