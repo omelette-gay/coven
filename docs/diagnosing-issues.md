@@ -359,6 +359,22 @@ volume with a lot of churn since its last snapshot can take a while. Rebuilding 
 home internet upload speed (about 109 Mbps), as the data comes from grimhilde. Restoring from backup is covered in
 [backups and recovery](./backups-and-recovery.md), and needs a human.
 
+### `LonghornVolumeNotAttached`
+
+A pod has been waiting more than 10 minutes for a Longhorn volume that isn't attached. Volumes have one replica
+([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so a volume can only attach on
+the node its replica is on: if that node is down or cordoned, the pod waits until it's back. It's held back while a
+node is cordoned or unreachable (see the alert chains). Otherwise, find out why it isn't attaching:
+
+```shell
+kubectl -n <namespace> describe pod <pod>      # FailedAttachVolume or FailedScheduling events
+kubectl -n longhorn-system get volumes.longhorn.io <volume> -o yaml   # status.conditions
+kubectl -n longhorn-system get replicas.longhorn.io -l longhornvolume=<volume> -o wide
+```
+
+A pod that can't be scheduled (for example, its PV's node affinity points at a zone it isn't allowed in) also shows
+here, as its volume never attaches.
+
 ### `LonghornNodeStorageWarning` / `LonghornDiskStorageWarning`
 
 Disk usage is over 70%. Longhorn is configured to allow over-provisioning, so volumes may have been created that
