@@ -207,6 +207,14 @@
       "groupName": "mariadb-operator"
     },
     {
+      "description": "CoreDNS's chart and image, which roles/omelette.coredns pins separately because the chart's default image lags CoreDNS's releases. Every cluster lookup goes through it, so updates come in their own pull request, as soon as they pass the minimum release age (see ADR 015)",
+      "matchPackageNames": [
+        "ghcr.io/coredns/charts/coredns",
+        "coredns/coredns"
+      ],
+      "groupName": "CoreDNS"
+    },
+    {
       "description": "The Prometheus Operator's CRDs must never be older than kube-prometheus-stack, and both take a major release when the operator's minor version changes, so their major updates come in one pull request. Minor and patch updates go in the weekly Platform bundle together",
       "matchDatasources": [
         "helm"

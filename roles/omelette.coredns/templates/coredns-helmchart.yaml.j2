@@ -11,27 +11,21 @@ spec:
   # Run the install job on the host network, so it pulls the chart using the host's DNS. Without this, it would wait
   # for the cluster DNS it's installing.
   bootstrap: true
-  # Adopt the objects k3s's packaged CoreDNS deployed, rather than failing because they exist
-  takeOwnership: true
   valuesContent: |-
     image:
       repository: coredns/coredns
       tag: "{{ coredns_image_tag }}"
 
-    # The same names, selectors and cluster IP as k3s's CoreDNS, so the chart adopts its objects in place. A
+    # The same Deployment selector, Service name and cluster IP as k3s's CoreDNS, whose objects the chart adopted. A
     # Deployment's selector can't be changed, and the kubelets are configured with the Service's IP.
     deployment:
       selector:
         matchLabels:
           k8s-app: kube-dns
     k8sAppLabelOverride: kube-dns
-    clusterRole:
-      nameOverride: system:coredns
     service:
       name: kube-dns
       clusterIP: 10.43.0.10
-      selector:
-        k8s-app: kube-dns
       # Each location's lookups go to its own replica, so they keep working when the WireGuard link is down
       trafficDistribution: PreferSameZone
 
@@ -43,6 +37,10 @@ spec:
         labelSelector:
           matchLabels:
             k8s-app: kube-dns
+        # Only count pods from the same rollout. Otherwise the old pods still count while they're replaced, and both
+        # new ones can end up in the same location
+        matchLabelKeys:
+          - pod-template-hash
     tolerations:
       - key: CriticalAddonsOnly
         operator: Exists
