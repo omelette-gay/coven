@@ -36,6 +36,12 @@ variable "keycloak_secret_revision" {
   }
 }
 
+variable "postgresql_preferred_zone" {
+  description = "Zone the database's primary should normally be in (see the postgres-cluster module), or null for none"
+  type        = string
+  default     = null
+}
+
 variable "postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances"
   type        = number

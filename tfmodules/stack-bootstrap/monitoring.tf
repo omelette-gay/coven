@@ -42,8 +42,9 @@ module "kube_prometheus_stack" {
   smtp_port          = var.smtp_port
   host_aliases       = var.host_aliases
 
-  postgresql_instances = var.grafana_postgresql_instances
-  backup_bucket        = var.backup_bucket
+  postgresql_instances      = var.grafana_postgresql_instances
+  postgresql_preferred_zone = var.postgresql_preferred_zone
+  backup_bucket             = var.backup_bucket
 
   prometheus_memory_request = var.memory_requests.prometheus
   grafana_memory_request    = var.memory_requests.grafana

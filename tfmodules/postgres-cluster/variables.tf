@@ -25,6 +25,12 @@ variable "postgresql_major" {
   type        = string
 }
 
+variable "preferred_zone" {
+  description = "Zone (topology.kubernetes.io/zone) the primary should normally be in, set as the coven.omelette.gay/preferred-zone label on the Cluster. The reboot play switches the primary back to it, and an alert fires when it's elsewhere (ADR 013). Null for no label"
+  type        = string
+  default     = null
+}
+
 variable "instances" {
   description = "Number of Postgres instances: one primary and the rest standbys"
   type        = number

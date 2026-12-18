@@ -103,5 +103,8 @@ module "bootstrap" {
   # server and Traefik, so the cluster is down without it anyway. Keep this the same as in ../platform/main.tf.
   observability_node_labels = { "coven.omelette.gay/location" = "xdc" }
 
+  # Keycloak's and Grafana's databases serve from strix, with the apps using them (ADR 013)
+  postgresql_preferred_zone = "xdc"
+
   keycloak_bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 }

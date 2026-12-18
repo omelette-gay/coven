@@ -91,9 +91,9 @@ with a volume does, apart from the CNPG instances. Check what each chart's toler
 it: some apply one setting to several components, which may include one with a volume. Longhorn's components tolerate
 the taint (through the chart and the `taintToleration` setting) before it's applied.
 
-Apps no longer need a `required` affinity to their database's primary: with the primaries on strix (see below) the
-taint already keeps them together. Where an app has one, it becomes `preferred`, so an app restarted while its primary
-is elsewhere still starts.
+Apps no longer need an affinity to their database's primary: with the primaries on strix (see below) the taint already
+keeps them together, and an app that can only run on strix gains nothing from one. Where an app has one, it's removed
+when grimhilde is tainted, so an app restarted while its primary is elsewhere still starts.
 
 ### Volumes
 
@@ -113,10 +113,10 @@ is elsewhere still starts.
 
 ### CNPG and reboots
 
-- **Each CNPG cluster has a home zone** for its primary, set as a label on the cluster: `gs` for Home Assistant's
+- **Each CNPG cluster has a preferred zone** for its primary, set as a label on the cluster: `gs` for Home Assistant's
   database, so its primary stays next to Home Assistant, and `xdc` for the rest. CNPG can't prefer a node for the
-  primary itself, so the reboot play switches primaries back to their home zone, and an alert fires when a primary is
-  elsewhere.
+  primary itself, so the reboot play switches primaries back to their preferred zone, and an alert fires when a primary
+  is elsewhere.
 - **CNPG instances stay on their own node.** While a node reboots, its instance waits, and when the node is back it
   catches up from the primary's WAL.
 - **The kubelet shuts pods down gracefully when a node shuts down** (`shutdownGracePeriodByPodPriority`), stopping
@@ -200,15 +200,15 @@ either way, and draining means switching each primary away and back.
   (only mail not yet sent), and caches (Grist's Valkey, Trivy's server). With one replica, a disk failure loses them.
   The MariaDB databases are backed up by their operator, not by Longhorn, and Minecraft's world by its own backups.
 - **grimhilde has no disk redundancy.** A disk failure there loses its volumes: the CNPG standbys (rebuilt from their
-  primaries), Home Assistant's database (its primary, with a copy in its strix instance and CNPG's backups), and Home
-  Assistant's config and the Matter server's data (restored from their nightly backups).
+  primaries), Home Assistant's database (its primary, whose only other copy is its strix instance, as it has no CNPG
+  backups), and Home Assistant's config and the Matter server's data (restored from their nightly backups).
 - **A new volume's first placement is permanent.** Its pods always run in that zone afterwards, and if the zone has no
   room, they wait rather than run elsewhere. Moving a volume to the other zone means cloning or restoring it.
 - **Rebooting strix is a planned outage of everything.** It nearly was already, as the API server and Traefik go
   with it. Rebooting grimhilde affects only Home Assistant, the dead man's switch, the standbys and whatever
   stateless work is running there.
-- **After an unplanned failover a CNPG primary may be left outside its home zone**, with its apps reaching it over the
-  tunnel until it's switched back. The alert covers this.
+- **After an unplanned failover a CNPG primary may be left outside its preferred zone**, with its apps reaching it over
+  the tunnel until it's switched back. The alert covers this.
 - **strix has less memory to spare,** about 45 GB requested out of 67, with less left for the page cache. Watch it,
   and let more stateless workloads tolerate the taint if it gets tight.
 - **Some settings exist only because of the tunnel** (the 30 s replica timeout, checksums on new snapshots, the drain

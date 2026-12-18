@@ -14,4 +14,5 @@ module "vikunja" {
   # Must be set on first deploy: adding it later moves attachments to a new, empty volume
   longhorn_recurring_job_name = local.longhorn_backup_job_name
   backup_bucket               = local.backup_bucket
+  postgresql_preferred_zone   = local.postgresql_preferred_zone
 }

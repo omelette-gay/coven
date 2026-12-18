@@ -14,7 +14,8 @@
 #   }
 #
 #   # The testlab has a single node, so a standby wouldn't add anything
-#   postgresql_instances = 1
+#   postgresql_instances      = 1
+#   postgresql_preferred_zone = "testlab"
 #
 #   # Cluster DNS can't resolve the testlab's Keycloak, and its certificate is from Vault's CA, which the ingress
 #   # certificate's Secret carries in ca.crt

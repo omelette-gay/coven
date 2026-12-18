@@ -86,6 +86,12 @@ variable "required_node_labels" {
   nullable    = false
 }
 
+variable "postgresql_preferred_zone" {
+  description = "Zone Grafana's database's primary should normally be in (see the postgres-cluster module), or null for none"
+  type        = string
+  default     = null
+}
+
 variable "postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances for Grafana's database. Keep it at 2 or more on coven, as the cluster chart's alerts expect a standby. The single-node testlab can use 1"
   type        = number

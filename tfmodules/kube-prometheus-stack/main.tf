@@ -243,6 +243,7 @@ module "grafana_db" {
   database         = "grafana"
   postgresql_major = local.grafana_postgresql_major
   instances        = var.postgresql_instances
+  preferred_zone   = var.postgresql_preferred_zone
   cpu_request      = "10m"
   memory_request   = "128Mi"
 
