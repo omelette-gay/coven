@@ -9,6 +9,7 @@
     - omelette.k3s-backup
     - role: omelette.k3s-audit-log
       when: "'k3s_controllers' in group_names"
+    - omelette.k3s-node-shutdown
     - role: omelette.coredns
       when: "'k3s_controllers' in group_names"
       vars:

@@ -54,6 +54,8 @@ Everything runs against the nodes themselves, as root:
   textfile exporter for handshake metrics
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
+- `omelette.k3s-node-shutdown` - has the kubelet stop pods in priority order when the node shuts down, Longhorn's
+  after the pods using its volumes (see [ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md))
 - `xanmanning.k3s` - installs and configures k3s, at the version pinned in `plays/configure-hosts.yml`
 - `omelette.storage` - iSCSI tools needed by Longhorn
 

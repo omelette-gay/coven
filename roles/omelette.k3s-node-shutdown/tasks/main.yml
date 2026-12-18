@@ -1,0 +1,20 @@
+---
+# Graceful node shutdown for the kubelet. k3s passes kubelet.conf.d to the kubelet as --config-dir, so a
+# KubeletConfiguration file there sets options that have no flag. It has to run before xanmanning.k3s, whose handler
+# restarts k3s to pick it up.
+- name: Create the kubelet's config directory, which doesn't exist before k3s's first start
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install the kubelet's graceful shutdown config
+  ansible.builtin.copy:
+    src: 99-graceful-shutdown.conf
+    dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/99-graceful-shutdown.conf
+    owner: root
+    group: root
+    mode: "0600"
+  notify: Restart k3s systemd
