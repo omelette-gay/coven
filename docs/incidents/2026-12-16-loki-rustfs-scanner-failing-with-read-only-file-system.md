@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Ongoing (the fix was deployed on 2026-12-16 and is being verified) |
+| **Status** | Ongoing. The read-only fault was fixed on 2026-12-16, but the scanner still never completes a cycle ([#294](https://github.com/omelette-gay/coven/issues/294)) |
 | **Detected** | 2026-12-16 (time not recorded), by Chris while reviewing alerts for [#229](https://github.com/omelette-gay/coven/issues/229). No alert fired |
 | **Impact started** | Unknown. The earliest error in Loki is 2026-11-30 00:42 UTC, but RustFS only logged to stdout from 2026-11-27, so it could be earlier |
 | **Resolved** | Not yet |
@@ -20,8 +20,13 @@ gives it no writable `/tmp`, so the spool fails. Only Loki's checkpoint is big e
 the other stores). RustFS already knows about this ([rustfs/rustfs#9672](https://github.com/rustfs/rustfs/issues/9672)),
 and fixed the chart on `main` ([#9687](https://github.com/rustfs/rustfs/pull/9687)), but no released chart has the fix
 yet. We gave every RustFS pod an `emptyDir` at `/tmp` ([#269](https://github.com/omelette-gay/coven/pull/269)), which
-fixed it on a copy of the volume and then on the live store (deployed 2026-12-16 15:12). The first full sweep of the
-bucket hasn't finished, so the incident stays open until it does.
+fixed it on a copy of the volume and then on the live store (deployed 2026-12-16 15:12).
+
+That fixed the failures, but the scanner still doesn't do its job: every cycle now stops at the scanner's 30-minute
+time limit, about an eighth of the way through `loki-chunks`, and the next starts again from the beginning. No cycle
+has completed since the fix, so the bucket is never fully scanned. A cycle that stops at the limit isn't a failure, so
+nothing alerted on this either. The incident stays open until a cycle completes
+([#294](https://github.com/omelette-gay/coven/issues/294)).
 
 While checking the impact we also found a separate fault: after a reboot of strix on 2026-12-11, the same volume was
 slow for five hours and Loki couldn't write to it. No logs were lost, and the cause isn't known
@@ -30,8 +35,9 @@ slow for five hours and Loki couldn't write to it. No logs were lost, and the ca
 ## Impact
 
 - **The scanner can't persist usage data for `loki-chunks`.** `rustfs_scanner_bucket_failure_debt` has been 1 for that
-  bucket. We haven't established whether this affects anything beyond usage statistics (such as lifecycle, healing or
-  capacity reporting). Chunk reads and writes aren't affected.
+  bucket, and still is after the fix, as no cycle has completed since. We haven't established whether this affects
+  anything beyond usage statistics (such as lifecycle, healing or capacity reporting). Chunk reads and writes aren't
+  affected.
 - **Loki is writing chunks normally now.** In the hour before 2026-12-16 11:40 UTC it flushed 1,283 chunks, and every
   S3 `PutObject` to RustFS returned 200.
 - **Loki's writes to RustFS failed for about five hours on 2026-12-11**, after strix was rebooted. See
@@ -78,6 +84,7 @@ slow for five hours and Loki couldn't write to it. No logs were lost, and the ca
 | 2026-12-16 14:29 | RustFS 1.0.7 on a fresh clone with an `emptyDir` at `/tmp`: the cache loads and is rewritten, and the scanner stops failing |
 | 2026-12-16 15:09 | [#269](https://github.com/omelette-gay/coven/pull/269) merges. The `loki-rustfs` pod is recreated at 15:12 with a `/tmp` volume, and shows no "Read-only file system" errors and 0 failed cycles in its first minutes |
 | 2026-12-16 16:39 | 87 minutes after the restart: the scanner is on cycle 32354 (it was stuck on 32352), with 0 failed cycles in the last hour and no read-only errors. `rustfs_scanner_bucket_failure_debt` is reported again, at 1, because the first full sweep of `loki-chunks` hasn't finished. The disk is occasionally slow (2 drive timeouts in the hour), which interrupted the scan three times |
+| 2026-12-18 | The read-only fault is confirmed fixed: no failed cycles in the last day, no "Read-only file system" lines in 24 hours and no flush failures. But no cycle has completed since the restart: every one stops at the 30-minute limit (`reason="runtime"`) after about 46,000–53,000 of roughly 422,000 folders, and the failure debt is still 1. [#293](https://github.com/omelette-gay/coven/pull/293) adds `RustfsScannerNotCompleting` for this, and [#294](https://github.com/omelette-gay/coven/issues/294) tracks the fix |
 
 ## What happened on 2026-12-11
 
@@ -246,40 +253,46 @@ What didn't work, and why:
    `extraVolumes` and `extraVolumeMounts` in `tfmodules/object-store/main.tf`
    ([#269](https://github.com/omelette-gay/coven/pull/269)). It wasn't tried in the testlab first. The same change was
    validated on a clone of Loki's volume. It restarted each RustFS pod.
-2. **Still to do: check it's fixed on `loki-rustfs`.** See [Verifying the fix](#verifying-the-fix).
-3. Once a stable chart release includes [#9687](https://github.com/rustfs/rustfs/pull/9687), remove our volume
+2. Done: checked it's fixed on `loki-rustfs` (see [Verifying the fix](#verifying-the-fix)), on 2026-12-18.
+3. **Still to do: make the scanner complete a cycle** ([#294](https://github.com/omelette-gay/coven/issues/294)). Every
+   cycle stops at the 30-minute time limit. We'll revisit it after
+   [#272](https://github.com/omelette-gay/coven/issues/272) moves the volume to one local replica on strix, and
+   otherwise change the scanner's settings for this store.
+4. Once a stable chart release includes [#9687](https://github.com/rustfs/rustfs/pull/9687), remove our volume
    ([#268](https://github.com/omelette-gay/coven/issues/268)). Nothing breaks if it's forgotten: the chart's helper
    skips its own `/tmp` volume when `extraVolumeMounts` already mounts one.
 
 ### Verifying the fix
 
-The fix is working when the scanner finishes a full sweep of `loki-chunks`. A sweep covers about 422,000 folders and is
-spread over several budgeted cycles, so it may take hours or longer, and the disk's occasional slowness
-([#270](https://github.com/omelette-gay/coven/issues/270)) can interrupt it. Read-only; the queries use the Prometheus
+The read-only fault is fixed when these hold, as they did on 2026-12-18. Read-only; the queries use the Prometheus
 service proxy, so no port-forward is needed:
 
 ```shell
 P=/api/v1/namespaces/monitoring/services/kube-prometheus-kube-prome-prometheus:9090/proxy/api/v1/query
-kubectl get --raw "$P?query=rustfs_scanner_bucket_failure_debt%7Bservice_name%3D%22loki-rustfs%22%7D"
-kubectl get --raw "$P?query=increase(rustfs_scanner_failed_cycles_total%7Bservice_name%3D%22loki-rustfs%22%7D%5B1h%5D)"
+kubectl get --raw "$P?query=increase(rustfs_scanner_failed_cycles_total%7Bservice_name%3D%22loki-rustfs%22%7D%5B1d%5D)"
 kubectl get --raw "$P?query=rustfs_scanner_current_cycle%7Bservice_name%3D%22loki-rustfs%22%7D"
+kubectl get --raw "$P?query=increase(loki_ingester_chunks_flush_failures_total%5B1h%5D)"
 kubectl logs -n monitoring deploy/loki-rustfs --since=24h | grep -c "Read-only file system"
 ```
 
-It's done when all of these hold:
+- No failed cycles in the last day, and `rustfs_scanner_current_cycle` keeps advancing (it was stuck on 32352 until
+  the fix).
+- No `Read-only file system` lines in the log.
+- Loki is still writing: no flush failures.
 
-- `rustfs_scanner_bucket_failure_debt` for `loki-rustfs` is 0 (every other store reports 0). It was 1 at 16:39 on
-  2026-12-16. Look at its history to find when it first reached 0, and check it stays there.
-- `increase(rustfs_scanner_failed_cycles_total[1h])` is 0 for the pod started at 15:12 on 2026-12-16 (`loki-rustfs-7558757ffc-sw95l`,
-  or its successor if it has restarted). The old pod's series (8,713 failures in its last 24 hours) lingers in Prometheus
-  for a while, so ignore it. `rustfs_scanner_current_cycle` should keep advancing (it was stuck on 32352 until the fix).
-- The log has no `Read-only file system` lines.
-- Loki is still writing: `increase(loki_ingester_chunks_flush_failures_total[1h])` is 0.
+We expected the scanner to finish a full sweep within hours, spread over several cycles, and the failure debt to go
+to 0. It hasn't: each cycle stops at the time limit and the next starts again from the beginning, so the debt can't
+clear. The incident is resolved when a cycle completes:
 
-When it is, record how long the first sweep took (from the restart at 15:12 on 2026-12-16 to the debt first reaching 0),
-add a timeline row, set **Status** to Resolved and fill in **Resolved**, tick the verification item below, and tell
-[#229](https://github.com/omelette-gay/coven/issues/229) the sweep time, so it can choose a `for:` for a
-`rustfs_scanner_bucket_failure_debt` backstop alert.
+```shell
+kubectl get --raw "$P?query=rustfs_scanner_completed_cycles%7Bservice_name%3D%22loki-rustfs%22%7D"
+kubectl get --raw "$P?query=rustfs_scanner_bucket_failure_debt%7Bservice_name%3D%22loki-rustfs%22%7D"
+kubectl get --raw "$P?query=sum%20by%20(reason)%20(increase(rustfs_scanner_partial_cycles_by_reason_total%7Bservice_name%3D%22loki-rustfs%22%7D%5B1d%5D))"
+```
+
+That's when `RustfsScannerNotCompleting` clears for `loki-rustfs`, `rustfs_scanner_completed_cycles` goes above 0 and
+the failure debt reaches 0. Then record how long the first full scan took, add a timeline row, set **Status** to
+Resolved and fill in **Resolved**, tick the follow-up below and update the incidents index.
 
 ## Lessons
 
@@ -295,6 +308,9 @@ add a timeline row, set **Status** to Resolved and fill in **Resolved**, tick th
   whose title says "writable /tmp". Searching the chart's history for `/tmp` would have found the fix much sooner.
 - **Got lucky:** Loki kept the unflushed chunks in memory through five hours of failed writes without restarting. A
   restart in that window could have lost them, depending on whether Loki's write-ahead log is on (we haven't checked).
+- **Didn't go well:** fixing the error didn't make the scanner work. We checked that cycles stopped failing, but not
+  that they completed, and a cycle that stops at its time limit isn't counted as a failure, so nothing alerted on it
+  for two more days.
 - **Went well:** checking the impact turned up two other events (2026-12-09 and 2026-12-11). One was explained by a PR
   that predicted it, and the other is a separate fault that needs its own follow-up.
 
@@ -306,17 +322,22 @@ Fix:
 
 - [x] Add a `/tmp` volume to every RustFS store ([#269](https://github.com/omelette-gay/coven/pull/269), deployed
   2026-12-16 15:12).
-- [ ] [Verify the fix](#verifying-the-fix), then mark this incident Resolved.
+- [x] [Verify the fix](#verifying-the-fix) (done 2026-12-18).
+- [ ] Make Loki's scanner complete a cycle, then mark this incident Resolved
+  ([#294](https://github.com/omelette-gay/coven/issues/294), after
+  [#272](https://github.com/omelette-gay/coven/issues/272)).
 - [x] Remove the workaround once the chart includes #9687 ([#268](https://github.com/omelette-gay/coven/issues/268)).
 
 Monitoring gaps, all tracked in [#229](https://github.com/omelette-gay/coven/issues/229) (see
 [this comment](https://github.com/omelette-gay/coven/issues/229#issuecomment-7776402378) for the details):
 
-- [x] `RustfsScannerFailuresDetected` uses `rustfs_scanner_failures_total`, which doesn't exist. #229's PR 1 rewrites it
-  to fire on any increase in `rustfs_scanner_failed_cycles_total` over 30 minutes.
-- [x] #229's PR 1 adds an alert on `longhorn_volume_file_system_read_only`, which doesn't exist on coven. The comment
-  asks for it to be dropped, as this incident wasn't a read-only volume.
-- [x] Nothing alerted on Loki's write failures on 2026-12-11. The comment proposes two alerts for PR 4:
+- [x] `RustfsScannerFailuresDetected` uses `rustfs_scanner_failures_total`, which doesn't exist.
+  [#282](https://github.com/omelette-gay/coven/pull/282) rewrote it to fire on any increase in
+  `rustfs_scanner_failed_cycles_total` over 30 minutes.
+- [x] #229's plan had an alert on `longhorn_volume_file_system_read_only`, which doesn't exist on coven. It was dropped,
+  as this incident wasn't a read-only volume.
+- [x] Nothing alerted on Loki's write failures on 2026-12-11. [#282](https://github.com/omelette-gay/coven/pull/282)
+  added two alerts, and [#291](https://github.com/omelette-gay/coven/pull/291) groups them with Loki's other alerts:
   - `RustfsDriveTimeouts`: `increase(rustfs_system_drive_timeout_errors_total[10m]) >= 5` for 15 minutes. It's zero
     for the other five stores over seven days, ignores the blips, and catches the five-hour episode about 15 minutes
     in.
@@ -330,13 +351,18 @@ Monitoring gaps, all tracked in [#229](https://github.com/omelette-gay/coven/iss
   [Were any logs lost on 2026-12-11?](#were-any-logs-lost-on-2026-12-11)).
 - [x] The kubelet's log rotation hid when the scanner fault started. We won't change RustFS's log level: it's already
   `warn`, so these were real errors, and the fix removes them.
-- [ ] Once the first full scan of `loki-chunks` finishes, tell #229 how long it took, so a `for:` for a
-  `rustfs_scanner_bucket_failure_debt` backstop alert can be chosen.
+- [x] Nothing alerts when the scanner never completes a cycle. A `rustfs_scanner_bucket_failure_debt` backstop can't
+  work, as the debt only clears when a cycle completes, so
+  [#293](https://github.com/omelette-gay/coven/pull/293) adds `RustfsScannerNotCompleting` instead: no completed
+  cycle in 6 hours.
 
 Tracked elsewhere:
 
 - [x] Find why RustFS's disk was slow for five hours after the 2026-12-11 reboot, and why it recovered:
   [#270](https://github.com/omelette-gay/coven/issues/270). It happened again, mildly, after the 2026-12-16 restart.
+  #270 found that Longhorn reads every other block from the replica across the WireGuard tunnel, which led to
+  ADR 013 ([#273](https://github.com/omelette-gay/coven/pull/273)) and
+  [#272](https://github.com/omelette-gay/coven/issues/272).
 
 Cleanup of what we made to investigate this (scratch pods, the cloned PVC and the `longhorn-repro` StorageClass, all
 labelled `purpose=incident-2026-12-16`) is done: `kubectl get storageclass,pvc,pod -A -l purpose=incident-2026-12-16`
