@@ -263,6 +263,34 @@ that only affect one node, or that started after an OS update on one node.
 
 The inventory for these hosts is in [coven/inventory/](../coven/inventory/).
 
+### Placement
+
+Where pods run is decided by node labels, by grimhilde's taint, and for storage by the zone of each volume's single
+Longhorn replica ([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md), whose table gives
+the rule for each kind of workload).
+
+| Label or taint | Set on | Used by |
+|---|---|---|
+| `coven.omelette.gay/location` (`xdc`, `gs`) | Both nodes | What has to be in a location: Home Assistant and the Matter server (`gs`), outbound mail and the dead man's switch |
+| `topology.kubernetes.io/zone` (same values) | Both nodes | Each CNPG cluster's preferred zone, Longhorn's zonal volumes and the PVs' node affinity |
+| `svccontroller.k3s.cattle.io/enablelb=true` | strix | ServiceLB, Traefik and the game servers |
+| `node-role.kubernetes.io/control-plane=true` | strix (by k3s) | Monitoring |
+| Taint `coven.omelette.gay/location=gs:NoSchedule` | grimhilde | Keeps everything else off it |
+
+- **Most workloads have no placement rule**: the taint keeps them on strix, along with their volumes.
+- **What tolerates the taint:** what needs the home network (Home Assistant, the Matter server, Home Assistant's
+  database), the dead man's switch, the per-node agents (Alloy, Loki's canary, node-exporter, Longhorn's own
+  components, Trivy's node collector), the CNPG instances, and stateless operators and jobs that can run anywhere
+  (cert-manager, external-dns, External Secrets, the CNPG and MariaDB operators, CoreDNS, Trivy's scans). Only
+  stateless, internal workloads tolerate it without needing to be at home. In this repo, the tolerations come from
+  `location_tolerations` in each stack; the self-deploying apps set their own.
+- **A volume stays in the zone it was created in.** The default StorageClass makes one replica, in the zone of the node
+  its first pod is scheduled to, and gives the PV node affinity for that zone. Moving a volume means restoring or
+  cloning it (see [backups and recovery](./backups-and-recovery.md)).
+- **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
+  Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
+  (`node-taint` in its `host_vars`).
+
 ## Networking
 
 - The two nodes are in different locations, connected over the internet. strix runs a WireGuard interface (`wg0`)
