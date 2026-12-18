@@ -21,4 +21,7 @@ k3s_server:
   disable:
     - local-storage
 
+# One CoreDNS replica per location: xdc and gs
+coredns_replicas: 2
+
 k3s_backup_gcp_service_account_json: "{{ lookup('hashivault', 'backups/k3s/service-account-key', 'APPLICATION_CREDENTIALS', mount_point='secret', version=2, url=vault_url|default('vault.' + cluster_domain), verify=kubeconfig_require_secure|default(true)) }}"

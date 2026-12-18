@@ -119,13 +119,20 @@ repo, whose name is in that file as `github_repo`, not here. See [deploying apps
 
 ### Things k3s provides itself
 
-k3s ships with some components that are not deployed by us directly: Traefik (ingress, in `kube-system`), CoreDNS,
+k3s ships with some components that are not deployed by us directly: Traefik (ingress, in `kube-system`),
 metrics-server and ServiceLB (`svclb-*` pods). We customise Traefik through a `HelmChartConfig` in the bootstrap stack
 (enabling metrics and the dashboard, and running it where ServiceLB runs so it sees clients' real IP
 addresses: see [Nodes](#nodes)), and to write JSON access logs that Alloy sends to Loki (see
 [HTTPS](./https.md#access-logs)). k3s's local-path provisioner is disabled (`disable: [local-storage]` in the
 inventory), because k3s re-applies its packaged manifests on every start and kept making local-path the default storage
 class again. Longhorn is the only storage class.
+
+k3s's own CoreDNS is replaced by the upstream CoreDNS chart, with one replica per location, each answering its own
+location's lookups (`trafficDistribution: PreferSameZone`), so DNS keeps working on both sides when the WireGuard link
+is down. Ansible ([roles/omelette.coredns](../roles/omelette.coredns/)) puts a `coredns.yaml.skip` file and a
+`HelmChart` in k3s's manifests directory, and k3s's helm-controller installs it, so a new cluster has DNS before
+Terraform runs. Never add `coredns` to k3s's `disable` list: that deletes the objects the chart adopted from k3s. See
+[ADR 015](./adr/015-run-coredns-from-its-helm-chart-installed-by-k3s.md).
 
 ### Pod Security
 
@@ -476,7 +483,7 @@ These are worth knowing about as they can explain alerts and restarts:
   in Vault; the External Secrets Operator then syncs them into k8s.
 - **Renovate** raises PRs for new chart, provider and Ansible collection versions, and for k3s when its stable channel
   moves on; once merged these deploy straight away. A k3s PR upgrades Kubernetes and everything k3s packages (Traefik,
-  CoreDNS, helm-controller), so read its release notes and open issues first.
+  helm-controller), so read its release notes and open issues first.
 
 ## Testlab
 

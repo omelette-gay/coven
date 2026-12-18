@@ -1,0 +1,4 @@
+---
+# One replica per location, each answering its own location's lookups (see the role's tasks). Set this to the number of
+# topology.kubernetes.io/zone values in the cluster.
+coredns_replicas: 1
