@@ -82,7 +82,6 @@ module "bootstrap" {
     hostnames = ["auth.coven.local"]
   }]
   longhorn_over_provisioning_percentage = 400
-  longhorn_allow_degraded_volumes       = true
 
   # The testlab keeps far fewer metrics and secrets than coven, and has only 14 GB of memory. Sized from its own usage.
   memory_requests = {

@@ -84,12 +84,6 @@ variable "longhorn_over_provisioning_percentage" {
   default     = 100
 }
 
-variable "longhorn_allow_degraded_volumes" {
-  description = "Whether Longhorn can create volumes with fewer than the default 2 replicas. Needed on a single-node cluster such as the testlab"
-  type        = bool
-  default     = false
-}
-
 variable "keycloak_bootstrap_admin_password" {
   description = "Only set this on the first apply of a fresh cluster: see the keycloak module's bootstrap_admin_password"
   type        = string
