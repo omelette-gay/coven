@@ -22,6 +22,9 @@ It sets what every database here has in common:
   overwrite the old one's. The credentials Secret comes from the app, usually from the
   [backup-credentials](../backup-credentials/README.md) module, which needs Vault, so the bootstrap stack's databases
   get theirs from the platform stack.
+- **A preferred zone**, `preferred_zone`, set as the `coven.omelette.gay/preferred-zone` label on the Cluster: the
+  zone its primary should normally be in. An alert fires when it's elsewhere (see
+  [ADR 013](../../docs/adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)).
 
 ```hcl
 module "db" {
@@ -31,6 +34,7 @@ module "db" {
   database         = "outline"
   postgresql_major = "18"
   instances        = var.postgresql_instances
+  preferred_zone        = var.postgresql_preferred_zone
   memory_request   = "160Mi"
   storage_size     = var.postgresql_storage_size
 

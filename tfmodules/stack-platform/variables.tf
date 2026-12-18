@@ -61,6 +61,12 @@ variable "glitchtip_host" {
   type        = string
 }
 
+variable "postgresql_preferred_zone" {
+  description = "Zone the primary of GlitchTip's database should normally be in, or null for none"
+  type        = string
+  default     = null
+}
+
 variable "glitchtip_postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances for GlitchTip"
   type        = number

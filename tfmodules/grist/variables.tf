@@ -51,6 +51,12 @@ variable "keycloak_secret_revision" {
   }
 }
 
+variable "postgresql_preferred_zone" {
+  description = "Zone the database's primary should normally be in (see the postgres-cluster module), or null for none"
+  type        = string
+  default     = null
+}
+
 variable "postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances. Keep it at 2 or more on coven, as the cluster chart's alerts expect a standby. The single-node testlab can use 1"
   type        = number

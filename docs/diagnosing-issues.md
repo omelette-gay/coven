@@ -649,6 +649,16 @@ app is down too. The `database-down` chain holds back the app's `HttpProbeFailed
 [labelling an app](./deploying-apps.md#labelling-an-app)). The app's pod alerts still arrive. Start with
 `kubectl cnpg status` and the instances' events.
 
+**`CNPGPrimaryOutsidePreferredZone`** means a database's primary isn't in the zone set by its cluster's
+`coven.omelette.gay/preferred-zone` label (`xdc` for most, `gs` for Home Assistant's; see
+[ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so its apps reach it over the
+WireGuard tunnel. It's usually left over from a failover. Once the instance in the preferred zone is healthy and
+streaming (`kubectl cnpg status`), switch it back, which briefly interrupts the app's connections:
+
+```shell
+kubectl cnpg promote <cluster> <instance in the preferred zone> -n <namespace>
+```
+
 **`PostgresReplicationSlotInactive`** means a standby isn't streaming from the primary, which keeps WAL for it until it
 catches up, so the primary's volume fills. Find the standby with `kubectl cnpg status`: it's usually down, or on the
 other side of a broken WireGuard link, and `CNPGClusterHACritical` is firing too. If the standby is gone for good,

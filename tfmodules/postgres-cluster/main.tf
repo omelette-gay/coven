@@ -36,8 +36,9 @@ resource "helm_release" "cluster" {
       version = { postgresql = var.postgresql_major }
       cluster = merge(
         {
-          instances = var.instances
-          resources = { requests = { cpu = var.cpu_request, memory = var.memory_request } }
+          additionalLabels = var.preferred_zone == null ? {} : { "coven.omelette.gay/preferred-zone" = var.preferred_zone }
+          instances        = var.instances
+          resources        = { requests = { cpu = var.cpu_request, memory = var.memory_request } }
           imageCatalogRef = {
             kind = "ClusterImageCatalog"
             name = local.image_catalog

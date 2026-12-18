@@ -1,0 +1,26 @@
+groups:
+  - name: cnpg-preferred-zone
+    rules:
+      # A CNPG primary isn't in its cluster's preferred zone (the coven.omelette.gay/preferred-zone label, see ADR
+      # 013), usually after a failover, so its apps reach it over the WireGuard tunnel. Joins the primary's pod to its
+      # node and the node's zone, then drops the clusters whose primary is in its preferred zone
+      - alert: CNPGPrimaryOutsidePreferredZone
+        expr: |-
+          label_replace(
+            label_replace(cnpg_cluster_info{preferred_zone!=""}, "pod", "$1", "current_primary", "(.+)")
+              * on (namespace, pod) group_left (node) kube_pod_info
+              * on (node) group_left (label_topology_kubernetes_io_zone) kube_node_labels,
+            "zone", "$1", "label_topology_kubernetes_io_zone", "(.+)"
+          )
+          unless on (namespace, cnpg_cluster, zone)
+            label_replace(cnpg_cluster_info, "zone", "$1", "preferred_zone", "(.+)")
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
+          summary: A database's primary is outside its preferred zone
+          description: >-
+            The primary of {{ $labels.cnpg_cluster }} in {{ $labels.namespace }} ({{ $labels.pod }}) is in
+            {{ $labels.zone }}, not {{ $labels.preferred_zone }}, so its apps reach it over the WireGuard tunnel.
+            Switch it back with kubectl cnpg promote.

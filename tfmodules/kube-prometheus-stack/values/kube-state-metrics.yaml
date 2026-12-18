@@ -16,6 +16,9 @@ kube-state-metrics:
       - apiGroups: [ "k8s.mariadb.com" ]
         resources: [ "physicalbackups" ]
         verbs: [ "list", "watch" ]
+      - apiGroups: [ "postgresql.cnpg.io" ]
+        resources: [ "clusters" ]
+        verbs: [ "list", "watch" ]
 
   customResourceState:
     enabled: true
@@ -57,12 +60,31 @@ kube-state-metrics:
                       condition: [ type ]
                       reason: [ reason ]
 
+          # Each CNPG cluster's preferred zone and current primary, for CNPGPrimaryOutsidePreferredZone. The label is
+          # cnpg_cluster, as on CNPG's own metrics, so alert relabelling can tell Grafana's database by it
+          - groupVersionKind:
+              group: postgresql.cnpg.io
+              version: v1
+              kind: Cluster
+            labelsFromPath:
+              cnpg_cluster: [ metadata, name ]
+              namespace: [ metadata, namespace ]
+            metrics:
+              - name: cnpg_cluster_info
+                help: "Each CNPG Cluster's preferred zone and current primary"
+                each:
+                  type: Info
+                  info:
+                    labelsFromPath:
+                      preferred_zone: [ metadata, labels, coven.omelette.gay/preferred-zone ]
+                      current_primary: [ status, currentPrimary ]
+
   prometheus:
     monitor:
       http:
         metricRelabelings:
           - action: replace
             sourceLabels: [ __name__ ]
-            regex: 'kube_customresource_(mariadb_physicalbackup_.+)'
+            regex: 'kube_customresource_(mariadb_physicalbackup_.+|cnpg_cluster_info)'
             targetLabel: __name__
             replacement: '${1}'

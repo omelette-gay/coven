@@ -1,11 +1,12 @@
 module "glitchtip" {
   source = "../glitchtip"
 
-  host                     = var.glitchtip_host
-  cluster_issuer           = var.cluster_issuer
-  keycloak_url             = var.keycloak_url
-  keycloak_secret_revision = var.glitchtip_keycloak_secret_revision
-  postgresql_instances     = var.glitchtip_postgresql_instances
+  host                      = var.glitchtip_host
+  cluster_issuer            = var.cluster_issuer
+  keycloak_url              = var.keycloak_url
+  keycloak_secret_revision  = var.glitchtip_keycloak_secret_revision
+  postgresql_instances      = var.glitchtip_postgresql_instances
+  postgresql_preferred_zone = var.postgresql_preferred_zone
 
   # backed up only where there's a backup bucket, like Keycloak
   backup_bucket               = var.backup_bucket

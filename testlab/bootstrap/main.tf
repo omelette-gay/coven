@@ -69,6 +69,7 @@ module "bootstrap" {
   keycloak_bootstrap_admin_username = var.keycloak_bootstrap_admin_username
   keycloak_postgresql_instances     = 1
   grafana_postgresql_instances      = 1
+  postgresql_preferred_zone         = "testlab"
 
   # Keycloak's certificate comes from Vault's CA, which Grafana doesn't trust
   insecure_tls = true

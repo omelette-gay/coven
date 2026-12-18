@@ -104,6 +104,9 @@ locals {
   # The GCS bucket CNPG databases back up to
   backup_bucket = "coven-backups"
 
+  # The zone CNPG databases' primaries serve from, with the apps using them on strix (ADR 013)
+  postgresql_preferred_zone = "xdc"
+
   # Outbound mail, installed by the platform stack
   smtp_host = "mail.mail.svc.cluster.local"
   smtp_port = 587

@@ -139,6 +139,7 @@ module "platform" {
 
   glitchtip_host                 = "errors.omelette.gay"
   glitchtip_postgresql_instances = 2
+  postgresql_preferred_zone      = "xdc"
   glitchtip_sender_email         = "glitchtip@coven.omelette.gay"
 
   # 2 rotates the Keycloak client secret and gives its Secret the standard keys (see tfmodules/keycloak-client)

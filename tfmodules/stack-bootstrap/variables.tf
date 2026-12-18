@@ -102,6 +102,12 @@ variable "keycloak_bootstrap_admin_username" {
   type        = string
 }
 
+variable "postgresql_preferred_zone" {
+  description = "Zone the primaries of Keycloak's and Grafana's databases should normally be in, or null for none"
+  type        = string
+  default     = null
+}
+
 variable "keycloak_postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances for Keycloak. The single-node testlab can use 1"
   type        = number

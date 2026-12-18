@@ -116,6 +116,7 @@ module "platform" {
 
   glitchtip_host                 = "errors.coven.local"
   glitchtip_postgresql_instances = 1
+  postgresql_preferred_zone      = "testlab"
   glitchtip_sender_email         = "glitchtip@coven.local"
 
   cluster_domain     = local.cluster_domain
