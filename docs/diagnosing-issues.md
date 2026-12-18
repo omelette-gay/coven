@@ -672,7 +672,7 @@ A Loki that starts but can't reach its store fails differently: see the next sec
 
 ### RustFS and Loki storage alerts
 
-`RustfsScannerFailuresDetected`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Loki's drive timeouts and flush failures
+`RustfsScannerFailuresDetected`, `RustfsScannerNotCompleting`, `RustfsDriveTimeouts`, `LokiFlushFailing`. Loki's drive timeouts and flush failures
 are part of the `logging-pipeline` chain (see [`LokiDown`](#lokidown)), so they arrive together. Each app with object storage has its own
 RustFS (`<app>-rustfs` in the app's namespace; Loki's is `loki-rustfs` in `monitoring`), with one Longhorn volume.
 `service_name` in the alert says which.
@@ -688,6 +688,11 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
 - **Scanner failures:** the reason is in the store's logs (`kubectl -n <namespace> logs deploy/<app>-rustfs`). See the
   [2026-12-16 incident](./incidents/2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md), where it was
   a read-only `/tmp`, not the volume.
+- **Scanner not completing:** each cycle stops at the scanner's time limit (`rustfs_scanner_cycle_max_duration_seconds`,
+  30 minutes by default) before it has scanned the whole store, and the next starts again. Check
+  `rustfs_scanner_last_cycle_partial_reason` and `sum by (reason) (increase(rustfs_scanner_partial_cycles_by_reason_total[1d]))`
+  (`runtime` means the time limit), and how many objects a cycle gets through (`rustfs_scanner_last_cycle_objects_scanned`).
+  Until a cycle completes, the store's usage data stays empty and `rustfs_scanner_bucket_failure_debt` doesn't clear.
 - **Drive timeouts, often with Loki's flush failures:** the volume is too slow to answer. Both happened after strix
   reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. A reboot empties the page cache,
   and RustFS 1.0.7's delete-recovery then walks all of `loki-chunks` from disk, half of it over the tunnel to

@@ -14,6 +14,23 @@ groups:
             The scanner in {{ $labels.service_name }} has failed {{ $value | humanize }} cycles in the last 30 minutes.
             Its logs say why.
           runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # A cycle that stops at the scanner's time limit isn't a failure, so RustfsScannerFailuresDetected doesn't see it,
+      # but the next one starts from the beginning again, so a store too big to scan in that time is never fully
+      # scanned: its usage data stays empty and its failure debt is never cleared. Healthy stores complete a cycle at
+      # least once an hour (in December 2026); Loki's completed none from 2026-12-16. The offset leaves a new store six
+      # hours to complete its first
+      - alert: RustfsScannerNotCompleting
+        expr: >-
+          max by (service_name) (changes(rustfs_scanner_completed_cycles[6h])) == 0
+          and max by (service_name) (rustfs_scanner_completed_cycles offset 6h) >= 0
+        labels:
+          severity: warning
+        annotations:
+          summary: A RustFS store's background scanner never finishes
+          description: >-
+            The scanner in {{ $labels.service_name }} hasn't completed a cycle in 6 hours, so the store is never fully
+            scanned. Its cycles may be stopping at the time limit.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
       # Drive timeouts mean the volume under the store is too slow to answer, and writes to it fail. In the 2026-12-11
       # episode Loki's store had up to 239 in 10 minutes for five hours; otherwise there are at most a few an hour.
       # rustfs_system_drive_health and rustfs_system_drive_offline_count only moved for single samples, so they miss it
