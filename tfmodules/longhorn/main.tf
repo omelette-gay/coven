@@ -70,8 +70,7 @@ resource "helm_release" "longhorn" {
     persistence = {
       # The chart's StorageClass can't set volumeTopology, so the StorageClass is being moved to Terraform (#272).
       # Turning this off leaves the existing one in place
-      createStorageClass                          = false
-      allowVolumeCreationWithDegradedAvailability = var.allow_degraded_volumes
+      createStorageClass = false
     }
     metrics = {
       serviceMonitor = { enabled = true }

@@ -19,12 +19,6 @@ variable "over_provisioning_percentage" {
   }
 }
 
-variable "allow_degraded_volumes" {
-  description = "Whether Longhorn can create volumes with fewer than the default 2 replicas. Needed on a single-node cluster such as the testlab"
-  type        = bool
-  default     = false
-}
-
 variable "backup_bucket" {
   description = "GCS bucket (in europe-west2) Longhorn backs volumes up to, or null for no off-site backups (as on the testlab)"
   type        = string
