@@ -20,7 +20,7 @@ resource "helm_release" "prometheus_operator_crds" {
   namespace   = kubernetes_namespace_v1.monitoring.metadata[0].name
   repository  = "https://prometheus-community.github.io/helm-charts"
   chart       = "prometheus-operator-crds"
-  version     = "33.0.2"
+  version     = "34.0.0"
   atomic      = true
   wait        = true
   max_history = 10
