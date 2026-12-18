@@ -37,6 +37,10 @@ spec:
         labelSelector:
           matchLabels:
             k8s-app: kube-dns
+        # Only count pods from the same rollout. Otherwise the old pods still count while they're replaced, and both
+        # new ones can end up in the same location
+        matchLabelKeys:
+          - pod-template-hash
     tolerations:
       - key: CriticalAddonsOnly
         operator: Exists
