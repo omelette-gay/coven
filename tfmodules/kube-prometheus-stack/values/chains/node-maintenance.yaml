@@ -17,5 +17,6 @@ inhibits:
       - CNPGClusterPhysicalReplicationLagCritical
       - CNPGClusterInstancesOnSameNode
       - ThisIsFineDown
+      - CoreDNSMissingFromLocation
       - AlertmanagerFailedToSendAlerts
       - AlertmanagerClusterFailedToSendAlerts

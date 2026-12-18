@@ -531,6 +531,33 @@ k3s deploys Traefik from its bundled Helm chart, with our settings in a `HelmCha
 `helm-install-traefik` job's logs in `kube-system`. If the pod is running but Prometheus can't scrape it, check the
 `traefik` ServiceMonitor's target in Prometheus (Status → Targets).
 
+### CoreDNS alerts
+
+CoreDNS runs one replica per location, and each location's lookups go to its own replica (see
+[ADR 015](./adr/015-run-coredns-from-its-helm-chart-installed-by-k3s.md)). Names outside the cluster are forwarded to
+the upstream servers in the host's `/etc/resolv.conf`: on grimhilde, the home router.
+
+```shell
+kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide
+kubectl get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns -o yaml   # each endpoint's zone hint
+kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100
+kubectl get helmchart coredns -n kube-system   # FAILED; the helm-install-coredns job's logs say why
+```
+
+- **`CoreDNSMissingFromLocation`**: a location's lookups are going over the WireGuard link to the other location's
+  replica, and will fail if the link drops. A replica stuck `Pending` usually means its location's node is cordoned or
+  short of room. If both replicas are in one location, delete one: the spread constraint puts its replacement in the
+  other.
+- **`CoreDNSDown`**: nothing in the cluster can resolve names. Check the pods and the `helm-install-coredns` job. k3s
+  installs CoreDNS from the `HelmChart` that `roles/omelette.coredns` puts in its manifests directory, so a broken one
+  is fixed by running `configure-hosts.yml`.
+- **`CoreDNSForwardHealthcheckFailureCount` / `CoreDNSForwardHealthcheckBrokenCount` / `CoreDNSForwardErrorsHigh` /
+  `CoreDNSForwardLatencyHigh`**: an upstream server isn't answering, or answers with errors or slowly, so names outside
+  the cluster fail to resolve in that location. Check the upstream servers in the host's `/etc/resolv.conf` (the
+  alert's `to` label) answer from the host and, at home, the router and the internet connection. Health checks to IPv6 upstreams are left out, as pods have no IPv6 and they
+  always fail.
+- **`CoreDNSErrorsHigh` / `CoreDNSLatencyHigh`**: CoreDNS itself is answering badly. The logs show which names fail.
+
 ### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`
 
 ```shell

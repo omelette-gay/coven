@@ -1,0 +1,98 @@
+rule_files:
+  - ../values/alerts/coredns.yaml
+
+evaluation_interval: 30s
+
+tests:
+  # Both locations have a ready replica until a rollout puts both on grimhilde from 10m, as one did in December 2026.
+  # It fires 5 minutes later, for xdc only
+  - interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready", status="true", node="strix.xdc.omelette.gay"}'
+        values: '1x30'
+      - series: 'kube_node_status_condition{condition="Ready", status="true", node="grimhilde.gs.omelette.gay"}'
+        values: '1x30'
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-a-1", node="strix.xdc.omelette.gay"}'
+        values: '1x9 stale'
+      - series: 'kube_pod_status_ready{namespace="kube-system", pod="coredns-a-1", condition="true"}'
+        values: '1x9 stale'
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-a-2", node="grimhilde.gs.omelette.gay"}'
+        values: '1x9 stale'
+      - series: 'kube_pod_status_ready{namespace="kube-system", pod="coredns-a-2", condition="true"}'
+        values: '1x9 stale'
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-b-1", node="grimhilde.gs.omelette.gay"}'
+        values: '_x9 1x20'
+      - series: 'kube_pod_status_ready{namespace="kube-system", pod="coredns-b-1", condition="true"}'
+        values: '_x9 1x20'
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-b-2", node="grimhilde.gs.omelette.gay"}'
+        values: '_x9 1x20'
+      - series: 'kube_pod_status_ready{namespace="kube-system", pod="coredns-b-2", condition="true"}'
+        values: '_x9 1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CoreDNSMissingFromLocation
+        exp_alerts: []
+      - eval_time: 14m
+        alertname: CoreDNSMissingFromLocation
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: CoreDNSMissingFromLocation
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              location: xdc
+            exp_annotations:
+              summary: xdc has no ready CoreDNS replica
+              description: >-
+                xdc's DNS lookups are going to another location's CoreDNS, so they'll fail if the link to it goes
+                down.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+
+  # grimhilde is unreachable, so it's NotReady and its replica's gone: that's LocationUnreachable's to report, not this
+  - interval: 1m
+    input_series:
+      - series: 'kube_node_status_condition{condition="Ready", status="true", node="strix.xdc.omelette.gay"}'
+        values: '1x30'
+      - series: 'kube_node_status_condition{condition="Ready", status="true", node="grimhilde.gs.omelette.gay"}'
+        values: '1x9 0x20'
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-a-1", node="strix.xdc.omelette.gay"}'
+        values: '1x30'
+      - series: 'kube_pod_status_ready{namespace="kube-system", pod="coredns-a-1", condition="true"}'
+        values: '1x30'
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-a-2", node="grimhilde.gs.omelette.gay"}'
+        values: '1x30'
+      - series: 'kube_pod_status_ready{namespace="kube-system", pod="coredns-a-2", condition="true"}'
+        values: '1x9 0x20'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: CoreDNSMissingFromLocation
+        exp_alerts: []
+
+  # Health checks to grimhilde's IPv6 upstreams always fail, as pods have no IPv6, so only the IPv4 router's count
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_info{namespace="kube-system", pod="coredns-a-2", node="grimhilde.gs.omelette.gay"}'
+        values: '1x30'
+      - series: 'coredns_proxy_healthcheck_failures_total{job="coredns", namespace="kube-system", pod="coredns-a-2", to="[fd1e:6349:c40a:0:d624:ddff:fec8:12fd]:53"}'
+        values: '0+2x30'
+      - series: 'coredns_proxy_healthcheck_failures_total{job="coredns", namespace="kube-system", pod="coredns-a-2", to="192.168.178.1:53"}'
+        values: '0x9 0+1x20'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: CoreDNSForwardHealthcheckFailureCount
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: CoreDNSForwardHealthcheckFailureCount
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: kube-system
+              pod: coredns-a-2
+              node: grimhilde.gs.omelette.gay
+              to: 192.168.178.1:53
+            exp_annotations:
+              summary: CoreDNS can't reach an upstream DNS server
+              description: >-
+                CoreDNS on grimhilde.gs.omelette.gay is failing health checks to its upstream DNS server
+                192.168.178.1:53.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts

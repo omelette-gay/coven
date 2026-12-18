@@ -1,0 +1,149 @@
+# Adapted from https://github.com/povilasv/coredns-mixin (commit eb356cfb, April 2023, unchanged since). CoreDNS has
+# since renamed its forward plugin's metrics to coredns_proxy_*, apart from coredns_forward_healthcheck_broken_total,
+# and kube-prometheus-stack scrapes it as job="coredns". The error and forward rules are per pod rather than summed
+# across the cluster, as each location has its own replica (ADR 015), and the node is joined in so that alert
+# relabelling adds the location.
+groups:
+  - name: coredns
+    rules:
+      # Ours, not the mixin's: a location's lookups go to its own replica (trafficDistribution: PreferSameZone), so
+      # without one they cross the WireGuard link and fail when it's down. Only counts Ready nodes, so it doesn't fire
+      # for a location that's unreachable. A drained node's replica is Pending until it's back, so the node-maintenance
+      # chain holds this back
+      - alert: CoreDNSMissingFromLocation
+        expr: >-
+          max by (location) (label_replace(kube_node_status_condition{condition="Ready", status="true"} == 1,
+            "location", "$1", "node", "[^.]+\\.([^.]+)\\..+"))
+          unless on (location)
+          max by (location) (label_replace(
+            (kube_pod_status_ready{namespace="kube-system", pod=~"coredns-.+", condition="true"} == 1)
+              * on (namespace, pod) group_left (node) kube_pod_info,
+            "location", "$1", "node", "[^.]+\\.([^.]+)\\..+"))
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.location }} has no ready CoreDNS replica"
+          description: >-
+            {{ $labels.location }}'s DNS lookups are going to another location's CoreDNS, so they'll fail if the link
+            to it goes down.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      # Shorter than the mixin's 15 minutes: with every replica down, nothing in the cluster can resolve a name
+      - alert: CoreDNSDown
+        expr: absent(up{job="coredns"} == 1)
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: CoreDNS is down
+          description: Prometheus can't scrape any CoreDNS replica, so nothing in the cluster can resolve names.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      - alert: CoreDNSLatencyHigh
+        expr: >-
+          histogram_quantile(0.99, sum by (namespace, pod, server, zone, le)
+            (rate(coredns_dns_request_duration_seconds_bucket{job="coredns"}[5m])))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 4
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: CoreDNS is answering slowly
+          description: >-
+            CoreDNS on {{ $labels.node }} has a 99th percentile latency of {{ $value | humanizeDuration }} for server
+            {{ $labels.server }} zone {{ $labels.zone }}.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      - alert: CoreDNSErrorsHigh
+        expr: >-
+          sum by (namespace, pod) (rate(coredns_dns_responses_total{job="coredns", rcode="SERVFAIL"}[5m]))
+          / sum by (namespace, pod) (rate(coredns_dns_responses_total{job="coredns"}[5m]))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 0.03
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: CoreDNS is returning SERVFAIL
+          description: CoreDNS on {{ $labels.node }} is returning SERVFAIL for {{ $value | humanizePercentage }} of requests.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      - alert: CoreDNSErrorsHigh
+        expr: >-
+          sum by (namespace, pod) (rate(coredns_dns_responses_total{job="coredns", rcode="SERVFAIL"}[5m]))
+          / sum by (namespace, pod) (rate(coredns_dns_responses_total{job="coredns"}[5m]))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 0.01
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CoreDNS is returning SERVFAIL
+          description: CoreDNS on {{ $labels.node }} is returning SERVFAIL for {{ $value | humanizePercentage }} of requests.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+
+  - name: coredns-forward
+    rules:
+      - alert: CoreDNSForwardLatencyHigh
+        expr: >-
+          histogram_quantile(0.99, sum by (namespace, pod, to, le)
+            (rate(coredns_proxy_request_duration_seconds_bucket{job="coredns"}[5m])))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 4
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: CoreDNS's upstream DNS server is answering slowly
+          description: >-
+            CoreDNS on {{ $labels.node }} has a 99th percentile latency of {{ $value | humanizeDuration }} forwarding
+            requests to {{ $labels.to }}.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      - alert: CoreDNSForwardErrorsHigh
+        expr: >-
+          sum by (namespace, pod, to) (rate(coredns_proxy_request_duration_seconds_count{job="coredns", rcode="SERVFAIL"}[5m]))
+          / sum by (namespace, pod, to) (rate(coredns_proxy_request_duration_seconds_count{job="coredns"}[5m]))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 0.03
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: CoreDNS's upstream DNS server is returning SERVFAIL
+          description: >-
+            CoreDNS on {{ $labels.node }} is getting SERVFAIL for {{ $value | humanizePercentage }} of requests it
+            forwards to {{ $labels.to }}.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      - alert: CoreDNSForwardErrorsHigh
+        expr: >-
+          sum by (namespace, pod, to) (rate(coredns_proxy_request_duration_seconds_count{job="coredns", rcode="SERVFAIL"}[5m]))
+          / sum by (namespace, pod, to) (rate(coredns_proxy_request_duration_seconds_count{job="coredns"}[5m]))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 0.01
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CoreDNS's upstream DNS server is returning SERVFAIL
+          description: >-
+            CoreDNS on {{ $labels.node }} is getting SERVFAIL for {{ $value | humanizePercentage }} of requests it
+            forwards to {{ $labels.to }}.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      # IPv6 upstreams are left out: the hosts' resolv.conf lists IPv6 servers, but pods only have IPv4, so their
+      # health checks always fail. CoreDNS then sends everything to the IPv4 servers
+      - alert: CoreDNSForwardHealthcheckFailureCount
+        expr: >-
+          sum by (namespace, pod, to) (rate(coredns_proxy_healthcheck_failures_total{job="coredns", to!~"\\[.+\\]:[0-9]+"}[5m]))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CoreDNS can't reach an upstream DNS server
+          description: CoreDNS on {{ $labels.node }} is failing health checks to its upstream DNS server {{ $labels.to }}.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
+      - alert: CoreDNSForwardHealthcheckBrokenCount
+        expr: >-
+          sum by (namespace, pod) (rate(coredns_forward_healthcheck_broken_total{job="coredns"}[5m]))
+          * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: CoreDNS can't reach any upstream DNS server
+          description: >-
+            CoreDNS on {{ $labels.node }} is failing health checks to all its upstream DNS servers, so names outside
+            the cluster don't resolve there.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#coredns-alerts
