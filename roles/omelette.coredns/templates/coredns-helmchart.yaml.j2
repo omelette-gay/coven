@@ -11,8 +11,6 @@ spec:
   # Run the install job on the host network, so it pulls the chart using the host's DNS. Without this, it would wait
   # for the cluster DNS it's installing.
   bootstrap: true
-  # Adopt the objects k3s's packaged CoreDNS deployed, rather than failing because they exist
-  takeOwnership: true
   valuesContent: |-
     image:
       repository: coredns/coredns
