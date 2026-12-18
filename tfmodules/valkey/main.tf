@@ -35,7 +35,8 @@ resource "helm_release" "valkey" {
   wait        = true
   max_history = 10
 
-  values = [
+  # The pod label is only added when it's set, so other instances' values don't change
+  values = concat([
     yamlencode({
       resources = {
         requests = { cpu = "10m", memory = "32Mi" }
@@ -74,6 +75,7 @@ resource "helm_release" "valkey" {
           enabled = true
         }
       }
-    })
-  ]
+    })],
+    var.part_of == null ? [] : [yamlencode({ podLabels = { "app.kubernetes.io/part-of" = var.part_of } })],
+  )
 }

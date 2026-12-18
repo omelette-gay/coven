@@ -5,9 +5,11 @@ kube-state-metrics:
   selfMonitor:
     enabled: true
 
-  # The nodes' zones, as kube_node_labels, for the CNPG chart's CNPGClusterZoneSpreadWarning
+  # The nodes' zones, as kube_node_labels, for the CNPG chart's CNPGClusterZoneSpreadWarning, and the app each pod is
+  # part of, as kube_pod_labels (see docs/deploying-apps.md)
   metricLabelsAllowlist:
     - nodes=[topology.kubernetes.io/zone]
+    - pods=[app.kubernetes.io/part-of]
 
   rbac:
     extraRules:

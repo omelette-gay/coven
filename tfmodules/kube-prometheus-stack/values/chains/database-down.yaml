@@ -1,0 +1,7 @@
+# An app's database is down. The app can't work without it, so its probe failing only says that again, as do the
+# database's own instance and HA alerts. Pod alerts stay: they can only be scoped by namespace, which also holds the
+# app's object store and cache
+causes: [CNPGClusterOffline, MySQLDown]
+inhibits:
+  - scope: [part_of]
+    alerts: [CNPGInstanceMetricsAbsent, CNPGClusterHACritical, HttpProbeFailed]

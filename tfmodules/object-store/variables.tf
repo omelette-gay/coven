@@ -111,3 +111,9 @@ variable "required_node_labels" {
   default     = {}
   nullable    = false
 }
+
+variable "part_of" {
+  description = "The app this belongs to, as its pods' app.kubernetes.io/part-of label (see docs/deploying-apps.md), or null for none"
+  type        = string
+  default     = null
+}

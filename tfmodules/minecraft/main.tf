@@ -85,6 +85,7 @@ resource "helm_release" "minecraft" {
   max_history = 10
   values = [
     yamlencode({
+      podLabels = { "app.kubernetes.io/part-of" = resource.kubernetes_namespace_v1.this.metadata[0].name }
       image = {
         tag        = local.server_image_tag
         pullPolicy = "IfNotPresent"

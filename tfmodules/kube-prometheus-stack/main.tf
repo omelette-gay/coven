@@ -131,6 +131,43 @@ locals {
       target_label  = "location"
       replacement   = "$1"
     }],
+    # part_of: the app an alert is about, for scoping chains to an app (docs/deploying-apps.md). Probes and metrics
+    # can carry it; Grafana's database alerts get it here, as they share the monitoring namespace with Loki and
+    # Prometheus. Otherwise it's the namespace, which is the app's name wherever a namespace holds one app
+    [
+      {
+        source_labels = ["namespace", "cnpg_cluster"]
+        separator     = ";"
+        regex         = "${var.namespace};${module.grafana_db.cluster_name}"
+        target_label  = "part_of"
+        replacement   = local.grafana_part_of
+      },
+      {
+        source_labels = ["part_of", "namespace"]
+        separator     = ";"
+        regex         = ";(.+)"
+        target_label  = "part_of"
+        replacement   = "$1"
+      },
+    ],
+    # family: the alert's name without Warning or Critical, so the severity ladder covers CNPG's pairs of alerts at
+    # two severities (such as CNPGClusterLowDiskSpaceWarning and CNPGClusterLowDiskSpaceCritical). Otherwise it's the
+    # alert's name
+    [
+      {
+        source_labels = ["alertname"]
+        regex         = "(CNPG.+)(Warning|Critical)"
+        target_label  = "family"
+        replacement   = "$1"
+      },
+      {
+        source_labels = ["family", "alertname"]
+        separator     = ";"
+        regex         = ";(.+)"
+        target_label  = "family"
+        replacement   = "$1"
+      },
+    ],
     flatten([
       for member in local.alert_chain_members : [
         for label, value in merge({ chain = member.chain }, member.cause ? { chain_role = "cause" } : {}) : {
@@ -188,8 +225,11 @@ locals {
 
   # The cluster chart names the database cluster <release>-cluster, and its app Secret <release>-cluster-app
   grafana_db_release = "grafana-db"
-  grafana_db_host    = "${local.grafana_db_release}-cluster-rw"
-  grafana_db_secret  = "${local.grafana_db_release}-cluster-app"
+
+  # Grafana's app.kubernetes.io/part-of, on its pods and database and in its alerts' part_of
+  grafana_part_of   = "grafana"
+  grafana_db_host   = "${local.grafana_db_release}-cluster-rw"
+  grafana_db_secret = "${local.grafana_db_release}-cluster-app"
 }
 
 # Grafana's database, so that its pod doesn't hold a ReadWriteOnce volume and a deploy can start the new pod before the
@@ -231,6 +271,7 @@ resource "helm_release" "kube_prometheus_stack" {
   values = [
     # the CRDs are installed separately, before Longhorn, which needs them (see the README)
     yamlencode({ crds = { enabled = false } }),
+    yamlencode({ grafana = { podLabels = { "app.kubernetes.io/part-of" = local.grafana_part_of } } }),
     templatefile("${path.module}/values/grafana.yaml.tftpl", {
       grafana_host           = var.grafana_host
       cluster_issuer         = var.cluster_issuer

@@ -49,12 +49,14 @@ resource "helm_release" "this" {
   create_namespace = false
   repository       = "https://omelette-gay.github.io/luna-multiplayer-helm-chart"
   chart            = "luna-multiplayer"
-  version          = "2.0.0"
+  version          = "2.0.1"
   atomic           = true
   max_history      = 10
 
   values = [
     yamlencode({
+      podLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.this.metadata[0].name }
+
       # Pinned by digest, which Renovate keeps up to date. Upstream only publishes `master` (a moving tag) and a few
       # release tags, and the running build doesn't match any release tag, so we track master.
       image = {

@@ -137,6 +137,7 @@ module "object_store" {
 
   name                        = "outline"
   namespace                   = local.namespace
+  part_of                     = local.namespace
   buckets                     = [local.files_bucket]
   storage_size                = var.files_storage_size
   memory_request              = "96Mi"
@@ -156,6 +157,7 @@ module "valkey" {
   source = "../valkey"
 
   namespace = local.namespace
+  part_of   = local.namespace
 }
 
 resource "helm_release" "outline" {
@@ -184,7 +186,7 @@ resource "helm_release" "outline" {
             annotations = {
               "omelette.gay/keycloak-secret-revision" = tostring(var.keycloak_secret_revision)
             }
-            labels      = module.valkey.client_pod_labels
+            labels      = merge(module.valkey.client_pod_labels, { "app.kubernetes.io/part-of" = local.namespace })
             hostAliases = var.host_aliases
 
             # Run in the same location as the database's primary, so queries don't cross the link between the nodes.
@@ -470,6 +472,7 @@ resource "kubernetes_manifest" "probe" {
       targets = {
         staticConfig = {
           static = ["https://${var.host}/_health"]
+          labels = { part_of = local.namespace }
         }
       }
     }

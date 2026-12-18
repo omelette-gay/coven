@@ -133,6 +133,7 @@ module "object_store" {
 
   name                        = "vikunja"
   namespace                   = local.namespace
+  part_of                     = local.namespace
   buckets                     = [local.files_bucket]
   storage_size                = var.attachments_storage_size
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
@@ -167,6 +168,7 @@ resource "helm_release" "this" {
           "omelette.gay/keycloak-secret-revision" = tostring(var.keycloak_secret_revision)
         }
 
+        podLabels   = { "app.kubernetes.io/part-of" = local.namespace }
         hostAliases = var.host_aliases
 
         resources = { requests = { cpu = "10m", memory = "144Mi" } }
@@ -399,6 +401,7 @@ resource "kubernetes_manifest" "probe" {
       targets = {
         staticConfig = {
           static = ["https://${var.host}/"]
+          labels = { part_of = local.namespace }
         }
       }
     }

@@ -142,6 +142,7 @@ resource "helm_release" "mail" {
 
   values = [yamlencode(merge(
     {
+      pod = { labels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.mail.metadata[0].name } }
       config = {
         general = { ALLOWED_SENDER_DOMAINS = var.domain }
         postfix = { myhostname = var.domain }

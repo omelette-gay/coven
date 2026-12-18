@@ -616,6 +616,12 @@ kubectl -n <namespace> logs <cluster>-<n>
 Each cluster normally has a primary and a replica on different nodes. After a reboot both can end up on the same
 node; the rolling reboot playbook rebalances this.
 
+**`CNPGClusterOffline`** (or **`MySQLDown`** for a MariaDB) means the app's database has no instance running, so the
+app is down too. The `database-down` chain holds back the app's `HttpProbeFailed` and the database's own
+`CNPGInstanceMetricsAbsent` and `CNPGClusterHACritical`, matched by `part_of` (see
+[labelling an app](./deploying-apps.md#labelling-an-app)). The app's pod alerts still arrive. Start with
+`kubectl cnpg status` and the instances' events.
+
 **`PostgresReplicationSlotInactive`** means a standby isn't streaming from the primary, which keeps WAL for it until it
 catches up, so the primary's volume fills. Find the standby with `kubectl cnpg status`: it's usually down, or on the
 other side of a broken WireGuard link, and `CNPGClusterHACritical` is firing too. If the standby is gone for good,
@@ -770,7 +776,8 @@ update to show.
 Some alerts are held back while another one is firing, so one problem doesn't send a dozen messages.
 
 - **Severity ladder**: critical > error > warning > info. While an alert fires at one severity, the same alert (equal
-  `namespace` and `alertname`) at a lower severity is inhibited.
+  `namespace` and `family`) at a lower severity is inhibited. `family` is the alert's name, without `Warning` or
+  `Critical` for CNPG's pairs, so `CNPGClusterLowDiskSpaceCritical` holds back `CNPGClusterLowDiskSpaceWarning`.
 - **Chains**: a chain is a cause and its knock-ons, such as `site-unreachable`. Alerts that belong to exactly one chain
   have a `chain` label and are grouped by `chain`: the first alert goes out on its own, and updates about five minutes
   apart list the whole chain, with `chain_role: cause` alerts first. Alerts that are knock-ons in several chains don't

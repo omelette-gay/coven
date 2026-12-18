@@ -145,6 +145,7 @@ module "object_store" {
 
   name                        = "grist"
   namespace                   = local.namespace
+  part_of                     = local.namespace
   buckets                     = [local.docs_bucket]
   versioned_buckets           = [local.docs_bucket]
   storage_size                = var.documents_storage_size
@@ -159,6 +160,7 @@ module "valkey" {
   source = "../valkey"
 
   namespace    = local.namespace
+  part_of      = local.namespace
   storage_size = "1Gi"
 }
 
@@ -202,7 +204,7 @@ resource "helm_release" "grist" {
             annotations = {
               "omelette.gay/keycloak-secret-revision" = tostring(var.keycloak_secret_revision)
             }
-            labels      = module.valkey.client_pod_labels
+            labels      = merge(module.valkey.client_pod_labels, { "app.kubernetes.io/part-of" = local.namespace })
             hostAliases = var.host_aliases
 
             # Run in the same location as the database's primary, so queries don't cross the link between the nodes.
@@ -589,6 +591,7 @@ resource "kubernetes_manifest" "probe" {
       targets = {
         staticConfig = {
           static = ["https://${var.host}/status"]
+          labels = { part_of = local.namespace }
         }
       }
     }
