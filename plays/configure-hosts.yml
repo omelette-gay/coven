@@ -9,6 +9,13 @@
     - omelette.k3s-backup
     - role: omelette.k3s-audit-log
       when: "'k3s_controllers' in group_names"
+    - role: omelette.coredns
+      when: "'k3s_controllers' in group_names"
+      vars:
+        # renovate: datasource=docker depName=ghcr.io/coredns/charts/coredns
+        coredns_chart_version: 1.50.10
+        # renovate: datasource=docker depName=coredns/coredns
+        coredns_image_tag: 1.15.0
     - role: xanmanning.k3s
       vars:
         k3s_become: true

@@ -1,0 +1,32 @@
+---
+# CoreDNS from its upstream Helm chart, in place of the copy k3s packages, so there can be one replica per location
+# (topology.kubernetes.io/zone) that tolerates the location taint, with each location's pods sent to their own. k3s
+# re-applies its packaged manifest on every start, which resets any changes to it, so a .skip file stops it applying
+# coredns.yaml without deleting what it deployed. Don't use k3s's `disable: [coredns]` instead: that deletes the
+# objects this chart adopts.
+#
+# k3s's helm-controller installs the chart from this HelmChart, so a new cluster has DNS before Terraform runs. This
+# runs before k3s is installed, so the files are in place before its first start.
+- name: Create k3s's manifests directory, which doesn't exist before k3s's first install
+  ansible.builtin.file:
+    path: /var/lib/rancher/k3s/server/manifests
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Stop k3s applying its packaged CoreDNS
+  ansible.builtin.copy:
+    content: ""
+    dest: /var/lib/rancher/k3s/server/manifests/coredns.yaml.skip
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install CoreDNS's HelmChart
+  ansible.builtin.template:
+    src: coredns-helmchart.yaml.j2
+    dest: /var/lib/rancher/k3s/server/manifests/coredns-helmchart.yaml
+    owner: root
+    group: root
+    mode: "0644"
