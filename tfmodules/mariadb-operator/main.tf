@@ -44,10 +44,13 @@ resource "helm_release" "mariadb_operator" {
   max_history = 10
 
   values = [yamlencode({
-    metrics   = { enabled = true }
-    resources = { requests = { cpu = "10m", memory = "512Mi" } }
+    metrics        = { enabled = true }
+    resources      = { requests = { cpu = "10m", memory = "512Mi" } }
+    tolerations    = var.tolerations
+    certController = { tolerations = var.tolerations }
     webhook = {
-      resources = { requests = { cpu = "10m", memory = "80Mi" } }
+      resources   = { requests = { cpu = "10m", memory = "80Mi" } }
+      tolerations = var.tolerations
       cert = {
         certManager = {
           enabled = true

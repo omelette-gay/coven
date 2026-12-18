@@ -44,6 +44,7 @@ module "keycloak_db" {
   postgresql_major = local.postgresql_major
   instances        = var.postgresql_instances
   preferred_zone   = var.postgresql_preferred_zone
+  tolerations      = var.postgresql_tolerations
   memory_request   = "176Mi"
   # The database was created on the legacy `postgresql:16` image, whose initdb wrote en_US.utf8 into postgresql.conf
   # for these. The catalog's minimal images only have the C locales, so Postgres won't start with those lines

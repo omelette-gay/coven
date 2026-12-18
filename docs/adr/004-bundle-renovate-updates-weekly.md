@@ -32,7 +32,7 @@ releases are significant upgrades) still apply. They only concern minor releases
 
 | Bundle | Contains |
 |---|---|
-| **Platform (non-major)** | Helm chart minor and patch updates, and the container images used by the platform (`rustfs/rc`, and patch releases of the Hetzner external-dns webhook) |
+| **Platform (non-major)** | Helm chart minor and patch updates, and the container images used by the platform (`rustfs/rc`, `python`, and patch releases of the Hetzner external-dns webhook) |
 | **Apps (non-major)** | Charts and images for the apps this repo deploys, such as the game servers. Self-deploying apps are updated in their own repositories |
 | **Tooling (non-major)** | Python packages (lock file only) and Galaxy collections used by Ansible, in-range Terraform provider updates, Terraform CLI patch releases, and GitHub Actions (including the Helm CLI version used in CI) |
 | **Lock file maintenance** | Unchanged from ADR 003 |

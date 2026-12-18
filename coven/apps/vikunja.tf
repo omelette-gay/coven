@@ -15,4 +15,5 @@ module "vikunja" {
   longhorn_recurring_job_name = local.longhorn_backup_job_name
   backup_bucket               = local.backup_bucket
   postgresql_preferred_zone   = local.postgresql_preferred_zone
+  postgresql_tolerations      = local.location_tolerations
 }

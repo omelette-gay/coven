@@ -479,6 +479,10 @@ These are worth knowing about as they can explain alerts and restarts:
   (see [ADR 009](./adr/009-take-postgres-images-from-a-shared-image-catalog.md)). Once merged, the operator rolls every
   database whose image changed, five minutes apart, with a switchover each, so expect brief primary changes and
   restarts across all the Postgres clusters.
+- **CNPG primaries are switched back to their preferred zone** (the `coven.omelette.gay/preferred-zone` label, see
+  [ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)) by the `switch-to-preferred-zone`
+  CronJob in `cnpg-system`, every five minutes, after a rolling update, a failover or a cordon has moved them. Each
+  switch-back is a switchover, so expect a brief primary change after a node comes back.
 - **k3s datastore snapshots** are taken on strix every 6 hours (00:00, 06:00, 12:00 and 18:00 UTC, plus up to 30
   minutes of random delay), and kept for 14 days.
 - **Backup service account keys** (one per service) are rotated every 30 days by Terraform, which rewrites the secrets

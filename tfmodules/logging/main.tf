@@ -68,9 +68,12 @@ resource "helm_release" "loki" {
     # The caches' memcached containers are sized by allocatedMemory in the values file. memcachedExporter covers both
     # caches' exporters
     yamlencode({
-      singleBinary      = { resources = { requests = { cpu = "20m", memory = var.loki_memory_request } } }
-      sidecar           = { resources = { requests = { cpu = "10m", memory = "112Mi" } } }
-      lokiCanary        = { resources = { requests = { cpu = "10m", memory = "80Mi" } } }
+      singleBinary = { resources = { requests = { cpu = "20m", memory = var.loki_memory_request } } }
+      sidecar      = { resources = { requests = { cpu = "10m", memory = "112Mi" } } }
+      lokiCanary = {
+        resources   = { requests = { cpu = "10m", memory = "80Mi" } }
+        tolerations = var.tolerations
+      }
       memcachedExporter = { resources = { requests = { cpu = "10m", memory = "32Mi" } } }
       gateway = {
         resources = { requests = { cpu = "10m", memory = "32Mi" } }
@@ -153,6 +156,7 @@ resource "helm_release" "alloy" {
     yamlencode({
       alloy          = { resources = { requests = { cpu = "25m", memory = var.alloy_memory_request } } }
       configReloader = { resources = { requests = { cpu = "10m", memory = "64Mi" } } }
+      controller     = { tolerations = var.tolerations }
     }),
   ]
 

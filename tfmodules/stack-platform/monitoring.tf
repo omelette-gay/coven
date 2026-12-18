@@ -171,7 +171,9 @@ resource "kubernetes_manifest" "alertmanager_discord" {
 # A dead man's switch for the alerting chain: posts to Discord when Alertmanager's Watchdog heartbeats stop
 module "this_is_fine" {
   source = "../this-is-fine"
-  count  = var.dead_mans_switch == null ? 0 : 1
+
+  tolerations = var.location_tolerations
+  count       = var.dead_mans_switch == null ? 0 : 1
 
   namespace              = local.namespaces.monitoring
   source_name            = var.dead_mans_switch.source_name
@@ -184,6 +186,8 @@ module "this_is_fine" {
 
 module "logging" {
   source = "../logging"
+
+  tolerations = var.location_tolerations
 
   namespace           = local.namespaces.monitoring
   storage_size        = var.loki_storage_size

@@ -152,3 +152,14 @@ variable "observability_node_labels" {
   default     = {}
   nullable    = false
 }
+
+variable "location_tolerations" {
+  description = "Tolerations for the taints on nodes at a location (on coven, grimhilde's coven.omelette.gay/location=gs:NoSchedule), given to the workloads that can or must run there: per-node agents, stateless operators and the database instances (see ADR 013). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

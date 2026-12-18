@@ -50,8 +50,9 @@ resource "helm_release" "external_dns" {
   max_history = 10
 
   values = [yamlencode({
-    policy    = "sync"
-    resources = { requests = { cpu = "10m", memory = "160Mi" } }
+    policy      = "sync"
+    resources   = { requests = { cpu = "10m", memory = "160Mi" } }
+    tolerations = var.tolerations
     provider = {
       name = "webhook"
       webhook = {

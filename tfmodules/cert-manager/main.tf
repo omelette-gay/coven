@@ -33,10 +33,12 @@ resource "helm_release" "cert_manager" {
   max_history = 10
 
   values = [yamlencode({
-    crds       = { enabled = true }
-    resources  = { requests = { cpu = "10m", memory = "144Mi" } }
-    cainjector = { resources = { requests = { cpu = "10m", memory = "160Mi" } } }
-    webhook    = { resources = { requests = { cpu = "10m", memory = "88Mi" } } }
+    crds            = { enabled = true }
+    resources       = { requests = { cpu = "10m", memory = "144Mi" } }
+    tolerations     = var.tolerations
+    cainjector      = { resources = { requests = { cpu = "10m", memory = "160Mi" } }, tolerations = var.tolerations }
+    webhook         = { resources = { requests = { cpu = "10m", memory = "88Mi" } }, tolerations = var.tolerations }
+    startupapicheck = { tolerations = var.tolerations }
     prometheus = {
       enabled        = true
       servicemonitor = { enabled = true }

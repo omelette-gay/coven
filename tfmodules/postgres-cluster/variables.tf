@@ -100,3 +100,14 @@ variable "backup_sidecar_memory_request" {
   type        = string
   default     = "48Mi"
 }
+
+variable "tolerations" {
+  description = "Tolerations for the instances, so one can run on each tainted node's location (see ADR 013). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

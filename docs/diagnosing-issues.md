@@ -652,8 +652,11 @@ app is down too. The `database-down` chain holds back the app's `HttpProbeFailed
 **`CNPGPrimaryOutsidePreferredZone`** means a database's primary isn't in the zone set by its cluster's
 `coven.omelette.gay/preferred-zone` label (`xdc` for most, `gs` for Home Assistant's; see
 [ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so its apps reach it over the
-WireGuard tunnel. It's usually left over from a failover. Once the instance in the preferred zone is healthy and
-streaming (`kubectl cnpg status`), switch it back, which briefly interrupts the app's connections:
+WireGuard tunnel. The `switch-to-preferred-zone` CronJob in `cnpg-system` normally switches a primary back within five
+minutes of the instance in its preferred zone being ready, so this firing means it couldn't. Its logs say what it's
+waiting for (`kubectl logs -n cnpg-system job/<latest switch-to-preferred-zone job>`): the cluster not being healthy,
+or no ready instance in the preferred zone on a schedulable node. Once that's fixed it switches back by itself; to do
+it by hand, which briefly interrupts the app's connections:
 
 ```shell
 kubectl cnpg promote <cluster> <instance in the preferred zone> -n <namespace>

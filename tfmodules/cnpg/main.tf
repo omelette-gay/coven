@@ -38,7 +38,8 @@ resource "helm_release" "cnpg" {
   max_history = 10
 
   values = [yamlencode({
-    resources = { requests = { cpu = "10m", memory = "112Mi" } }
+    resources   = { requests = { cpu = "10m", memory = "112Mi" } }
+    tolerations = var.tolerations
     monitoring = {
       podMonitorEnabled = true
       grafanaDashboard  = { create = true }
@@ -118,7 +119,8 @@ resource "helm_release" "plugin_barman_cloud" {
   max_history = 10
 
   values = [yamlencode({
-    resources = { requests = { cpu = "10m", memory = "64Mi" } }
+    resources   = { requests = { cpu = "10m", memory = "64Mi" } }
+    tolerations = var.tolerations
   })]
 
   depends_on = [helm_release.cnpg]

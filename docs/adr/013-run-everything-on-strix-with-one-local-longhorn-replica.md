@@ -115,18 +115,18 @@ when grimhilde is tainted, so an app restarted while its primary is elsewhere st
 
 - **Each CNPG cluster has a preferred zone** for its primary, set as a label on the cluster: `gs` for Home Assistant's
   database, so its primary stays next to Home Assistant, and `xdc` for the rest. CNPG can't prefer a node for the
-  primary itself, so the reboot play switches primaries back to their preferred zone, and an alert fires when a primary
-  is elsewhere.
+  primary itself, so a job switches each primary back to its preferred zone once the instance there is ready and its
+  node is schedulable, and an alert fires when a primary stays elsewhere.
 - **CNPG instances stay on their own node.** While a node reboots, its instance waits, and when the node is back it
   catches up from the primary's WAL.
 - **The kubelet shuts pods down gracefully when a node shuts down** (`shutdownGracePeriodByPodPriority`), stopping
   pods in priority order, with Longhorn's last so volumes outlive the pods using them. Longhorn's priority class is
   below the kubelet's critical threshold, so `shutdown-grace-period-critical-pods` alone wouldn't do this. Today the
   kubelet doesn't shut pods down at all, and they're killed by systemd in no particular order.
-- **Rebooting a node becomes cordon and reboot**, with no drain and no switchover. Rebooting strix is a full outage
-  either way, and the switchover would only move primaries to grimhilde and back. Rebooting grimhilde stops Home
-  Assistant either way, so moving its database's primary to strix gains nothing. Stateless pods that tolerate the
-  taint start again on strix while grimhilde is cordoned. CNPG's `failoverDelay` is set long enough to cover a node
+- **Rebooting a node becomes cordon and reboot**, with no drain. Cordoning makes CNPG switch the node's primaries
+  over to the other node first, which loses no writes, and once the node is back and uncordoned the job above switches
+  them back. Rebooting strix is a full outage either way, as is rebooting grimhilde for Home Assistant. Stateless pods
+  that tolerate the taint start again on strix while grimhilde is cordoned. CNPG's `failoverDelay` is set long enough to cover a node
   starting up, so the operator doesn't promote a standby while the primary is still starting. With the only API
   server on strix, CNPG can't fail over while strix is down anyway.
 
@@ -208,7 +208,7 @@ either way, and draining means switching each primary away and back.
   with it. Rebooting grimhilde affects only Home Assistant, the dead man's switch, the standbys and whatever
   stateless work is running there.
 - **After an unplanned failover a CNPG primary may be left outside its preferred zone**, with its apps reaching it over
-  the tunnel until it's switched back. The alert covers this.
+  the tunnel until the instance there is back and the job switches it back. The alert fires if that doesn't happen.
 - **strix has less memory to spare,** about 45 GB requested out of 67, with less left for the page cache. Watch it,
   and let more stateless workloads tolerate the taint if it gets tight.
 - **Some settings exist only because of the tunnel** (the 30 s replica timeout, checksums on new snapshots, the drain

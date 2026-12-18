@@ -44,6 +44,7 @@ module "kube_prometheus_stack" {
 
   postgresql_instances      = var.grafana_postgresql_instances
   postgresql_preferred_zone = var.postgresql_preferred_zone
+  postgresql_tolerations    = var.location_tolerations
   backup_bucket             = var.backup_bucket
 
   prometheus_memory_request = var.memory_requests.prometheus

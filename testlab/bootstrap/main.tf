@@ -71,6 +71,9 @@ module "bootstrap" {
   grafana_postgresql_instances      = 1
   postgresql_preferred_zone         = "testlab"
 
+  # The testlab has no taints, but tolerates coven's so that it runs the same settings (ADR 013)
+  location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
+
   # Keycloak's certificate comes from Vault's CA, which Grafana doesn't trust
   insecure_tls = true
   # Keycloak's hostname doesn't resolve inside the testlab

@@ -23,8 +23,11 @@ It sets what every database here has in common:
   [backup-credentials](../backup-credentials/README.md) module, which needs Vault, so the bootstrap stack's databases
   get theirs from the platform stack.
 - **A preferred zone**, `preferred_zone`, set as the `coven.omelette.gay/preferred-zone` label on the Cluster: the
-  zone its primary should normally be in. An alert fires when it's elsewhere (see
+  zone its primary should normally be in. The [cnpg](../cnpg/README.md) module's job switches it back there, and an
+  alert fires when it stays elsewhere (see
   [ADR 013](../../docs/adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)).
+- **One instance on each node**: the instances' anti-affinity is `required` on `kubernetes.io/hostname`, so two never
+  share a node, and an instance with nowhere to go waits. `tolerations` lets them run on tainted nodes.
 
 ```hcl
 module "db" {
@@ -34,7 +37,7 @@ module "db" {
   database         = "outline"
   postgresql_major = "18"
   instances        = var.postgresql_instances
-  preferred_zone        = var.postgresql_preferred_zone
+  preferred_zone   = var.postgresql_preferred_zone
   memory_request   = "160Mi"
   storage_size     = var.postgresql_storage_size
 

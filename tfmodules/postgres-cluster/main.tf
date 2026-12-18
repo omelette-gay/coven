@@ -38,7 +38,13 @@ resource "helm_release" "cluster" {
         {
           additionalLabels = var.preferred_zone == null ? {} : { "coven.omelette.gay/preferred-zone" = var.preferred_zone }
           instances        = var.instances
-          resources        = { requests = { cpu = var.cpu_request, memory = var.memory_request } }
+          # Never two instances on the same node. Setting affinity replaces the chart's, whose topologyKey is the zone
+          affinity = {
+            topologyKey         = "kubernetes.io/hostname"
+            podAntiAffinityType = "required"
+            tolerations         = var.tolerations
+          }
+          resources = { requests = { cpu = var.cpu_request, memory = var.memory_request } }
           imageCatalogRef = {
             kind = "ClusterImageCatalog"
             name = local.image_catalog

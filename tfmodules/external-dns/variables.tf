@@ -26,3 +26,14 @@ variable "vault_kubernetes_auth_backend" {
   type        = string
   default     = "kubernetes"
 }
+
+variable "tolerations" {
+  description = "Tolerations so external-dns can run on tainted nodes (see ADR 013). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

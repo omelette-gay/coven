@@ -31,3 +31,14 @@ variable "vault_kubernetes_auth_backend" {
   description = "The Vault Kubernetes auth backend External Secrets logs in with"
   type        = string
 }
+
+variable "tolerations" {
+  description = "Tolerations for the taints on the node it runs on, away from Alertmanager (see ADR 013). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

@@ -42,6 +42,17 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
+variable "postgresql_tolerations" {
+  description = "Tolerations for the database's instances (see the postgres-cluster module). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}
+
 variable "postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances"
   type        = number

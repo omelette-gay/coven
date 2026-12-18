@@ -7,6 +7,7 @@ module "glitchtip" {
   keycloak_secret_revision  = var.glitchtip_keycloak_secret_revision
   postgresql_instances      = var.glitchtip_postgresql_instances
   postgresql_preferred_zone = var.postgresql_preferred_zone
+  postgresql_tolerations    = var.location_tolerations
 
   # backed up only where there's a backup bucket, like Keycloak
   backup_bucket               = var.backup_bucket

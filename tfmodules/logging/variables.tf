@@ -63,3 +63,14 @@ variable "required_node_labels" {
   default     = {}
   nullable    = false
 }
+
+variable "tolerations" {
+  description = "Tolerations for the per-node agents (Alloy and Loki's canary), so they run on tainted nodes too (see ADR 013). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

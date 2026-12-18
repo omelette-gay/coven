@@ -36,3 +36,14 @@ variable "backup_credentials_secret" {
   type        = string
   default     = "gcp-backup-creds"
 }
+
+variable "tolerations" {
+  description = "Tolerations for every Longhorn component, so it runs on tainted nodes (see ADR 013). The chart's components get them at once; the ones Longhorn manages itself only once every volume is detached (see the README). Empty for none"
+  type = list(object({
+    key      = string
+    operator = optional(string, "Equal")
+    value    = optional(string)
+    effect   = string
+  }))
+  default = []
+}

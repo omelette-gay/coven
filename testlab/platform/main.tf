@@ -117,7 +117,10 @@ module "platform" {
   glitchtip_host                 = "errors.coven.local"
   glitchtip_postgresql_instances = 1
   postgresql_preferred_zone      = "testlab"
-  glitchtip_sender_email         = "glitchtip@coven.local"
+
+  # The testlab has no taints, but tolerates coven's so that it runs the same settings (ADR 013)
+  location_tolerations   = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
+  glitchtip_sender_email = "glitchtip@coven.local"
 
   cluster_domain     = local.cluster_domain
   kubernetes_api_url = "https://192.168.57.100:6443"
