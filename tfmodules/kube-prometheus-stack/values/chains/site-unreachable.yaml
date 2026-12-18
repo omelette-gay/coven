@@ -10,7 +10,6 @@ inhibits:
   - alerts:
       - TargetDown
       - KubeDaemonSetRolloutStuck
-      - LonghornVolumeStatusWarning
       - LonghornVolumeNotAttached
       - CNPGClusterHACritical
       - CNPGInstanceMetricsAbsent

@@ -19,6 +19,9 @@ kube-state-metrics:
       - apiGroups: [ "postgresql.cnpg.io" ]
         resources: [ "clusters" ]
         verbs: [ "list", "watch" ]
+      - apiGroups: [ "longhorn.io" ]
+        resources: [ "volumes" ]
+        verbs: [ "list", "watch" ]
 
   customResourceState:
     enabled: true
@@ -79,12 +82,30 @@ kube-state-metrics:
                       preferred_zone: [ metadata, labels, coven.omelette.gay/preferred-zone ]
                       current_primary: [ status, currentPrimary ]
 
+          # Each Longhorn volume's replica count, for LonghornVolumeExtraReplicas: Longhorn's own metrics don't have it.
+          # The labels match Longhorn's volume metrics
+          - groupVersionKind:
+              group: longhorn.io
+              version: v1beta2
+              kind: Volume
+            labelsFromPath:
+              volume: [ metadata, name ]
+              pvc: [ status, kubernetesStatus, pvcName ]
+              pvc_namespace: [ status, kubernetesStatus, namespace ]
+            metrics:
+              - name: longhorn_volume_spec_number_of_replicas
+                help: "How many replicas each Longhorn volume is set to have"
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [ spec, numberOfReplicas ]
+
   prometheus:
     monitor:
       http:
         metricRelabelings:
           - action: replace
             sourceLabels: [ __name__ ]
-            regex: 'kube_customresource_(mariadb_physicalbackup_.+|cnpg_cluster_info)'
+            regex: 'kube_customresource_(mariadb_physicalbackup_.+|cnpg_cluster_info|longhorn_volume_spec_number_of_replicas)'
             targetLabel: __name__
             replacement: '${1}'
