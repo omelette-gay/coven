@@ -79,3 +79,49 @@ tests:
               summary: "A RustFS store's drive keeps timing out"
               description: "loki-rustfs has had 200 drive timeouts in the last 10 minutes, for 15 minutes. When this happened to Loki's store, writes to it failed."
               runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+
+  # RustfsScannerNotCompleting
+  - interval: 10m
+    input_series:
+      # Loki's store: every cycle stops at the time limit, so the count never moves
+      - series: 'rustfs_scanner_completed_cycles{service_name="loki-rustfs", pod="loki-rustfs-0", instance="10.42.0.50:9000"}'
+        values: '0+0x60'
+      # A healthy store completing a cycle every hour, restarted at 5h: the new pod starts again from 0
+      - series: 'rustfs_scanner_completed_cycles{service_name="outline-rustfs", pod="outline-rustfs-0", instance="10.42.0.60:9000"}'
+        values: '0 0 0 0 0 1 1 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 5 5'
+      - series: 'rustfs_scanner_completed_cycles{service_name="outline-rustfs", pod="outline-rustfs-0", instance="10.42.0.61:9000"}'
+        values: '_x30 0 0 0 0 0 1 1 1 1 1 1 2 2 2 2 2 2 3 3 3 3 3 3 4 4 4 4 4 4 5'
+      # A new store, created at 8h, that completes its first cycle 2 hours in
+      - series: 'rustfs_scanner_completed_cycles{service_name="grist-rustfs", pod="grist-rustfs-0", instance="10.42.0.70:9000"}'
+        values: '_x48 0+0x11 1'
+    alert_rule_test:
+      # Too young to tell: no store has six hours of history yet
+      - eval_time: 5h50m
+        alertname: RustfsScannerNotCompleting
+        exp_alerts: []
+      # Loki's has six hours without a completed cycle; Outline's completes cycles across its restart
+      - eval_time: 6h10m
+        alertname: RustfsScannerNotCompleting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service_name: loki-rustfs
+            exp_annotations:
+              summary: A RustFS store's background scanner never finishes
+              description: >-
+                The scanner in loki-rustfs hasn't completed a cycle in 6 hours, so the store is never fully scanned.
+                Its cycles may be stopping at the time limit.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
+      # The new store hasn't completed a cycle yet, but it's only 2 hours old
+      - eval_time: 9h50m
+        alertname: RustfsScannerNotCompleting
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              service_name: loki-rustfs
+            exp_annotations:
+              summary: A RustFS store's background scanner never finishes
+              description: >-
+                The scanner in loki-rustfs hasn't completed a cycle in 6 hours, so the store is never fully scanned.
+                Its cycles may be stopping at the time limit.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#rustfs-and-loki-storage-alerts
