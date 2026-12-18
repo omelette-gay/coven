@@ -112,3 +112,10 @@ module "bootstrap" {
 
   keycloak_bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 }
+
+# Terraform takes over the StorageClass the Longhorn chart made, and replaces it, as its parameters can't change. PVs
+# that use it aren't affected. Remove once applied
+import {
+  to = module.bootstrap.module.longhorn.kubernetes_storage_class_v1.longhorn
+  id = "longhorn"
+}
