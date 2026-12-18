@@ -51,6 +51,11 @@ resource "helm_release" "longhorn" {
       snapshotDataIntegrity                                    = "fast-check"
       snapshotDataIntegrityImmediateCheckAfterSnapshotCreation = true
       fastReplicaRebuildEnabled                                = true
+      # Give new volumes' PVs node affinity for their zone, for StorageClasses with volumeTopology (ADR 013). The CSI
+      # plugin only reads it when it starts
+      csiAllowedTopologyKeys = "topology.kubernetes.io/zone"
+      # For volumes made through Longhorn's UI, e.g. restores; Kubernetes' come from the StorageClass
+      defaultReplicaCount = { v1 = "1", v2 = "1" }
       # For the components Longhorn manages itself: the CSI driver, engine images and instance managers
       taintToleration = join(";", [for t in var.tolerations : "${t.key}${t.value == null ? "" : "=${t.value}"}:${t.effect}"])
     }
@@ -63,8 +68,9 @@ resource "helm_release" "longhorn" {
       pollInterval                 = 180
     }
     persistence = {
-      defaultClassReplicaCount                    = 2
-      defaultDataLocality                         = "best-effort"
+      # The chart's StorageClass can't set volumeTopology, so the StorageClass is being moved to Terraform (#272).
+      # Turning this off leaves the existing one in place
+      createStorageClass                          = false
       allowVolumeCreationWithDegradedAvailability = var.allow_degraded_volumes
     }
     metrics = {
