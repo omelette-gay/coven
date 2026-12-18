@@ -132,23 +132,6 @@ resource "helm_release" "keycloak" {
 
     resources = { requests = { cpu = "130m", memory = var.memory_request } }
 
-    # Run in the same location as the database's primary, so queries don't cross the link between the nodes. Only
-    # checked at scheduling, so after a failover Keycloak stays put until it next restarts. The chart takes this as a
-    # string, which replaces its default anti-affinity between Keycloak replicas; there's only one
-    affinity = yamlencode({
-      podAffinity = {
-        requiredDuringSchedulingIgnoredDuringExecution = [{
-          labelSelector = {
-            matchLabels = {
-              "cnpg.io/cluster"      = module.keycloak_db.cluster_name
-              "cnpg.io/instanceRole" = "primary"
-            }
-          }
-          topologyKey = "topology.kubernetes.io/zone"
-        }]
-      }
-    })
-
     database = {
       vendor = "postgres"
       # the cluster chart names the database cluster <release>-cluster

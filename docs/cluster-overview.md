@@ -230,8 +230,10 @@ that only affect one node, or that started after an OS update on one node.
 
 - There is **only one controller**, so the control plane is a single point of failure. If strix is down, the
   Kubernetes API is down.
-- The controller is not tainted, so it runs normal workloads as well as the control plane. Pods can be scheduled
-  on either node unless they have a node selector or affinity.
+- The controller is not tainted, so it runs normal workloads as well as the control plane. grimhilde is tainted
+  `coven.omelette.gay/location=gs:NoSchedule`, so only pods that tolerate it run there: what needs the home network,
+  per-node agents, the CNPG standbys and some stateless operators (see
+  [ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)).
 - The k3s datastore is **SQLite** (`/var/lib/rancher/k3s/server/db/state.db`), not etcd. A snapshot of it is uploaded
   to `gs://coven-backups/k3s/strix/` every 6 hours by the `k3s-datastore-backup` systemd timer on strix. See
   [backups and recovery](./backups-and-recovery.md#k3s-control-plane--sqlite-state).

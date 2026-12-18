@@ -12,3 +12,8 @@ k3s_agent:
   node-label:
     - coven.omelette.gay/location=gs
     - topology.kubernetes.io/zone=gs
+
+  # Only what needs the home network, or tolerates this, runs here (ADR 013). k3s only applies it when the node
+  # registers; the bootstrap stack taints the existing node (coven/bootstrap/node-taint.tf)
+  node-taint:
+    - coven.omelette.gay/location=gs:NoSchedule
