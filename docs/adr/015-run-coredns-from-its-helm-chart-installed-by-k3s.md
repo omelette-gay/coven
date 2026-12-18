@@ -49,6 +49,7 @@ Ansible (`roles/omelette.coredns`) puts two files in k3s's manifests directory o
 - CoreDNS no longer updates with k3s. Renovate tracks the chart and image versions in `plays/configure-hosts.yml`, and
   they deploy when `configure-hosts.yml` runs.
 - Never add `coredns` to k3s's `disable` list: that deletes the objects the chart adopted. The `.skip` file is enough.
-- k3s's `NodeHosts` (node names to IPs) is no longer served, as node names are in public DNS. k3s still writes it
-  into the `coredns` ConfigMap, where it's unused.
+- The chart's default Corefile replaces k3s's. It doesn't serve k3s's `NodeHosts` (node names to IPs), as node names
+  are in public DNS, and k3s still writes it into the `coredns` ConfigMap, where it's unused. It caches cluster records
+  for 30 seconds where k3s's cached them for 5.
 - The replica count has to match the number of locations (`coredns_replicas` in the inventory).

@@ -21,13 +21,10 @@ spec:
     # The same names, selectors and cluster IP as k3s's CoreDNS, so the chart adopts its objects in place. A
     # Deployment's selector can't be changed, and the kubelets are configured with the Service's IP.
     deployment:
-      name: coredns
       selector:
         matchLabels:
           k8s-app: kube-dns
     k8sAppLabelOverride: kube-dns
-    serviceAccount:
-      name: coredns
     clusterRole:
       nameOverride: system:coredns
     service:
@@ -63,30 +60,3 @@ spec:
         cpu: 10m
         memory: 64Mi
       limits: null
-
-    # k3s's Corefile, without its NodeHosts (node names are in public DNS) and coredns-custom imports (unused)
-    servers:
-      - zones:
-          - zone: .
-            use_tcp: true
-        port: 53
-        plugins:
-          - name: errors
-          - name: health
-            configBlock: |-
-              lameduck 10s
-          - name: ready
-          - name: kubernetes
-            parameters: cluster.local in-addr.arpa ip6.arpa
-            configBlock: |-
-              pods insecure
-              fallthrough in-addr.arpa ip6.arpa
-          - name: prometheus
-            parameters: 0.0.0.0:9153
-          - name: cache
-            parameters: 30
-          - name: loop
-          - name: reload
-          - name: loadbalance
-          - name: forward
-            parameters: . /etc/resolv.conf
