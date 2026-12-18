@@ -121,7 +121,7 @@ locals {
     path = "/probe"
   }
 
-  # Game servers are reached through strix's load balancer IP, so run them on the xdc node. A requirement rather than
-  # a preference, so they come back to strix after a drain instead of staying on grimhilde
-  game_server_node = { "coven.omelette.gay/location" = "xdc" }
+  # Run game servers next to the load balancer they're reached through, for speed (ADR 013). A requirement, as the
+  # Factorio chart only takes a nodeSelector
+  game_server_node = { "svccontroller.k3s.cattle.io/enablelb" = "true" }
 }

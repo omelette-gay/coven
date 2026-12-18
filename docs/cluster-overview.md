@@ -247,17 +247,16 @@ that only affect one node, or that started after an OS update on one node.
   it arrived at, which is why Traefik has to be where ServiceLB is. While strix is drained or rebooting, Traefik has
   nowhere to run, so public sites are down until strix is uncordoned. Traefik has no PodDisruptionBudget, so it doesn't
   block the drain.
-- Workloads that must use a datacentre IP (e.g. outbound mail and the game servers) are pinned to
-  `coven.omelette.gay/location=xdc`.
-- **Monitoring is pinned to strix too**: Prometheus, Alertmanager, Loki (with its gateway, caches and RustFS store),
-  through `observability_node_labels` in both stacks. With only two sites, nothing can tell whether the other node or
-  just the WireGuard link died, so when the link breaks strix's side wins: the cluster is down without strix anyway.
-  Monitoring then keeps running and alerting from strix, and grimhilde's logs and metrics are missing until the link
-  is back. It's a requirement rather than a preference, so it comes back to strix after a drain instead of staying on
-  grimhilde; the cost is that monitoring is down while strix is drained or rebooting, as public sites already are.
-- Each node also has the standard `topology.kubernetes.io/zone` label, set to the same value as its location. CNPG's
-  pod anti-affinity uses it to keep each database's primary and replica in different locations, and Longhorn and the
-  scheduler read it too.
+- Outbound mail, which must use the datacentre IP, is pinned to `coven.omelette.gay/location=xdc`. The game servers
+  are pinned to `svccontroller.k3s.cattle.io/enablelb=true`, next to the load balancer they're reached through.
+- **Monitoring is pinned to the control plane, strix**: Prometheus, Alertmanager, Loki (with its gateway, caches and
+  RustFS store), through `observability_node_labels` (`node-role.kubernetes.io/control-plane=true`) in both stacks. With
+  only two sites, nothing can tell whether the other node or just the WireGuard link died, so when the link breaks
+  strix's side wins: the cluster is down without strix anyway. Monitoring then keeps running and alerting from strix,
+  and grimhilde's logs and metrics are missing until the link is back. It's a requirement rather than a preference, so
+  monitoring is down while strix is rebooting, as public sites already are.
+- Each node also has the standard `topology.kubernetes.io/zone` label, set to the same value as its location. Each
+  database's preferred zone refers to it, and Longhorn and the scheduler read it too.
 - See [names and numbers](./names-and-numbers.md) for naming conventions and IP ranges.
 
 The inventory for these hosts is in [coven/inventory/](../coven/inventory/).

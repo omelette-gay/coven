@@ -85,7 +85,7 @@ variable "longhorn_recurring_job_name" {
 }
 
 variable "required_node_labels" {
-  description = "Node labels the server must run on, e.g. { \"coven.omelette.gay/location\" = \"xdc\" }. It's a requirement rather than a preference so the server doesn't stay on another node after a drain"
+  description = "Node labels the server must run on, e.g. { \"svccontroller.k3s.cattle.io/enablelb\" = \"true\" }"
   type        = map(string)
   default     = {}
 }

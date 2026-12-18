@@ -79,9 +79,9 @@ Workloads say where they need to be in terms of what a node provides, using labe
 | The dead man's switch | Tolerates the taint, `required` affinity for `location=gs` (as now) |
 | Outbound mail | `required` affinity for `location=xdc`, for the datacentre IP |
 | Traefik | `required` affinity for `enablelb` (as now). Its Service uses `externalTrafficPolicy: Local`, so it only gets traffic on nodes that run svclb |
-| Game servers | `preferred` affinity for `enablelb`, for speed. Their Services use `externalTrafficPolicy: Cluster`, so they work from any node. Under the taint this changes nothing today, but it records why they're on strix, and it keeps them next to svclb if another node joins the datacentre zone |
+| Game servers | `required` affinity for `enablelb`, for speed (`required` as the Factorio chart only takes a `nodeSelector`). Their Services use `externalTrafficPolicy: Cluster`, so they work from any node. Under the taint this changes nothing today, but it records why they're on strix, and it keeps them next to svclb if another node joins the datacentre zone |
 | Monitoring | `required` affinity for `control-plane`. It talks to the API constantly, and has to stay on strix's side when the tunnel breaks so strix keeps alerting |
-| CNPG instances | Tolerate the taint, with `podAntiAffinityType: required` on the zone, so there's one instance in each location |
+| CNPG instances | Tolerate the taint, with `podAntiAffinityType: required` on the node, so no two instances share a node and there's one in each location while there are two nodes |
 | CoreDNS | One replica per location, tolerating the taint (#274) |
 | Stateless workloads that can run anywhere (operators, controllers, Trivy's scans) | Tolerate the taint |
 | DaemonSets (Longhorn, Alloy, `loki-canary`, node-exporter) | Tolerate the taint |

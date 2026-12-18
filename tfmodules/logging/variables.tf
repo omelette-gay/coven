@@ -58,7 +58,7 @@ variable "alloy_memory_request" {
 }
 
 variable "required_node_labels" {
-  description = "Node labels Loki and its object store must run on, e.g. { \"coven.omelette.gay/location\" = \"xdc\" }, or none to run anywhere. It's a requirement rather than a preference so they don't stay on another node after a drain"
+  description = "Node labels Loki and its object store must run on, e.g. { \"node-role.kubernetes.io/control-plane\" = \"true\" }, or none to run anywhere"
   type        = map(string)
   default     = {}
   nullable    = false
