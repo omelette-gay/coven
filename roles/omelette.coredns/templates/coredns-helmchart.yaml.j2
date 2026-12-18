@@ -18,20 +18,16 @@ spec:
       repository: coredns/coredns
       tag: "{{ coredns_image_tag }}"
 
-    # The same names, selectors and cluster IP as k3s's CoreDNS, so the chart adopts its objects in place. A
+    # The same Deployment selector, Service name and cluster IP as k3s's CoreDNS, whose objects the chart adopted. A
     # Deployment's selector can't be changed, and the kubelets are configured with the Service's IP.
     deployment:
       selector:
         matchLabels:
           k8s-app: kube-dns
     k8sAppLabelOverride: kube-dns
-    clusterRole:
-      nameOverride: system:coredns
     service:
       name: kube-dns
       clusterIP: 10.43.0.10
-      selector:
-        k8s-app: kube-dns
       # Each location's lookups go to its own replica, so they keep working when the WireGuard link is down
       trafficDistribution: PreferSameZone
 
