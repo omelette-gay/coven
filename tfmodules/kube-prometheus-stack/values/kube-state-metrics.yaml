@@ -35,7 +35,7 @@ kube-state-metrics:
               namespace: [ metadata, namespace ]
             metrics:
               - name: mariadb_physicalbackup_status_condition
-                description: "The status of conditions for MariaDB PhysicalBackups resources"
+                help: "The status of conditions for MariaDB PhysicalBackups resources"
                 each:
                   type: Gauge
                   gauge:
@@ -50,7 +50,7 @@ kube-state-metrics:
               # When each condition last changed status. The Complete condition goes False while a backup runs, so this
               # moves on each time a backup finishes. (status.lastScheduleTime moves on whether or not it succeeds.)
               - name: mariadb_physicalbackup_status_condition_last_transition_time_seconds
-                description: "When each condition of MariaDB PhysicalBackups resources last changed status"
+                help: "When each condition of MariaDB PhysicalBackups resources last changed status"
                 each:
                   type: Gauge
                   gauge:
