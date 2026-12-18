@@ -154,7 +154,7 @@ resource "helm_release" "this" {
   namespace   = local.namespace
   repository  = "oci://ghcr.io/go-vikunja/helm-chart"
   chart       = "vikunja"
-  version     = "2.6.0"
+  version     = "2.7.0"
   atomic      = true
   wait        = true
   timeout     = 600
