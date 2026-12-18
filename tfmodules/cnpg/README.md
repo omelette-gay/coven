@@ -6,6 +6,16 @@ Terraform-managed apps), and the barman-cloud plugin, which backs them up to GCS
 [backups and recovery](../../docs/backups-and-recovery.md)). Called by the bootstrap stack. The plugin's webhook
 certificate comes from cert-manager, so cert-manager must be installed first.
 
+## Switching primaries back to their preferred zone
+
+A database can say which zone its primary should normally be in with the `coven.omelette.gay/preferred-zone` label (see
+[ADR 013](../../docs/adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). CNPG can't do this itself,
+so the `switch-to-preferred-zone` CronJob checks every five minutes and asks CNPG for a switchover, as
+`kubectl cnpg promote` does, when a primary is elsewhere. It only does so when the cluster is healthy with every
+instance ready, to a ready instance in the preferred zone on a node that isn't cordoned. The script is
+`files/switch-to-preferred-zone.py`; run it with `DRY_RUN=true` to see what it would do. `tolerations` lets the
+operator, the plugin and this job run on tainted nodes.
+
 ## Image catalog
 
 The module also makes the ClusterImageCatalog every PostgreSQL cluster takes its image from (see

@@ -142,6 +142,24 @@
       ]
     },
     {
+      "description": "Platform: python runs CNPG's switch-to-preferred-zone job, a script using only the standard library. It's pinned by digest to pick up rebuilds of the same tag, so those are bundled too",
+      "matchDatasources": [
+        "docker"
+      ],
+      "matchPackageNames": [
+        "python"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "groupName": "Platform (non-major)",
+      "schedule": [
+        "before 6am on monday"
+      ]
+    },
+    {
       "description": "Platform: the Hetzner webhook is 0.x and manages DNS records, so only its patch releases are grouped",
       "matchDatasources": [
         "docker"
