@@ -300,8 +300,8 @@ If this happens during a deploy, the "Configure Coven hosts" GitHub Actions work
 cluster" job at the end of the "Deploy cluster configuration" workflow, will also fail, because they need their own
 WireGuard tunnel to janus to reach grimhilde.
 
-Expect Longhorn volumes to go degraded and HTTP probes for anything running on grimhilde to fail at the same time.
-Once connectivity is restored, Longhorn will rebuild replicas on its own.
+Expect HTTP probes for anything running on grimhilde to fail at the same time, and Home Assistant's database to fail
+over to its standby on strix. Volumes on strix aren't affected: each volume's only replica is on the node it runs on.
 
 ### "🔥 No Watchdog heartbeat from coven" in Discord
 
@@ -354,18 +354,22 @@ kubectl -n longhorn-system get nodes.longhorn.io
 If the node came back, Longhorn usually salvages the replica by itself and the volume recovers. If it doesn't, or
 the replica's disk is gone, restore the volume from its Longhorn backup (see
 [backups and recovery](./backups-and-recovery.md)), which needs a human. A CNPG instance's volume doesn't need
-restoring: delete the instance's PVC and pod, and CNPG rebuilds it from the primary.
+restoring: [rebuild the instance](./backups-and-recovery.md#rebuilding-an-instance) from the primary.
 
 ### `LonghornVolumeExtraReplicas`
 
 A volume is set to more than one replica, where every volume should have one
 ([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). Either it was made before the
-change, or someone added a replica by hand. Once the replica in the volume's zone is healthy, set the volume to one
-replica and remove the other one in the Longhorn UI. To set the count:
+change, or someone added a replica by hand. Set it to one replica with best-effort data locality, and Longhorn keeps
+the replica on the node the volume is attached to and deletes the other:
 
 ```shell
-kubectl -n longhorn-system patch volumes.longhorn.io <volume> --type=merge -p '{"spec":{"numberOfReplicas":1}}'
+kubectl -n longhorn-system patch volumes.longhorn.io <volume> --type=merge \
+  -p '{"spec":{"numberOfReplicas":1,"dataLocality":"best-effort"}}'
 ```
+
+Check the volume is attached on the right node first. For a CNPG instance,
+[rebuild it](./backups-and-recovery.md#rebuilding-an-instance) instead, which also gives its volume zone node affinity.
 
 ### `LonghornVolumeNotAttached`
 
