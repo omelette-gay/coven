@@ -40,6 +40,104 @@ Volumes without the labels above aren't backed up, but they do have the last two
 by the `daily-snapshot` job), which can be reverted to in the same way. These are only kept on the cluster, so
 don't rely on them as a backup.
 
+### Moving a volume to another zone
+
+Each volume has one replica, in the zone of the node its first pod ran on, and its PV has node affinity for that zone
+([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). A PV's node affinity can't be
+changed, so to move a volume to another zone (because its workload has to run somewhere else, or a node is being
+replaced), copy it onto a new volume in the new zone under the same claim name. Longhorn copies a volume by cloning
+it: a new claim with the old one as its `dataSource`. A clone can't take its source's name, so it takes two: to a
+temporary claim in the new zone, then back to the original name.
+
+This needs the workload stopped for as long as the copies take, which is about as long as reading the volume twice
+(across the WireGuard tunnel if it's moving between sites). It doesn't touch the volume's backups, but the new volume
+has a new name, so its backups start again from a full one, and the old volume's stay in GCS until they're deleted.
+
+1. Stop the workload (`kubectl -n <namespace> scale deployment/<name> --replicas=0`, or the StatefulSet), and wait for
+   the volume to show as detached in Longhorn.
+
+2. Keep the old volume until the move is done, and save the claim, which you'll need to recreate it:
+
+   ```shell
+   NS=<namespace> CLAIM=<claim> ZONE=<zone to move to>
+   PV=$(kubectl -n $NS get pvc $CLAIM -o jsonpath='{.spec.volumeName}')
+   SIZE=$(kubectl -n $NS get pvc $CLAIM -o jsonpath='{.status.capacity.storage}')
+   kubectl patch pv $PV --type=merge -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+   kubectl -n $NS get pvc $CLAIM -o yaml > $CLAIM.yaml
+   ```
+
+   A clone must be exactly the size of its source, which is the claim's capacity, not necessarily what it requests.
+
+3. Clone it to a temporary claim, with a pod in the new zone to use it. The StorageClass waits for a pod before
+   creating a volume, and creates it in that pod's zone:
+
+   ```shell
+   kubectl apply -f - <<YAML
+   apiVersion: v1
+   kind: PersistentVolumeClaim
+   metadata: {name: $CLAIM-move, namespace: $NS}
+   spec:
+     storageClassName: longhorn
+     accessModes: [ReadWriteOnce]
+     resources: {requests: {storage: $SIZE}}
+     dataSource: {kind: PersistentVolumeClaim, name: $CLAIM}
+   ---
+   apiVersion: v1
+   kind: Pod
+   metadata: {name: $CLAIM-move, namespace: $NS}
+   spec:
+     nodeSelector: {topology.kubernetes.io/zone: $ZONE}
+     tolerations: [{key: coven.omelette.gay/location, value: gs, effect: NoSchedule}]
+     securityContext: {runAsNonRoot: true, runAsUser: 65534, seccompProfile: {type: RuntimeDefault}}
+     containers:
+       - name: hold
+         image: busybox:1.38.0
+         command: [sleep, infinity]
+         securityContext: {allowPrivilegeEscalation: false, capabilities: {drop: [ALL]}}
+         volumeMounts: [{name: data, mountPath: /data}]
+     volumes: [{name: data, persistentVolumeClaim: {claimName: $CLAIM-move}}]
+   YAML
+   kubectl -n $NS wait pod $CLAIM-move --for=condition=Ready --timeout=30m
+   kubectl -n $NS delete pod $CLAIM-move
+   ```
+
+   The pod only starts once the clone is complete.
+
+4. Replace the claim with a clone of the temporary one. Copy `metadata.labels` from the saved claim: the
+   `recurring-job.longhorn.io` ones are what keep it backed up.
+
+   ```shell
+   kubectl -n $NS delete pvc $CLAIM
+   kubectl apply -f - <<YAML
+   apiVersion: v1
+   kind: PersistentVolumeClaim
+   metadata:
+     name: $CLAIM
+     namespace: $NS
+     labels: {<the saved claim's labels>}
+   spec:
+     storageClassName: longhorn
+     accessModes: [ReadWriteOnce]
+     resources: {requests: {storage: $SIZE}}
+     dataSource: {kind: PersistentVolumeClaim, name: $CLAIM-move}
+   YAML
+   ```
+
+5. Start the workload. It's what places this volume, so it must be pinned to the new zone (by a `nodeSelector` or
+   node affinity) or only able to run there. Check that the new PV has node affinity for the new zone, that the
+   Longhorn volume is healthy with one replica, and that the app's data is there.
+
+6. Tidy up: delete the temporary claim, which deletes its volume, and the old volume, which the Retain policy kept:
+
+   ```shell
+   kubectl -n $NS delete pvc $CLAIM-move
+   kubectl delete pv $PV
+   kubectl -n longhorn-system delete volumes.longhorn.io $PV
+   ```
+
+   If the old volume was backed up, its backups are now orphaned: delete them from Longhorn's backup page once the
+   new volume has backups of its own.
+
 ## PostgreSQL databases
 
 Postgres databases are backed up using the cloudnative-pg operator. You will first need to make credentials for the
@@ -111,6 +209,27 @@ Alertmanager, not Grafana.
 
 Outline encrypts some of what it keeps in its database with its `SECRET_KEY`, which is in Vault at
 `outline/secret-key`. A restored database is only usable with the same key, so never rotate it.
+
+### Rebuilding an instance
+
+A standby can be thrown away and rebuilt from the primary: when its volume has failed, or to give it a new volume (for
+example in another zone, or with the StorageClass's current settings). Each instance's volume has one replica, so
+this is also how a CNPG volume moves, rather than [moving it](#moving-a-volume-to-another-zone).
+
+Only ever rebuild a standby. To rebuild the primary's instance, switch over first
+(`kubectl cnpg promote -n <namespace> <cluster> <standby>`), and rebuild it once it's a standby. The
+`switch-to-preferred-zone` job switches back afterwards if the new primary isn't in the cluster's preferred zone.
+
+```shell
+kubectl cnpg status -n <namespace> <cluster>     # the cluster is healthy, and which instance is the standby
+kubectl cnpg destroy -n <namespace> <cluster> <standby's number, e.g. 2>
+```
+
+`destroy` deletes the instance's pod and claim, and with them its volume. CNPG then adds a new instance with the next
+number, copied from the primary by a join job. The job has the cluster's tolerations and anti-affinity, so the new
+instance goes on the other node and its volume is created in that node's zone. It takes as long as copying the database
+(over the WireGuard tunnel for one on grimhilde). It's done when `kubectl cnpg status` shows the cluster healthy with
+both instances streaming. Backups aren't affected: they're taken from the cluster, not from either volume.
 
 ### Major upgrades
 

@@ -285,8 +285,8 @@ the rule for each kind of workload).
   stateless, internal workloads tolerate it without needing to be at home. In this repo, the tolerations come from
   `location_tolerations` in each stack; the self-deploying apps set their own.
 - **A volume stays in the zone it was created in.** The default StorageClass makes one replica, in the zone of the node
-  its first pod is scheduled to, and gives the PV node affinity for that zone. Moving a volume means restoring or
-  cloning it (see [backups and recovery](./backups-and-recovery.md)).
+  its first pod is scheduled to, and gives the PV node affinity for that zone. Moving a volume means cloning
+  it (see [moving a volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
 - **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
   Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
   (`node-taint` in its `host_vars`).
