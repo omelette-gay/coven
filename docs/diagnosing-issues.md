@@ -387,6 +387,21 @@ kubectl -n longhorn-system get replicas.longhorn.io -l longhornvolume=<volume> -
 A pod that can't be scheduled (for example, its PV's node affinity points at a zone it isn't allowed in) also shows
 here, as its volume never attaches.
 
+### `PersistentVolumeReleased`
+
+A PV has had no claim for more than a day, but wasn't deleted because its reclaim policy is `Retain`. It's usually the
+old volume from [moving a volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone) or
+[rebuilding a CNPG instance](./backups-and-recovery.md#rebuilding-an-instance), kept until the new one was checked.
+The alert says which claim it belonged to. Once you're sure the data is in its new place, delete the PV and its
+Longhorn volume:
+
+```shell
+kubectl delete pv <persistentvolume>
+kubectl -n longhorn-system delete volumes.longhorn.io <persistentvolume>
+```
+
+If it was backed up, delete its backups too, from Longhorn's backup page: nothing else removes them (#313).
+
 ### `LonghornNodeStorageWarning` / `LonghornDiskStorageWarning`
 
 Disk usage is over 70%. Longhorn is configured to allow over-provisioning, so volumes may have been created that
