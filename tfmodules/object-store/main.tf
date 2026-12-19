@@ -144,6 +144,13 @@ resource "helm_release" "this" {
           name  = "OTEL_RESOURCE_ATTRIBUTES"
           value = "service.namespace=${var.namespace},service.instance.id=$(K8S_POD_NAME),k8s.namespace.name=${var.namespace},k8s.pod.name=$(K8S_POD_NAME)"
         },
+        # The scanner paces its disk reads from the block device's rotational flag: 100 operations/s on spinning or
+        # unknown media, 4000 on flash. Longhorn's v1 iSCSI devices always report themselves as rotational
+        # (https://github.com/longhorn/longhorn/issues/14481), though every Longhorn disk here is NVMe, so the scanner
+        # held itself to 100 and never got through Loki's store in its 30-minute limit (#294). These are RustFS's flash
+        # defaults. Remove them once Longhorn reports the flag from the replicas' disks.
+        { name = "RUSTFS_SCANNER_DISK_IO_BUDGET_IOPS", value = "4000" },
+        { name = "RUSTFS_SCANNER_DISK_IO_BUDGET_BYTES_PER_SEC", value = tostring(256 * 1024 * 1024) },
       ]
     })],
     var.part_of == null ? [] : [yamlencode({ podLabels = { "app.kubernetes.io/part-of" = var.part_of } })],

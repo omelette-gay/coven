@@ -776,6 +776,10 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
   `rustfs_scanner_last_cycle_partial_reason` and `sum by (reason) (increase(rustfs_scanner_partial_cycles_by_reason_total[1d]))`
   (`runtime` means the time limit), and how many objects a cycle gets through (`rustfs_scanner_last_cycle_objects_scanned`).
   Until a cycle completes, the store's usage data stays empty and `rustfs_scanner_bucket_failure_debt` doesn't clear.
+  To see what's slowing it, compare `rate(rustfs_scanner_disk_io_budget_wait_seconds_sum[1h])` (time waiting on the
+  per-disk I/O budget) and `rustfs_scanner_last_cycle_throttle_sleep_duration_seconds` with the volume's disk busy
+  time. Longhorn's devices report themselves as rotational, so the `object-store` module sets the budget explicitly to
+  RustFS's flash values; if the budget is still the main wait, check those environment variables are on the pod.
 - **Drive timeouts, often with Loki's flush failures:** the volume is too slow to answer. Both happened after strix
   reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. A reboot empties the page cache,
   and RustFS 1.0.7's delete-recovery then walks all of `loki-chunks` from disk, half of it over the tunnel to
