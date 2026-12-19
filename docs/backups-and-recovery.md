@@ -103,8 +103,9 @@ has a new name, so its backups start again from a full one, and the old volume's
 
    The pod only starts once the clone is complete.
 
-4. Replace the claim with a clone of the temporary one. Copy `metadata.labels` from the saved claim: the
-   `recurring-job.longhorn.io` ones are what keep it backed up.
+4. Replace the claim with a clone of the temporary one. Copy `metadata.labels` from the saved claim (the
+   `recurring-job.longhorn.io` ones are what keep it backed up), and any `meta.helm.sh/` and `helm.sh/` annotations
+   (without them, the chart that made the claim can't upgrade).
 
    ```shell
    kubectl -n $NS delete pvc $CLAIM
@@ -115,6 +116,7 @@ has a new name, so its backups start again from a full one, and the old volume's
      name: $CLAIM
      namespace: $NS
      labels: {<the saved claim's labels>}
+     annotations: {<the saved claim's Helm annotations, if any>}
    spec:
      storageClassName: longhorn
      accessModes: [ReadWriteOnce]
