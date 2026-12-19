@@ -387,18 +387,45 @@ Kubernetes API, and with it Vault, will be down throughout.
    `node-ip` and flannel interface are its WireGuard address and `wg0`, so k3s may not come up properly without the
    tunnel. If it doesn't, pass `wireguard_private_key` as an extra var too, from wherever you can get it with Vault
    down, and leave out `bootstrap=true`.)
-5. **Check k3s is up** with `sudo k3s kubectl get nodes` on strix, then **unseal Vault** (see
-   [diagnosing issues](./diagnosing-issues.md#vaultissealed)).
-6. **Run the normal deploy** by re-running the "Configure Coven hosts" and "Deploy cluster configuration" GitHub
+5. **Check k3s is up** with `sudo k3s kubectl get nodes` on strix.
+6. **If strix's disks were lost, restore its Longhorn volumes**, Vault's first. Skip this if only the datastore was
+   lost: Longhorn's data is in `/var/lib/longhorn`, so the volumes come back as they were. Each volume has a single
+   replica, on the node it runs on ([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so
+   a volume on strix has no other copy in the cluster, and its Longhorn volume will be faulted. The restored datastore
+   still has each volume's PV and claim, so restore each backup to a Longhorn volume with the same name, and the
+   existing PV picks it up:
+   - Longhorn reads its backups with the credentials in the restored datastore's `gcp-backup-creds` Secret. If its key
+     was rotated after the snapshot was taken, make a temporary HMAC key for Longhorn's service account in the GCP
+     console, put it in that Secret by hand, and delete the key once Terraform has put the usual one back.
+   - In Longhorn's UI, delete the faulted volume, then restore its latest backup (on the Backup page) with the same
+     name. It gets one replica. With best-effort data locality, Longhorn moves the replica to strix once the volume is
+     attached there.
+   - Vault's volume (`vault/data-vault-0`) first, then **unseal Vault** (see
+     [diagnosing issues](./diagnosing-issues.md#vaultissealed)). The rest can follow in any order.
+   - `kubectl get pvc -A -l recurring-job.longhorn.io/nightly-backup=enabled` lists the volumes with Longhorn backups.
+     The rest have no off-site copy of their own:
+     - CNPG instances: the standby on grimhilde survives, and CNPG fails over to it. Then
+       [rebuild](#rebuilding-an-instance) the instance that was on strix. If grimhilde's copy is lost too, restore
+       the database from Barman (above).
+     - MariaDB databases: restore from their own backups (above).
+     - Minecraft's world: restore from the world backups in its `backupdir` volume, which Longhorn does back up.
+     - Prometheus, Loki and its RustFS store, Alertmanager, Grist's Valkey, the mail queue and Trivy's database: these
+       are lost. Delete each faulted volume, claim and PV, and let the workload make new ones.
+
+   Losing grimhilde instead (without needing this runbook) loses Home Assistant's two volumes and the CNPG standbys
+   there. Once a new grimhilde has joined with the same zone label and taint, restore Home Assistant's from their
+   backups the same way (their PVs have node affinity for `gs`, so they wait for it), and rebuild the standbys.
+7. **Unseal Vault** if you didn't in step 6.
+8. **Run the normal deploy** by re-running the "Configure Coven hosts" and "Deploy cluster configuration" GitHub
    Actions workflows (the second applies the three Terraform stacks in order), so that everything, including the
    cluster's services and the normal backup credentials, is put back as it should be. Then delete
    the service account key you created in step 3.
-7. **Expect things to be out of date.** Anything that changed in the cluster after the snapshot was taken (up to about
+9. **Expect things to be out of date.** Anything that changed in the cluster after the snapshot was taken (up to about
    6.5 hours) is lost. Ansible, Terraform and app deploys put back most of it, so re-run the Terraform workflow and any
-   app deploys from that window. Longhorn should re-replicate volumes from grimhilde once it reconnects. CNPG and
-   MariaDB can be restored from their own backups if their data doesn't match.
-8. **Check backups are running again:** `systemctl list-timers k3s-datastore-backup.timer` on strix should show the
-   next run, and the `K3sDatastoreBackupStale` and `K3sDatastoreBackupMissing` alerts shouldn't be firing.
+   app deploys from that window. CNPG and MariaDB can be restored from their own backups if their data doesn't
+   match.
+10. **Check backups are running again:** `systemctl list-timers k3s-datastore-backup.timer` on strix should show the
+    next run, and the `K3sDatastoreBackupStale` and `K3sDatastoreBackupMissing` alerts shouldn't be firing.
 
 #### Restoring an older snapshot
 

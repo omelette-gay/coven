@@ -166,6 +166,11 @@ guessed:
 - **Memory request**: the p95 working set, plus about 20% headroom.
 - **CPU request**: the p95 usage, and at least `10m`.
 
+Almost everything runs on strix ([placement](#placement)), so strix is where room runs out. In December 2026, after
+moving everything there, its pods requested 35 GiB of its 64 GiB allocatable memory (54%) and 4.8 of 12 CPUs. The
+memory that isn't requested is also strix's page cache, which keeps the volumes (all local now) fast. If it gets
+tight, let more stateless workloads tolerate grimhilde's taint rather than squeezing requests.
+
 Prometheus keeps 10 days of metrics, so use all of it, and make sure it covers the busy times (backups and Renovate
 updates). Query it in Grafana Explore, or through the port-forward in
 [diagnosing issues](./diagnosing-issues.md#port-forwards):
@@ -302,8 +307,9 @@ the rule for each kind of workload).
 - The tunnel uses an MTU of 1392 and TCP MSS clamping (to 1220) on strix's public interface, which were added to fix
   connectivity problems in the cluster.
 - If the tunnel, the home internet connection or janus goes down, grimhilde will become `NotReady`, and anything
-  running there will be unreachable. Expect `WireguardPeerDown`, `LonghornNodeDown`, degraded Longhorn volumes and
-  failing HTTP probes to fire together in that case.
+  running there will be unreachable. Expect `WireguardPeerDown`, `LonghornNodeDown` and failing HTTP probes to fire
+  together in that case. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix
+  loses its storage; Home Assistant's database fails over to its standby on strix.
 
 ### How people and automation reach the nodes
 
