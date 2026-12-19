@@ -85,7 +85,7 @@ Between them, they manage:
 - Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
   realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
   this-is-fine, the dead man's switch for alerting; Loki (with a
-  RustFS object store) and Alloy; Longhorn's backup credentials and its nightly backup and daily snapshot jobs;
+  RustFS object store) and Alloy; Longhorn's backup credentials and its nightly backup job;
   external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
   records; the MariaDB operator (`mariadb-system`)
 
@@ -499,10 +499,6 @@ These are worth knowing about as they can explain alerts and restarts:
   their primary's node). While a node is cordoned, `NodeCordoned` holds back the alerts the reboot sets off (see
   [diagnosing-issues.md](./diagnosing-issues.md#nodecordoned)).
 - **Longhorn backups** of labelled volumes run at 07:30 and 19:30 UTC, keeping 14.
-- **Longhorn snapshots** of every volume that has no recurring job of its own (Longhorn's `default` group) are
-  taken by the `daily-snapshot` job at 03:00 UTC, keeping 2. This is so that replica rebuilds after a node reboot
-  only copy what's changed since the last checksummed snapshot over the WireGuard tunnel, rather than the whole
-  volume. Backed-up volumes already get a snapshot with each backup.
 - **CNPG and MariaDB backups** run on per-database schedules defined in their Helm values.
 - **PostgreSQL image updates** arrive in the weekly Platform Renovate PR as a new commit of the CNPG image catalog
   (see [ADR 009](./adr/009-take-postgres-images-from-a-shared-image-catalog.md)). Once merged, the operator rolls every
