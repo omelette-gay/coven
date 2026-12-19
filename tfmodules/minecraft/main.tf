@@ -73,6 +73,9 @@ resource "kubernetes_persistent_volume_claim_v1" "backups" {
       }
     }
   }
+
+  # The StorageClass binds a claim only once a pod uses it
+  wait_until_bound = false
 }
 
 resource "helm_release" "minecraft" {

@@ -68,8 +68,7 @@ resource "helm_release" "longhorn" {
       pollInterval                 = 180
     }
     persistence = {
-      # The chart's StorageClass can't set volumeTopology, so the StorageClass is being moved to Terraform (#272).
-      # Turning this off leaves the existing one in place
+      # The StorageClass is kubernetes_storage_class_v1.longhorn below
       createStorageClass = false
     }
     metrics = {
@@ -87,4 +86,33 @@ resource "helm_release" "longhorn" {
       }]
     }
   })]
+}
+
+# The default StorageClass, which Terraform owns as the chart's can't set volumeTopology (ADR 013). One replica, in the
+# zone of the node the volume's first pod is scheduled to, which is permanent: the PV gets node affinity for that zone.
+# It depends on the chart, which must have stopped managing `longhorn` first, or Longhorn would recreate its own
+resource "kubernetes_storage_class_v1" "longhorn" {
+  metadata {
+    name        = "longhorn"
+    annotations = { "storageclass.kubernetes.io/is-default-class" = "true" }
+  }
+
+  storage_provisioner    = "driver.longhorn.io"
+  reclaim_policy         = "Delete"
+  volume_binding_mode    = "WaitForFirstConsumer"
+  allow_volume_expansion = true
+
+  parameters = {
+    numberOfReplicas          = "1"
+    volumeTopology            = "zonal"
+    dataLocality              = "best-effort"
+    staleReplicaTimeout       = "30"
+    fsType                    = "ext4"
+    disableRevisionCounter    = "true"
+    dataEngine                = "v1"
+    unmapMarkSnapChainRemoved = "ignored"
+    backupTargetName          = "default"
+  }
+
+  depends_on = [helm_release.longhorn]
 }
