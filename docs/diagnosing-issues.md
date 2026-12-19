@@ -339,10 +339,11 @@ check. Its logs (`kubectl logs -n monitoring deploy/this-is-fine`) say why, with
 internet connection, or the Discord webhook having been deleted, in which case update the URL in Vault at
 `gitops/grafana-discord-notifier`, which Alertmanager and Grafana use too.
 
-### `LonghornVolumeStatusWarning` / `LonghornVolumeStatusCritical`
+### `LonghornVolumeStatusCritical`
 
-A degraded volume has lost one of its two replicas; a faulted one has lost all of them. Check whether a node is
-down first (see above). Then:
+A faulted volume has lost its replica: each volume has one
+([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so there's nothing to rebuild
+from. Check whether its node is down first (see above). Then:
 
 ```shell
 kubectl -n longhorn-system get volumes.longhorn.io
@@ -350,14 +351,21 @@ kubectl -n longhorn-system get replicas.longhorn.io -o wide
 kubectl -n longhorn-system get nodes.longhorn.io
 ```
 
-The Longhorn UI gives a clearer picture of rebuild progress. Replication goes over the WireGuard tunnel, so a slow
-or flapping home connection can cause repeated degradation.
+If the node came back, Longhorn usually salvages the replica by itself and the volume recovers. If it doesn't, or
+the replica's disk is gone, restore the volume from its Longhorn backup (see
+[backups and recovery](./backups-and-recovery.md)), which needs a human. A CNPG instance's volume doesn't need
+restoring: delete the instance's PVC and pod, and CNPG rebuilds it from the primary.
 
-Degraded volumes are expected for a while after a node reboot (including a rolling reboot) while replicas rebuild.
-Rebuilds only copy data written since the volume's last checksummed snapshot, so they're usually quick, but a
-volume with a lot of churn since its last snapshot can take a while. Rebuilding replicas on strix is limited by the
-home internet upload speed (about 109 Mbps), as the data comes from grimhilde. Restoring from backup is covered in
-[backups and recovery](./backups-and-recovery.md), and needs a human.
+### `LonghornVolumeExtraReplicas`
+
+A volume is set to more than one replica, where every volume should have one
+([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). Either it was made before the
+change, or someone added a replica by hand. Once the replica in the volume's zone is healthy, set the volume to one
+replica and remove the other one in the Longhorn UI. To set the count:
+
+```shell
+kubectl -n longhorn-system patch volumes.longhorn.io <volume> --type=merge -p '{"spec":{"numberOfReplicas":1}}'
+```
 
 ### `LonghornVolumeNotAttached`
 
@@ -754,7 +762,7 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
   and RustFS 1.0.7's delete-recovery then walks all of `loki-chunks` from disk, half of it over the tunnel to
   grimhilde's replica ([#270](https://github.com/omelette-gay/coven/issues/270)). After a reboot, wait for it to
   finish. At any other time, check the volume's health in Longhorn (see
-  [`LonghornVolumeStatusWarning`](#longhornvolumestatuswarning--longhornvolumestatuscritical)) and the node's disk I/O
+  [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical)) and the node's disk I/O
   in Grafana.
 
 ### Routing problems
