@@ -11,6 +11,7 @@ inhibits:
       - TargetDown
       - KubeDaemonSetRolloutStuck
       - LonghornVolumeStatusWarning
+      - LonghornVolumeNotAttached
       - CNPGClusterHACritical
       - CNPGInstanceMetricsAbsent
       - CNPGClusterPhysicalReplicationLagWarning

@@ -26,6 +26,27 @@ groups:
         labels:
           issue: Longhorn volume {{$labels.volume}} is Degraded.
           severity: warning
+      # With one replica per volume (ADR 013), a volume whose node is down can't attach anywhere else, so its workload
+      # waits. This says which volume a waiting pod needs, rather than only that the pod isn't ready
+      - alert: LonghornVolumeNotAttached
+        annotations:
+          description: Longhorn volume {{$labels.volume}} ({{$labels.pvc_namespace}}/{{$labels.pvc}}) has been
+            {{$labels.state}} for more than 10 minutes, while pod {{$labels.pod}} needs it.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#longhornvolumenotattached
+          summary: Longhorn volume {{$labels.pvc_namespace}}/{{$labels.pvc}} isn't attached for its pod
+        expr: |
+          max by (volume, pvc_namespace, pvc, state) (longhorn_volume_state{state=~"detached|attaching|detaching"} == 1)
+            * on (pvc_namespace, pvc) group_left (pod)
+              label_replace(label_replace(
+                max by (namespace, pod, persistentvolumeclaim) (kube_pod_spec_volumes_persistentvolumeclaims_info)
+                  * on (namespace, pod) group_left ()
+                    max by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1),
+                "pvc", "$1", "persistentvolumeclaim", "(.+)"),
+              "pvc_namespace", "$1", "namespace", "(.+)")
+        for: 10m
+        labels:
+          issue: Longhorn volume {{$labels.pvc_namespace}}/{{$labels.pvc}} isn't attached for pod {{$labels.pod}}.
+          severity: critical
       - alert: LonghornNodeStorageWarning
         annotations:
           description: The used storage of node {{$labels.node}} is at {{$value}}% capacity for
