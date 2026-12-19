@@ -212,8 +212,8 @@ either way, and draining means switching each primary away and back.
 - **strix has less memory to spare,** about 45 GB requested out of 67, with less left for the page cache. Watch it,
   and let more stateless workloads tolerate the taint if it gets tight.
 - **Some settings exist only because of the tunnel** (the 30 s replica timeout, checksums on new snapshots, the drain
-  policy, the reboot play's wait for healthy volumes). They're reviewed as part of #272. The daily snapshot job goes
-  too: it was there so that rebuilds over the tunnel only copied what had changed. It was also the only point-in-time
+  policy, the reboot play's wait for healthy volumes). They're reviewed as part of #272: the replica timeout and
+  checksums go back to Longhorn's defaults. The daily snapshot job goes too: it was there so that rebuilds over the tunnel only copied what had changed. It was also the only point-in-time
   copy of the volumes without off-site backups, but those are ones we can lose (metrics, logs, Valkey, the mail
   queue, Trivy's database) or that have backups of their own (the CNPG instances, Minecraft's world), so that isn't
   worth the space its snapshots hold on to.

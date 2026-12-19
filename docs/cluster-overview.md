@@ -328,7 +328,7 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 | Ingress / reverse proxy | Traefik (k3s built-in). See [HTTPS](./https.md)                                              |
 | TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab                  |
 | DNS                  | Hetzner DNS; zones in Terraform, records from Ingresses created by external-dns                 |
-| Block storage        | Longhorn, 2 replicas by default (one per node), best-effort data locality, replica timeout increased to 30s because replication goes over the internet, snapshots checksummed on creation (fast-check) and fast replica rebuild enabled |
+| Block storage        | Longhorn, one replica per volume in the zone of the node it was created on ([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), best-effort data locality, otherwise Longhorn's default settings |
 | Object storage       | RustFS (S3-compatible), for Loki, GlitchTip, Vikunja, Grist, Outline and chrisn.xyz. Each store sends metrics to Prometheus over OTLP |
 | PostgreSQL           | CloudNativePG clusters, backed up to GCS via barman-cloud                                       |
 | MySQL                | MariaDB operator, physical backups to GCS                                                       |

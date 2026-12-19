@@ -41,16 +41,8 @@ resource "helm_release" "longhorn" {
     defaultSettings = {
       concurrentAutomaticEngineUpgradePerNodeLimit = "3"
       storageOverProvisioningPercentage            = var.over_provisioning_percentage
-      # network connections in our cluster are over the internet, so can be slower, so increase the timeout from default
-      engineReplicaTimeout = 30
-      nodeDrainPolicy      = "allow-if-replica-is-stopped"
-      defaultDataLocality  = "best-effort"
-      # Fast replica rebuild can only skip data in snapshots that have a checksum, so hash new snapshots straight away
-      # rather than waiting for the integrity check cron job. This keeps rebuilds after a reboot small, as most data
-      # crosses the WireGuard tunnel.
-      snapshotDataIntegrity                                    = "fast-check"
-      snapshotDataIntegrityImmediateCheckAfterSnapshotCreation = true
-      fastReplicaRebuildEnabled                                = true
+      nodeDrainPolicy                              = "allow-if-replica-is-stopped"
+      defaultDataLocality                          = "best-effort"
       # Give new volumes' PVs node affinity for their zone, for StorageClasses with volumeTopology (ADR 013). The CSI
       # plugin only reads it when it starts
       csiAllowedTopologyKeys = "topology.kubernetes.io/zone"
