@@ -4,5 +4,5 @@ PY_COLORS = '1'
 ANSIBLE_FORCE_COLOR = '1'
 
 [tools]
-"python" = "3.13"
+"python" = "3.15.3"
 "uv" = "latest"
