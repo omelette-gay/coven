@@ -63,13 +63,13 @@ variable "disk_size" {
 }
 
 variable "backups_enabled" {
-  description = "Whether to enable periodic world backups to a separate volume"
+  description = "Whether to enable daily world backups, with restic, to a separate volume"
   type        = bool
   default     = false
 }
 
 variable "backup_disk_size" {
-  description = "Size of the backup volume, as a Kubernetes quantity, e.g. 20Gi"
+  description = "Size of the backup volume, which holds the restic repository, as a Kubernetes quantity, e.g. 10Gi"
   type        = string
   default     = "5G"
   validation {

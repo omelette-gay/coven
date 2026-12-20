@@ -13,7 +13,7 @@ module "girlsclub_minecraft" {
   disk_size = "10Gi"
 
   backups_enabled             = true
-  backup_disk_size            = "20Gi"
+  backup_disk_size            = "10Gi"
   longhorn_recurring_job_name = local.longhorn_backup_job_name
 
   motd = "Girls yearn for the mines"

@@ -138,6 +138,54 @@ has a new name, so its backups start again from a full one, and the old volume's
    If the old volume was backed up, its backups are now orphaned: delete them from Longhorn's backup page once the
    new volume has backups of its own.
 
+## Minecraft worlds
+
+The `minecraft` module's backup sidecar saves the world with restic once a day into a repository on the server's
+`<server_id>-minecraft-restic` volume, and keeps 7 daily and 4 weekly snapshots. Longhorn backs that volume up
+off-site. The repository's password is in Vault at `minecraft/<server_id>/restic`, and in the
+`<server_id>-restic-password` Secret.
+
+To restore the world, stop the server and run restic in a temporary pod that mounts both volumes. The `mc-backup`
+image has restic in it:
+
+```shell
+ID=girlsclub; NS=minecraft-$ID
+kubectl -n $NS scale deployment/$ID-minecraft --replicas=0
+kubectl -n $NS apply -f - <<YAML
+apiVersion: v1
+kind: Pod
+metadata:
+  name: restic-restore
+spec:
+  securityContext: {runAsUser: 1000, runAsGroup: 3000, fsGroup: 2000, runAsNonRoot: true}
+  containers:
+    - name: restic
+      image: itzg/mc-backup:<the tag in tfmodules/minecraft/main.tf>
+      command: [sleep, infinity]
+      env:
+        - {name: RESTIC_REPOSITORY, value: /backups/restic}
+        - name: RESTIC_PASSWORD
+          valueFrom: {secretKeyRef: {name: $ID-restic-password, key: restic-password}}
+      volumeMounts:
+        - {name: data, mountPath: /data}
+        - {name: backups, mountPath: /backups}
+  volumes:
+    - {name: data, persistentVolumeClaim: {claimName: $ID-minecraft-datadir}}
+    - {name: backups, persistentVolumeClaim: {claimName: $ID-minecraft-restic}}
+YAML
+kubectl -n $NS exec -it restic-restore -- restic snapshots
+```
+
+Restore the snapshot you want (`latest`, or an ID from the list) over the world. The snapshots are of `/data`:
+
+```shell
+kubectl -n $NS exec -it restic-restore -- restic restore latest:/data --target /data
+kubectl -n $NS delete pod restic-restore
+kubectl -n $NS scale deployment/$ID-minecraft --replicas=1
+```
+
+If the restic volume itself is lost, restore it from Longhorn's backups first (see [Disk volumes](#disk-volumes)).
+
 ## PostgreSQL databases
 
 Postgres databases are backed up using the cloudnative-pg operator. You will first need to make credentials for the
@@ -408,7 +456,8 @@ Kubernetes API, and with it Vault, will be down throughout.
        [rebuild](#rebuilding-an-instance) the instance that was on strix. If grimhilde's copy is lost too, restore
        the database from Barman (above).
      - MariaDB databases: restore from their own backups (above).
-     - Minecraft's world: restore from the world backups in its `backupdir` volume, which Longhorn does back up.
+     - Minecraft's world: restore from the restic repository in its `restic` volume, which Longhorn does back up
+       (see [Minecraft worlds](#minecraft-worlds)).
      - Prometheus, Loki and its RustFS store, Alertmanager, Grist's Valkey, the mail queue and Trivy's database: these
        are lost. Delete each faulted volume, claim and PV, and let the workload make new ones.
 
