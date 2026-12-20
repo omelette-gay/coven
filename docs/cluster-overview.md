@@ -85,7 +85,8 @@ Between them, they manage:
 - Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
   realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
   this-is-fine, the dead man's switch for alerting; Loki (with a
-  RustFS object store) and Alloy; Longhorn's backup credentials and its nightly backup job;
+  RustFS object store) and Alloy; Longhorn's backup credentials, its nightly backup job
+  and its weekly trim job;
   external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
   records; the MariaDB operator (`mariadb-system`)
 
