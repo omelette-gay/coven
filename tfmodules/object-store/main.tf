@@ -65,7 +65,7 @@ resource "helm_release" "this" {
   namespace        = var.namespace
   repository       = "https://charts.rustfs.com"
   chart            = "rustfs"
-  version          = "1.0.7"
+  version          = "1.1.0"
   atomic           = true
   create_namespace = false
   wait             = true
@@ -106,12 +106,6 @@ resource "helm_release" "this" {
       secret = {
         existingSecret = module.credentials.k8s_secret_name
       }
-
-      # Works around the missing /tmp in chart 1.0.7, described in
-      # docs/incidents/2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md. Remove it once chart 1.0.8
-      # is out (#268).
-      extraVolumes      = [{ name = "tmp", emptyDir = {} }]
-      extraVolumeMounts = [{ name = "tmp", mountPath = "/tmp" }]
 
       config = {
         rustfs = {
