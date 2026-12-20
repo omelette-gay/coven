@@ -35,3 +35,24 @@ resource "kubernetes_manifest" "longhorn_backup_job" {
   }
 }
 
+
+# Trims the filesystems of volumes that aren't backed up, so space their apps free goes back to the node. Longhorn puts
+# a volume in the default group when it has no other recurring job. Backed-up volumes are left out: the snapshot each
+# backup leaves holds their data, and a trim can't reclaim space from it.
+resource "kubernetes_manifest" "longhorn_trim_job" {
+  manifest = {
+    apiVersion = "longhorn.io/v1beta2"
+    kind       = "RecurringJob"
+    metadata = {
+      name      = "weekly-trim"
+      namespace = local.namespaces.longhorn
+    }
+    spec = {
+      cron        = "0 3 * * 0"
+      task        = "filesystem-trim"
+      groups      = ["default"]
+      retain      = 0
+      concurrency = 2
+    }
+  }
+}
