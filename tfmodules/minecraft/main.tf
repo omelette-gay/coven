@@ -53,11 +53,27 @@ module "rcon" {
   vault_role_name          = "minecraft-${var.server_id}-rcon"
 }
 
+# Restic encrypts its repository with this password, so the backups can't be read without it. Like the RCON password,
+# it's kept in Vault and synced by External Secrets Operator
+module "restic" {
+  count  = var.backups_enabled ? 1 : 0
+  source = "../generated-secret"
+
+  keys                     = { "restic-password" = 32 }
+  vault_secret_name        = "minecraft/${var.server_id}/restic"
+  k8s_secret_name          = "${var.server_id}-restic-password"
+  k8s_namespace            = resource.kubernetes_namespace_v1.this.metadata[0].name
+  k8s_service_account_name = "minecraft-${var.server_id}-restic"
+  vault_role_name          = "minecraft-${var.server_id}-restic"
+}
+
+# Holds the restic repository. Restic only stores what changed since the last backup, so Longhorn's backups of this
+# volume only upload each day's changes, not a whole new copy of the world
 resource "kubernetes_persistent_volume_claim_v1" "backups" {
   count = var.backups_enabled ? 1 : 0
 
   metadata {
-    name      = "${var.server_id}-minecraft-backupdir"
+    name      = "${var.server_id}-minecraft-restic"
     namespace = resource.kubernetes_namespace_v1.this.metadata[0].name
     labels = var.longhorn_recurring_job_name != null ? {
       "recurring-job.longhorn.io/source"                             = "enabled"
@@ -76,6 +92,12 @@ resource "kubernetes_persistent_volume_claim_v1" "backups" {
 
   # The StorageClass binds a claim only once a pod uses it
   wait_until_bound = false
+
+  # A claim can't be deleted while the server's pod uses it, so a replacement claim has to exist, and the server move
+  # to it, first
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "helm_release" "minecraft" {
@@ -151,6 +173,20 @@ resource "helm_release" "minecraft" {
         resources = { requests = { cpu = "10m", memory = "288Mi" } }
         image = {
           tag = local.backup_image_tag
+        }
+        backupMethod         = "restic"
+        resticRepository     = "/backups/restic"
+        resticHostname       = var.server_id
+        pruneResticRetention = "--keep-daily 7 --keep-weekly 4"
+        resticEnvs = {
+          RESTIC_PASSWORD = {
+            valueFrom = {
+              secretKeyRef = {
+                name = var.backups_enabled ? module.restic[0].k8s_secret_name : ""
+                key  = "restic-password"
+              }
+            }
+          }
         }
         persistence = {
           backupDir = {
