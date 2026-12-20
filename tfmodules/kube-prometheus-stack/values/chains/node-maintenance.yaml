@@ -1,4 +1,4 @@
-# A node is cordoned, usually by rolling-reboot.yml's drain, until it's Ready again after the reboot
+# A node is cordoned, usually by rolling-reboot.yml, until it's Ready again after the reboot
 causes: [NodeCordoned]
 inhibits:
   # the node's own alerts

@@ -8,7 +8,7 @@ groups:
     rules:
       # Ours, not the mixin's: a location's lookups go to its own replica (trafficDistribution: PreferSameZone), so
       # without one they cross the WireGuard link and fail when it's down. Only counts Ready nodes, so it doesn't fire
-      # for a location that's unreachable. A drained node's replica is Pending until it's back, so the node-maintenance
+      # for a location that's unreachable. A rebooting node's replica is down until it's back, so the node-maintenance
       # chain holds this back
       - alert: CoreDNSMissingFromLocation
         expr: >-

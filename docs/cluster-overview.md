@@ -194,12 +194,11 @@ Limits are deliberately left off:
 **Check capacity per node, not for the cluster as a whole.** grimhilde has 32 GB of memory and strix 64 GB, and many
 pods can only run on one of them: anything pinned to `xdc` (Traefik, outbound mail, the game servers), each CNPG
 database's primary and replica (kept in different locations), and apps that run in the same location as their
-database's primary. Requests also decide whether a drained node's pods fit on the other one during a rolling reboot.
-A pod that doesn't fit stays `Pending`.
+database's primary. A pod that doesn't fit stays `Pending`.
 
-Not everything fits on grimhilde, so while strix is drained some pods stay `Pending` until it's back. That's accepted:
-public sites and game servers are down then anyway, as Traefik and the load balancer only run on strix. For the same
-reason, `KubeMemoryOvercommit` is turned off. It fires whenever everything's requests wouldn't fit after losing the
+Not everything fits on grimhilde, and most pods don't tolerate its taint anyway, so while strix is rebooting they wait
+for it. That's accepted: public sites and game servers are down then anyway, as Traefik and the load balancer only run
+on strix. For the same reason, `KubeMemoryOvercommit` is turned off. It fires whenever everything's requests wouldn't fit after losing the
 biggest node, which on coven is always. `KubePodNotReady` still warns about a pod left `Pending` for 15 minutes.
 
 To see what each node has left:
@@ -252,9 +251,8 @@ that only affect one node, or that started after an OS update on one node.
 - **Traefik runs on strix too**, pinned to nodes with the same label. Its Service uses `externalTrafficPolicy: Local`,
   so kube-proxy doesn't rewrite the client's address on the way in, and apps see real IP addresses in
   `X-Forwarded-For` (with `Cluster`, they saw a 10.42 address). `Local` only sends traffic to a Traefik pod on the node
-  it arrived at, which is why Traefik has to be where ServiceLB is. While strix is drained or rebooting, Traefik has
-  nowhere to run, so public sites are down until strix is uncordoned. Traefik has no PodDisruptionBudget, so it doesn't
-  block the drain.
+  it arrived at, which is why Traefik has to be where ServiceLB is. While strix is rebooting, Traefik has
+  nowhere to run, so public sites are down until strix is back.
 - Outbound mail, which must use the datacentre IP, is pinned to `coven.omelette.gay/location=xdc`. The game servers
   are pinned to `svccontroller.k3s.cattle.io/enablelb=true`, next to the load balancer they're reached through.
 - **Monitoring is pinned to the control plane, strix**: Prometheus, Alertmanager, Loki (with its gateway, caches and
@@ -502,8 +500,9 @@ These are worth knowing about as they can explain alerts and restarts:
 
 - **OS updates** are applied automatically by `dnf-automatic`. Nodes are not rebooted automatically; when one needs
   rebooting, `NodeNeedsRestarting` fires and a human runs [plays/rolling-reboot.yml](../plays/rolling-reboot.yml)
-  (which switches over CNPG primaries, drains, reboots and uncordons each node in turn, then moves CNPG replicas off
-  their primary's node). While a node is cordoned, `NodeCordoned` holds back the alerts the reboot sets off (see
+  (which cordons, reboots and uncordons each node in turn, with no drain: the kubelet stops pods in priority order as
+  the node shuts down, and cordoning makes CNPG switch the node's primaries over, which the switch-to-preferred-zone job
+  reverses once it's uncordoned). While a node is cordoned, `NodeCordoned` holds back the alerts the reboot sets off (see
   [diagnosing-issues.md](./diagnosing-issues.md#nodecordoned)).
 - **Longhorn backups** of labelled volumes run at 07:30 and 19:30 UTC, keeping 14.
 - **CNPG and MariaDB backups** run on per-database schedules defined in their Helm values.
