@@ -151,6 +151,10 @@ resource "helm_release" "this" {
         # defaults. Remove them once Longhorn reports the flag from the replicas' disks.
         { name = "RUSTFS_SCANNER_DISK_IO_BUDGET_IOPS", value = "4000" },
         { name = "RUSTFS_SCANNER_DISK_IO_BUDGET_BYTES_PER_SEC", value = tostring(256 * 1024 * 1024) },
+        # With its idle sleeps on, the scanner spent about 87% of each cycle asleep and never got through Loki's store
+        # in its 30-minute limit (#294). The I/O budget above, and RustFS putting foreground requests first, still
+        # keep it out of the way.
+        { name = "RUSTFS_SCANNER_IDLE_MODE", value = "false" },
       ]
     })],
     var.part_of == null ? [] : [yamlencode({ podLabels = { "app.kubernetes.io/part-of" = var.part_of } })],
