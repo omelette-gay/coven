@@ -269,9 +269,8 @@ What didn't work, and why:
    report themselves as rotational ([#320](https://github.com/omelette-gay/coven/pull/320)), and turns off the
    scanner's idle-mode sleeps ([#322](https://github.com/omelette-gay/coven/pull/322)), for every store. The first
    cycle completed on 2026-12-20 at 20:13.
-4. Once a stable chart release includes [#9687](https://github.com/rustfs/rustfs/pull/9687), remove our volume
-   ([#268](https://github.com/omelette-gay/coven/issues/268)). Nothing breaks if it's forgotten: the chart's helper
-   skips its own `/tmp` volume when `extraVolumeMounts` already mounts one.
+4. Done: chart 1.1.0 includes [#9687](https://github.com/rustfs/rustfs/pull/9687), so we upgraded to it and removed our
+   volume ([#268](https://github.com/omelette-gay/coven/issues/268)).
 
 ### Verifying the fix
 
@@ -341,7 +340,8 @@ Fix:
 - [x] Make Loki's scanner complete a cycle ([#294](https://github.com/omelette-gay/coven/issues/294): fixed by
   [#320](https://github.com/omelette-gay/coven/pull/320) and [#322](https://github.com/omelette-gay/coven/pull/322),
   first completed 2026-12-20 20:13).
-- [x] Remove the workaround once the chart includes #9687 ([#268](https://github.com/omelette-gay/coven/issues/268)).
+- [x] Remove the workaround once the chart includes #9687 ([#268](https://github.com/omelette-gay/coven/issues/268):
+  done with chart 1.1.0).
 
 Monitoring gaps, all tracked in [#229](https://github.com/omelette-gay/coven/issues/229) (see
 [this comment](https://github.com/omelette-gay/coven/issues/229#issuecomment-7776402378) for the details):
