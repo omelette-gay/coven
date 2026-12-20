@@ -27,7 +27,7 @@ resource "helm_release" "cert_manager" {
   namespace   = kubernetes_namespace_v1.cert_manager.metadata[0].name
   repository  = "https://charts.jetstack.io"
   chart       = "cert-manager"
-  version     = "v1.21.3"
+  version     = "v1.22.0"
   atomic      = true
   wait        = true
   max_history = 10
