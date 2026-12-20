@@ -18,7 +18,7 @@ alertmanager:
         target_matchers: ["severity = info"]
         equal: [namespace, family]
       # kept from the chart's defaults. InfoInhibitor holds back info alerts that fire on their own, apart from
-      # NodeCordoned, which is the one message about a node being drained (see values/chains/node-maintenance.yaml)
+      # NodeCordoned, which is the one message about a node being rebooted (see values/chains/node-maintenance.yaml)
       - source_matchers: ["alertname = InfoInhibitor"]
         target_matchers: ["severity = info", "alertname != NodeCordoned"]
         equal: [namespace]

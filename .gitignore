@@ -1,5 +1,7 @@
 /.vagrant
 /.venv
+# ansible-lint installs requirements.yml's roles and collections here
+/.ansible
 __pycache__
 .terraform
 /testlab/**/terraform.tfstate*
