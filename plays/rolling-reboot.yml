@@ -1,4 +1,8 @@
 ---
+# Cordon and reboot each node that needs it, in turn (ADR 013). There's no drain: the kubelet stops pods in priority
+# order when the node shuts down (omelette.k3s-node-shutdown), and each volume's replica is on the node its pods run on,
+# so nothing has to move first. Cordoning makes CNPG switch the node's primaries over, and the switch-to-preferred-zone
+# job moves them back once the node is uncordoned.
 - name: reboot k3s nodes if there are pending upgrades
   hosts: all
   serial: 1
@@ -16,78 +20,22 @@
         msg: "Node {{ inventory_hostname }} does not require a reboot. Skipping."
       when: reboot_check.rc == 0
 
-    - name: Drain, Reboot, and Uncordon Node
+    - name: Cordon, reboot and uncordon the node
       when: reboot_check.rc == 1 # exit code 1 = reboot required
       block:
-        # A CNPG primary's PodDisruptionBudget allows no disruptions, so the drain would wait on it until it times out.
-        # Promote a running replica on another node first, and stop here if that doesn't work.
-        - name: Switch over any CNPG primaries on this node
-          delegate_to: localhost
-          become: false
-          ansible.builtin.shell: |
-            set -euo pipefail
-            node='{{ k3s_agent['node-name'] }}'
-            for primary in $(kubectl get pods -A -l cnpg.io/instanceRole=primary --field-selector spec.nodeName="$node" -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.labels.cnpg\.io\/cluster}{"\n"}{end}'); do
-              ns=${primary%%/*}
-              cluster=${primary#*/}
-              target=$(kubectl get pods -n "$ns" -l cnpg.io/cluster="$cluster",cnpg.io/instanceRole=replica --field-selector spec.nodeName!="$node",status.phase=Running -o jsonpath='{.items[*].metadata.name}')
-              target=${target%% *}
-              if [ -z "$target" ]; then
-                echo "$ns/$cluster has no running replica on another node to promote" >&2
-                exit 1
-              fi
-              kubectl cnpg promote "$cluster" "$target" -n "$ns"
-              for _ in $(seq 60); do
-                if [ "$(kubectl get clusters.postgresql.cnpg.io "$cluster" -n "$ns" -o jsonpath='{.status.currentPrimary}')" = "$target" ]; then
-                  echo "Promoted $ns/$target"
-                  continue 2
-                fi
-                sleep 5
-              done
-              echo "$ns/$target didn't become primary within 5 minutes" >&2
-              exit 1
-            done
-          args:
-            executable: /bin/bash
-          register: cnpg_switchover
-          changed_when: cnpg_switchover.stdout != ""
-
-        # After a node reboots, its Longhorn replicas are stale and get rebuilt from the other node over the WireGuard
-        # tunnel, which can take a while. Until that finishes, the other node holds the only healthy replica, and
-        # Longhorn's instance-manager PodDisruptionBudget blocks it from being drained. So wait for every attached
-        # volume to be healthy before draining. (Detached volumes report "unknown" and don't block drains, so they're
-        # ignored here.)
-        - name: Wait for Longhorn volumes to be healthy before draining
+        - name: Cordon the node
           delegate_to: localhost
           become: false
           ansible.builtin.command: >
-            kubectl -n longhorn-system get volumes.longhorn.io
-            -o jsonpath='{range .items[?(@.status.state=="attached")]}{.metadata.name}={.status.robustness}{"\n"}{end}'
-          register: longhorn_volumes
-          until: >-
-            longhorn_volumes.rc == 0 and
-            (longhorn_volumes.stdout_lines | reject('search', '=healthy$') | list | length) == 0
-          retries: 180 # 180 x 20s = 1 hour
-          delay: 20
-          changed_when: false
-
-        - name: Drain node before reboot
-          delegate_to: localhost
-          become: false
-          ansible.builtin.command: >
-            kubectl drain {{ k3s_agent['node-name'] }}
-            --ignore-daemonsets
-            --delete-emptydir-data
-            --force
-            --timeout=30m
-          register: drain_result
-          changed_when: "'drained' in drain_result.stdout or 'cordoned' in drain_result.stdout"
+            kubectl cordon {{ k3s_agent['node-name'] }}
+          register: cordon_result
+          changed_when: "'cordoned' in cordon_result.stdout and 'already' not in cordon_result.stdout"
 
         - name: Reboot the node
           ansible.builtin.reboot:
             msg: "Reboot triggered by rolling-reboot playbook"
             connect_timeout: 5
-            reboot_timeout: 600
+            reboot_timeout: 900
             pre_reboot_delay: 0
             post_reboot_delay: 15
             test_command: uptime
@@ -102,6 +50,7 @@
           until: node_ready.stdout == "True"
           retries: 30
           delay: 10
+          changed_when: false
 
         - name: Uncordon the node
           delegate_to: localhost
@@ -109,59 +58,26 @@
           ansible.builtin.command: >
             kubectl uncordon {{ k3s_agent['node-name'] }}
           register: uncordon_result
-          changed_when: "'uncordoned' in uncordon_result.stdout"
+          changed_when: "'uncordoned' in uncordon_result.stdout and 'already' not in uncordon_result.stdout"
 
-        # While the node was drained, its CNPG replicas were recreated elsewhere, often next to their primary. Move
-        # them back once each cluster is healthy: replicas can't start while the API server is down, and don't have
-        # their role label until they do, so find them by name rather than label.
-        - name: Move CNPG replicas off their primary's node
+        # The kubelet leaves the pods it stopped for the shutdown behind: Succeeded if their containers exited cleanly,
+        # otherwise Failed. Their controllers have replaced them, so they're only clutter. Jobs' pods are left to the
+        # Job, which keeps its own history.
+        - name: Delete the pods the shutdown left behind
           delegate_to: localhost
           become: false
           ansible.builtin.shell: |
             set -euo pipefail
-
-            wait_until_healthy() {
-              for _ in $(seq 90); do
-                if [ "$(kubectl get clusters.postgresql.cnpg.io "$2" -n "$1" -o jsonpath='{.status.phase}')" = "Cluster in healthy state" ]; then
-                  return 0
+            for phase in Succeeded Failed; do
+              kubectl get pods -A --field-selector spec.nodeName='{{ k3s_agent['node-name'] }}',status.phase="$phase" \
+                -o jsonpath='{range .items[*]}{.metadata.namespace}{" "}{.metadata.name}{" "}{.metadata.ownerReferences[0].kind}{"\n"}{end}'
+            done |
+              while read -r ns pod owner; do
+                if [ "$owner" != Job ]; then
+                  kubectl delete pod -n "$ns" "$pod" --wait=false
                 fi
-                sleep 10
               done
-              echo "$1/$2 didn't become healthy within 15 minutes" >&2
-              return 1
-            }
-
-            nodes=$(kubectl get nodes --field-selector spec.unschedulable=false -o jsonpath='{range .items[*]}{.metadata.name}{" "}{.status.conditions[?(@.type=="Ready")].status}{"\n"}{end}' | awk '$2 == "True"' | wc -l)
-            if [ "$nodes" -lt 2 ]; then
-              echo "Only $nodes schedulable node is ready, so not moving any replicas" >&2
-              exit 0
-            fi
-
-            for entry in $(kubectl get clusters.postgresql.cnpg.io -A -o jsonpath='{range .items[*]}{.metadata.namespace}{"/"}{.metadata.name}{"\n"}{end}'); do
-              ns=${entry%%/*}
-              cluster=${entry#*/}
-              wait_until_healthy "$ns" "$cluster"
-              primary=$(kubectl get clusters.postgresql.cnpg.io "$cluster" -n "$ns" -o jsonpath='{.status.currentPrimary}')
-              node=$(kubectl get pod "$primary" -n "$ns" -o jsonpath='{.spec.nodeName}')
-              for pod in $(kubectl get pods -n "$ns" -l cnpg.io/cluster="$cluster",cnpg.io/podRole=instance --field-selector spec.nodeName="$node" -o jsonpath='{.items[*].metadata.name}'); do
-                if [ "$pod" = "$primary" ]; then
-                  continue
-                fi
-                kubectl delete pod "$pod" -n "$ns"
-                until kubectl get pod "$pod" -n "$ns" >/dev/null 2>&1; do
-                  sleep 5
-                done
-                kubectl wait pod "$pod" -n "$ns" --for=condition=Ready --timeout=15m
-                wait_until_healthy "$ns" "$cluster"
-                new_node=$(kubectl get pod "$pod" -n "$ns" -o jsonpath='{.spec.nodeName}')
-                if [ "$new_node" = "$node" ]; then
-                  echo "$ns/$pod was recreated on $node again, alongside its primary" >&2
-                  exit 1
-                fi
-                echo "Moved $ns/$pod from $node to $new_node"
-              done
-            done
           args:
             executable: /bin/bash
-          register: cnpg_rebalance
-          changed_when: cnpg_rebalance.stdout != ""
+          register: failed_pods
+          changed_when: failed_pods.stdout != ""
