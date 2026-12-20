@@ -4,8 +4,8 @@ rule_files:
 evaluation_interval: 1m
 
 tests:
-  # strix is cordoned from 5m to 45m, as a drain that gets stuck would leave it. The info alert fires straight away;
-  # the warning joins it after 30 minutes. Both clear when it's uncordoned
+  # strix is cordoned from 5m to 45m, as a reboot that doesn't come back would leave it. The info alert fires straight
+  # away; the warning joins it after 30 minutes. Both clear when it's uncordoned
   - interval: 1m
     input_series:
       - series: 'kube_node_spec_unschedulable{job="kube-state-metrics", namespace="monitoring", node="strix.xdc.omelette.gay", pod="ksm"}'
@@ -25,8 +25,8 @@ tests:
             exp_annotations:
               summary: strix.xdc.omelette.gay is cordoned
               description: >-
-                strix.xdc.omelette.gay is cordoned, so its pods are moving to the other node, as rolling-reboot.yml
-                does before a reboot. Until it's uncordoned, the node's own alerts and the alerts that say we've lost
+                strix.xdc.omelette.gay is cordoned, as rolling-reboot.yml does before a reboot, so CNPG is switching its
+                primaries to the other node. Until it's uncordoned, the node's own alerts and the alerts that say we've lost
                 redundancy are held back. Anything still failing then is sent.
               runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#nodecordoned
       - eval_time: 35m
@@ -38,8 +38,8 @@ tests:
             exp_annotations:
               summary: strix.xdc.omelette.gay is cordoned
               description: >-
-                strix.xdc.omelette.gay is cordoned, so its pods are moving to the other node, as rolling-reboot.yml
-                does before a reboot. Until it's uncordoned, the node's own alerts and the alerts that say we've lost
+                strix.xdc.omelette.gay is cordoned, as rolling-reboot.yml does before a reboot, so CNPG is switching its
+                primaries to the other node. Until it's uncordoned, the node's own alerts and the alerts that say we've lost
                 redundancy are held back. Anything still failing then is sent.
               runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#nodecordoned
           - exp_labels:
@@ -48,8 +48,8 @@ tests:
             exp_annotations:
               summary: strix.xdc.omelette.gay has been cordoned for over 30 minutes
               description: >-
-                strix.xdc.omelette.gay has been cordoned for over 30 minutes: a drain is stuck, or the node was left
-                cordoned. Until it's uncordoned, the node's own alerts and the alerts that say we've lost redundancy are
+                strix.xdc.omelette.gay has been cordoned for over 30 minutes: it hasn't come back from a reboot, or it
+                was left cordoned. Until it's uncordoned, the node's own alerts and the alerts that say we've lost redundancy are
                 held back.
               runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#nodecordoned
       - eval_time: 46m

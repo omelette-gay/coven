@@ -1,8 +1,8 @@
 groups:
   - name: node-maintenance
     rules:
-      # The cause of the node-maintenance chain (values/chains/node-maintenance.yaml). A drain cordons the node, and
-      # rolling-reboot.yml uncordons it once it's Ready again after the reboot
+      # The cause of the node-maintenance chain (values/chains/node-maintenance.yaml). rolling-reboot.yml cordons the
+      # node before rebooting it, and uncordons it once it's Ready again
       - alert: NodeCordoned
         expr: max by (node) (kube_node_spec_unschedulable{job="kube-state-metrics"}) == 1
         labels:
@@ -11,10 +11,10 @@ groups:
           runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#nodecordoned
           summary: "{{ $labels.node }} is cordoned"
           description: >-
-            {{ $labels.node }} is cordoned, so its pods are moving to the other node, as rolling-reboot.yml does
-            before a reboot. Until it's uncordoned, the node's own alerts and the alerts that say we've lost redundancy
+            {{ $labels.node }} is cordoned, as rolling-reboot.yml does before a reboot, so CNPG is switching its
+            primaries to the other node. Until it's uncordoned, the node's own alerts and the alerts that say we've lost redundancy
             are held back. Anything still failing then is sent.
-      # rolling-reboot.yml's drain times out after 30 minutes
+      # a reboot takes under 10 minutes
       - alert: NodeCordoned
         expr: max by (node) (kube_node_spec_unschedulable{job="kube-state-metrics"}) == 1
         for: 30m
@@ -24,5 +24,5 @@ groups:
           runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#nodecordoned
           summary: "{{ $labels.node }} has been cordoned for over 30 minutes"
           description: >-
-            {{ $labels.node }} has been cordoned for over 30 minutes: a drain is stuck, or the node was left cordoned.
+            {{ $labels.node }} has been cordoned for over 30 minutes: it hasn't come back from a reboot, or it was left cordoned.
             Until it's uncordoned, the node's own alerts and the alerts that say we've lost redundancy are held back.

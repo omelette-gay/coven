@@ -419,7 +419,7 @@ Both usually mean a node is short of memory, or a container's requests no longer
 - **Above its request**: not urgent. Resize the request from Prometheus as described there, check the node still has
   room, and change it in the module or app repo that sets it.
 - **`Pending`**: `kubectl describe pod` shows why under Events (`Insufficient memory`, or no node matching its
-  affinity). While strix is drained some pods are expected to wait for it. Otherwise, check what each node has left
+  affinity). While strix is rebooting some pods are expected to wait for it. Otherwise, check what each node has left
   and whether a request has grown too big.
 
 ### Backup alerts (`LonghornNoRecentBackups`, `MariaDBBackupFailed`, `MariaDBBackupStale`, `LastFailedArchiveTime`)
@@ -638,13 +638,13 @@ If nothing relevant turns up, or the updates are bug fixes only, the reboot can 
 relevant privilege escalation or container escape is worth doing within a day or two, and anything remotely
 exploitable on strix straight away.
 
-While each node is drained and rebooted, `NodeCordoned` holds back the alerts that a reboot is expected to set off
+While each node is cordoned and rebooted, `NodeCordoned` holds back the alerts that a reboot is expected to set off
 (see the next section), so a reboot sends one message rather than a dozen.
 
 ### `NodeCordoned`
 
-A node is cordoned, usually because `rolling-reboot.yml` is draining it, and stays cordoned until the playbook sees
-it Ready again after the reboot. While it fires, the `node-maintenance` chain
+A node is cordoned, usually because `rolling-reboot.yml` is about to reboot it, and stays cordoned until the playbook
+sees it Ready again after the reboot. While it fires, the `node-maintenance` chain
 ([values/chains/node-maintenance.yaml](../tfmodules/kube-prometheus-stack/values/chains/node-maintenance.yaml))
 [inhibits](#inhibited-alerts):
 
@@ -658,22 +658,23 @@ inhibited: public workloads shouldn't depend on one node. Nor is `VaultIsSealed`
 after it restarts. Anything still failing once the node is uncordoned is sent then, so a reboot that leaves something
 broken still shows up.
 
-This only covers grimhilde's reboots, and only from the drain until the node is Ready:
+This only covers grimhilde's reboots, and only from the cordon until the node is Ready:
 
 - Rebooting strix takes Prometheus and Alertmanager down with it, so nothing is evaluated or sent until it's back
   (this-is-fine posts that the heartbeats stopped), and nothing is held back afterwards. `NodeCordoned` for strix may
   be sent before they stop, and then never resolve in Discord.
-- After the playbook uncordons a node, Longhorn rebuilds its replicas over the tunnel and the playbook moves CNPG
-  replicas back, so `LonghornVolumeStatusWarning` and CNPG alerts can still arrive between the two nodes' reboots.
+- Cordoning a node makes CNPG switch its primaries to the other node, and the switch-to-preferred-zone job only moves
+  them back once it's uncordoned, so `CNPGPrimaryOutsidePreferredZone` can fire if a reboot takes long.
 
 `NodeCordoned` is an info alert, and for a grimhilde reboot the one message about it. After 30 minutes it becomes a
-warning: the playbook's drain times out after 30 minutes and leaves the node cordoned when it does, so either a drain
-is stuck, it failed, or the node was left cordoned. A slow but healthy run can also get there. Check:
+warning: a reboot normally takes under 10 minutes, so either the node hasn't come back, the playbook failed, or the
+node was left cordoned. Check:
 
 - whether `rolling-reboot.yml` is still running, or failed (its output says at which step)
 - `kubectl get nodes`: a node that's `Ready,SchedulingDisabled` with no reboot in progress needs
   `kubectl uncordon <node>` (proposed to a human, like any other change)
-- for a stuck drain, which pods are left on the node and which PodDisruptionBudget is blocking them
+- for a node that hasn't come back, whether it's reachable at all (`LocationUnreachable` for grimhilde is held back
+  while it's cordoned)
 
 ### Postgres alerts
 
@@ -683,8 +684,9 @@ kubectl cnpg status <cluster> -n <namespace>
 kubectl -n <namespace> logs <cluster>-<n>
 ```
 
-Each cluster normally has a primary and a replica on different nodes. After a reboot both can end up on the same
-node; the rolling reboot playbook rebalances this.
+Each cluster has an instance on each node (`podAntiAffinityType: required`), and its primary in its preferred zone
+(the `coven.omelette.gay/preferred-zone` label). The `switch-to-preferred-zone` CronJob in `cnpg-system` moves a primary
+back after a switchover or failover.
 
 **`CNPGClusterOffline`** (or **`MySQLDown`** for a MariaDB) means the app's database has no instance running, so the
 app is down too. The `database-down` chain holds back the app's `HttpProbeFailed` and the database's own
