@@ -22,3 +22,11 @@ resource "hcloud_zone_rrset" "machine" {
   type    = each.value.type
   records = [{ value = each.value.value }]
 }
+
+# Every testlab service is served by Traefik on the VM's private address (see the Vagrantfile)
+resource "hcloud_zone_rrset" "testlab" {
+  zone    = data.hcloud_zone.omelette_gay.id
+  name    = "*.testlab"
+  type    = "A"
+  records = [{ value = "192.168.57.100" }]
+}
