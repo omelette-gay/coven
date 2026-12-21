@@ -22,7 +22,7 @@ locals {
 
   # Renovate only proposes stable-x.y.z tags (see .github/renovate.json), so experimental releases are skipped
   # renovate: datasource=docker depName=factoriotools/factorio
-  image_tag = "stable-2.1.25"
+  image_tag = "stable-2.1.28"
 }
 
 resource "kubernetes_namespace_v1" "this" {
