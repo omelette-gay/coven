@@ -38,7 +38,6 @@ locals {
   http_port    = 8484
   metrics_port = 9102
 
-  # The Service app-template creates for the grist controller
   grist_service_host = "grist.${local.namespace}.svc.cluster.local"
 
   # Must match the labels app-template gives the grist controller's pods
