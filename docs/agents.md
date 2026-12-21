@@ -41,8 +41,10 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
   done until it's in code and merged; manual changes on the cluster get reverted or cause drift. Only `main`'s copy of
   the reusable workflows they call can log in to Vault and GCP: read
   [CI and its credentials](./cluster-overview.md#ci-and-its-credentials) before changing anything in `.github/`.
-- **Ansible configures the hosts; Terraform configures everything on the cluster**, in three stacks (see
-  [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md) and the cluster overview).
+- **Ansible configures the hosts; Terraform configures everything on the cluster except CoreDNS**, in three stacks (see
+  [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md) and the cluster overview). Ansible gives k3s
+  the CoreDNS chart to install, so that DNS works before Terraform runs (see
+  [ADR 015](./adr/015-run-coredns-from-its-helm-chart-installed-by-k3s.md)).
 - **Self-deploying apps** (e.g. `wedding`, `home-assistant`) are defined in their own repos. This repo only sets up
   their namespace, Vault access, secrets and SSO client.
 - **Secrets live in Vault, never in the repo.**
