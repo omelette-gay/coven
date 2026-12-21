@@ -17,3 +17,25 @@
 
 - name: add monitoring for when system restarts are needed
   include_tasks: restart_needed_monitoring.yml
+
+- name: create the dnf-makecache drop-in directory
+  file:
+    path: /etc/systemd/system/dnf-makecache.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: retry dnf-makecache when a mirror is out of date
+  copy:
+    src: dnf-makecache-retry.conf
+    dest: /etc/systemd/system/dnf-makecache.service.d/retry.conf
+    owner: root
+    group: root
+    mode: '0644'
+  register: install_dnf_makecache_retry
+
+- name: reload systemd for the dnf-makecache drop-in
+  systemd_service:
+    daemon_reload: true
+  when: install_dnf_makecache_retry.changed
