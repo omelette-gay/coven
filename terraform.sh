@@ -23,7 +23,7 @@ case "$1" in
     ;;
   --local)
     environment=testlab
-    export VAULT_ADDR=https://vault.coven.local
+    export VAULT_ADDR=https://vault.testlab.omelette.gay
     export VAULT_SKIP_VERIFY=1
     ;;
   *) usage ;;

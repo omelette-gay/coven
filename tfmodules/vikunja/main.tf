@@ -170,8 +170,7 @@ resource "helm_release" "this" {
           "omelette.gay/keycloak-secret-revision" = tostring(var.keycloak_secret_revision)
         }
 
-        podLabels   = { "app.kubernetes.io/part-of" = local.namespace }
-        hostAliases = var.host_aliases
+        podLabels = { "app.kubernetes.io/part-of" = local.namespace }
 
         resources = { requests = { cpu = "10m", memory = "144Mi" } }
 

@@ -114,15 +114,6 @@ variable "sender_email" {
   }
 }
 
-variable "host_aliases" {
-  description = "Extra /etc/hosts entries for the Vikunja pod. Only for the testlab, where cluster DNS can't resolve Keycloak's hostname"
-  type = list(object({
-    ip        = string
-    hostnames = list(string)
-  }))
-  default = []
-}
-
 variable "trusted_ca_secret_name" {
   description = "Secret in Vikunja's namespace whose ca.crt Vikunja should trust as well as the image's CA bundle. Only for the testlab, where Keycloak's certificate comes from Vault's private CA"
   type        = string
@@ -156,4 +147,3 @@ variable "mcp_keycloak_secret_revision" {
     error_message = "mcp_keycloak_secret_revision must be a whole number, 1 or more."
   }
 }
-

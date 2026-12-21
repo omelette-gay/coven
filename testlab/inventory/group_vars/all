@@ -9,7 +9,7 @@ ssh_users:
 
 kubeconfig_require_secure: false
 
-cluster_domain: coven.local
+cluster_domain: testlab.omelette.gay
 
 # for the secrets host configuration reads from Vault
 vault_url: "https://vault.{{ cluster_domain }}"

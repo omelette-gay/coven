@@ -118,15 +118,6 @@ variable "blackbox_prober" {
   })
 }
 
-variable "host_aliases" {
-  description = "Extra /etc/hosts entries for the Grist pod. Only for the testlab, where cluster DNS can't resolve Keycloak's hostname"
-  type = list(object({
-    ip        = string
-    hostnames = list(string)
-  }))
-  default = []
-}
-
 variable "trusted_ca_secret_name" {
   description = "Secret in Grist's namespace whose ca.crt Grist should trust as well as Node's CA bundle. Only for the testlab, where Keycloak's certificate comes from Vault's private CA"
   type        = string

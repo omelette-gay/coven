@@ -285,7 +285,6 @@ resource "helm_release" "kube_prometheus_stack" {
       oauth_secret           = var.grafana_oauth_secret
       discord_webhook_secret = var.discord_webhook_secret
       cluster_domain         = var.cluster_domain
-      host_aliases           = var.host_aliases
       db_host                = local.grafana_db_host
       db_secret              = local.grafana_db_secret
     }),
@@ -329,13 +328,16 @@ resource "helm_release" "blackbox_exporter" {
   wait        = true
   max_history = 10
 
-  values = [yamlencode({
+  values = [yamlencode(merge({
     serviceMonitor = {
       enabled     = true
       selfMonitor = { enabled = true }
     }
     resources = { requests = { cpu = "10m", memory = "80Mi" } }
-  })]
+    }, var.insecure_tls ? {
+    # Merged into the chart's own http_2xx module
+    config = { modules = { http_2xx = { http = { tls_config = { insecure_skip_verify = true } } } } }
+  } : {}))]
 }
 
 # Reports the state of every Helm release, for the Helm* alerts

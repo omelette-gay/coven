@@ -3,9 +3,9 @@
 # module "grist" {
 #   source = "../../tfmodules/grist"
 #
-#   host           = "records.coven.local"
+#   host           = "records.testlab.omelette.gay"
 #   cluster_issuer = "vault"
-#   keycloak_url   = "https://auth.coven.local/auth"
+#   keycloak_url   = "https://auth.testlab.omelette.gay/auth"
 #   keycloak_realm = "omelette.gay"
 #   admin_username = "you" # your testlab Keycloak user
 #   blackbox_prober = {
@@ -18,8 +18,6 @@
 #   postgresql_preferred_zone = "testlab"
 #   postgresql_tolerations    = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
 #
-#   # Cluster DNS can't resolve the testlab's Keycloak, and its certificate is from Vault's CA, which the ingress
-#   # certificate's Secret carries in ca.crt
-#   host_aliases           = [{ ip = "192.168.57.100", hostnames = ["auth.coven.local"] }]
+#   # Keycloak's certificate is from Vault's CA, which the ingress certificate's Secret carries in ca.crt
 #   trusted_ca_secret_name = "grist-tls"
 # }

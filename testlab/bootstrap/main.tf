@@ -44,7 +44,7 @@ provider "kubernetes" {
 
 # Names the bootstrap and platform stacks share. Keep them the same as in ../platform/main.tf.
 locals {
-  cluster_domain = "coven.local"
+  cluster_domain = "testlab.omelette.gay"
   grafana_host   = "monitoring.${local.cluster_domain}"
   vault_host     = "vault.${local.cluster_domain}"
 
@@ -74,13 +74,8 @@ module "bootstrap" {
   # The testlab has no taints, but tolerates coven's so that it runs the same settings (ADR 013)
   location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
 
-  # Keycloak's certificate comes from Vault's CA, which Grafana doesn't trust
-  insecure_tls = true
-  # Keycloak's hostname doesn't resolve inside the testlab
-  host_aliases = [{
-    ip        = "192.168.57.100"
-    hostnames = ["auth.coven.local"]
-  }]
+  # Certificates come from Vault's CA, which Grafana and the blackbox exporter don't trust
+  insecure_tls                          = true
   longhorn_over_provisioning_percentage = 400
 
   # The testlab keeps far fewer metrics and secrets than coven, and has only 14 GB of memory. Sized from its own usage.

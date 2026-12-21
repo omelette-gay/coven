@@ -151,10 +151,6 @@ grafana:
           - "${grafana_host}"
         secretName: grafana-tls
 
-%{ if length(host_aliases) > 0 ~}
-  hostAliases: ${jsonencode(host_aliases)}
-%{ endif ~}
-
   # Everything Grafana keeps is in the database, so there's no volume to hold on to and a deploy starts the new pod
   # before it stops the old one
   persistence:

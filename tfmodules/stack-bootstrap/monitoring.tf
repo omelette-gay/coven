@@ -40,7 +40,6 @@ module "kube_prometheus_stack" {
   insecure_tls       = var.insecure_tls
   smtp_host          = var.smtp_host
   smtp_port          = var.smtp_port
-  host_aliases       = var.host_aliases
 
   postgresql_instances      = var.grafana_postgresql_instances
   postgresql_preferred_zone = var.postgresql_preferred_zone

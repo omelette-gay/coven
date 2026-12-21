@@ -525,8 +525,8 @@ These are worth knowing about as they can explain alerts and restarts:
 ## Testlab
 
 There is also a single-node Vagrant VM ("testlab", inventory in [testlab/](../testlab/)) used to test changes. It
-uses `coven.local` hostnames, Vault-issued certificates instead of Let's Encrypt, and local Terraform state. Alerts
-come from production (coven) unless stated otherwise.
+uses `testlab.omelette.gay` hostnames, Vault-issued certificates instead of Let's Encrypt, and local Terraform state.
+Alerts come from production (coven) unless stated otherwise.
 
 **New features should be built and tested in the testlab first**, before they go to coven. This covers things like
 new services, new Terraform modules and changes to Ansible roles. Bug fixes for

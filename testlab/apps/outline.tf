@@ -3,10 +3,10 @@
 # module "outline" {
 #   source = "../../tfmodules/outline"
 #
-#   host           = "docs.coven.local"
-#   files_host     = "docs-files.coven.local"
+#   host           = "docs.testlab.omelette.gay"
+#   files_host     = "docs-files.testlab.omelette.gay"
 #   cluster_issuer = "vault"
-#   keycloak_url   = "https://auth.coven.local/auth"
+#   keycloak_url   = "https://auth.testlab.omelette.gay/auth"
 #   keycloak_realm = "omelette.gay"
 #   blackbox_prober = {
 #     url  = "blackbox-exporter-prometheus-blackbox-exporter.monitoring.svc.cluster.local:9115"
@@ -18,8 +18,6 @@
 #   postgresql_preferred_zone = "testlab"
 #   postgresql_tolerations    = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
 #
-#   # Cluster DNS can't resolve the testlab's hostnames, and their certificates are from Vault's CA, which the ingress
-#   # certificate's Secret carries in ca.crt
-#   host_aliases           = [{ ip = "192.168.57.100", hostnames = ["auth.coven.local", "docs-files.coven.local"] }]
+#   # The testlab's certificates are from Vault's CA, which the ingress certificate's Secret carries in ca.crt
 #   trusted_ca_secret_name = "outline-tls"
 # }

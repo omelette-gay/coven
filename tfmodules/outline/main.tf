@@ -188,9 +188,7 @@ resource "helm_release" "outline" {
             annotations = {
               "omelette.gay/keycloak-secret-revision" = tostring(var.keycloak_secret_revision)
             }
-            labels      = merge(module.valkey.client_pod_labels, { "app.kubernetes.io/part-of" = local.namespace })
-            hostAliases = var.host_aliases
-
+            labels = merge(module.valkey.client_pod_labels, { "app.kubernetes.io/part-of" = local.namespace })
           }
 
           containers = {
