@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| **Status** | Mitigated (the fix is in this pull request, and needs checking once it deploys) |
+| **Status** | Resolved |
 | **Detected** | 2026-12-20 23:54 UTC, when Claude's Grist MCP server failed to write to the Health and Fitness doc (reported by Chris) |
 | **Impact started** | Unknown: between 2026-12-20 19:11 UTC (the last successful doc write through the MCP server) and 23:54 UTC. Probably at the cluster reboot earlier on 20 Dec |
-| **Resolved** | Mitigated 2026-12-21 00:00 UTC by opening the doc in the browser. Root cause confirmed 2026-12-21 |
+| **Resolved** | 2026-12-21 11:44 UTC. Mitigated at 00:00 by opening the doc in the browser; fixed by the worker ID change, checked after it deployed |
 | **Severity** | Minor |
 | **Alerts** | None |
 
@@ -35,6 +35,8 @@ API calls. The worker now has a fixed ID and address, so the assignment can't go
 | 2026-12-20 23:55 | Outline responds normally, so the cluster and ingress are up. Chris confirms she can use Grist in the browser. |
 | 2026-12-20 23:56 | MCP `list_orgs` succeeds, but `add_records` on the doc still fails with the same address. |
 | 2026-12-21 00:00 | Chris opens the doc in the browser on her phone. The next MCP `add_records` call succeeds, and so does the one after it. |
+| 2026-12-21 11:39 | The fix deploys: the new Grist pod registers as worker `grist` at the Service's address. |
+| 2026-12-21 11:44 | The Grist pod is force-deleted, and the next MCP read on the doc works. |
 
 ## Root cause
 
@@ -79,7 +81,7 @@ Mitigated by opening the doc in the Grist web UI, which reassigned it to the liv
 The fix, in `tfmodules/grist`: the worker has a fixed ID (`GRIST_DOC_WORKER_ID=grist`) and its address is the Service
 (`APP_DOC_INTERNAL_URL=http://grist.grist.svc.cluster.local:8484`), so an assignment is valid whichever pod is
 running and whatever its IP. With one worker at a time, this needs the Deployment to use `Recreate` rather than
-rolling updates, so deploys now take Grist down for about 30 seconds. Not yet tested on the testlab.
+rolling updates, so deploys now take Grist down for about 30 seconds.
 
 ## Lessons
 
@@ -94,9 +96,10 @@ rolling updates, so deploys now take Grist down for about 30 seconds. Not yet te
 - [x] Confirm the root cause.
 - [x] Check whether other docs were affected: no, Valkey held one assignment.
 - [x] Make doc routing survive pod IP changes: fixed worker ID and address, with `Recreate` updates (this PR).
-- [ ] After the PR deploys, check the fix: make an API call on a document, delete the Grist pod with
-      `kubectl delete pod --force --grace-period=0`, and check the call works again without opening the document in a
-      browser.
+- [x] Check the fix after it deployed: on 2026-12-21 the Grist pod was force-deleted (`kubectl delete pod --force
+      --grace-period=0`), and an MCP read on the document worked afterwards without opening it in a browser. The new
+      pod registered as the same worker (`grist`) with a new IP. The log showed a fresh assignment rather than an
+      existing one, so this doesn't prove a stale assignment is replaced; the next reboot will.
 
 ## References
 
