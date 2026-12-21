@@ -38,6 +38,8 @@ locals {
   http_port    = 8484
   metrics_port = 9102
 
+  grist_service_host = "grist.${local.namespace}.svc.cluster.local"
+
   # Must match the labels app-template gives the grist controller's pods
   grist_pod_labels   = { "app.kubernetes.io/instance" = "grist", "app.kubernetes.io/controller" = "grist" }
   traefik_pod_labels = { "app.kubernetes.io/name" = "traefik" }
@@ -195,11 +197,9 @@ resource "helm_release" "grist" {
     yamlencode({
       controllers = {
         grist = {
-          strategy = "RollingUpdate"
-          rollingUpdate = {
-            maxSurge       = 1
-            maxUnavailable = 0
-          }
+          # Not a rolling update: the worker has a fixed ID (see GRIST_DOC_WORKER_ID), so a second pod would register as
+          # the same worker, and the Service would send requests for one document to both
+          strategy = "Recreate"
 
           pod = {
             # Restart when the Keycloak client secret is rotated, as Grist only reads it when it starts
@@ -247,6 +247,15 @@ resource "helm_release" "grist" {
                   # Formulas are Python run on the server
                   GRIST_SANDBOX_FLAVOR = "gvisor"
 
+                  # Grist records which worker has each document in Valkey, which keeps its data across restarts. By
+                  # default the worker's ID and address are the pod's IP, which changes whenever the pod is replaced.
+                  # If the old pod didn't deregister (a reboot, a crash), its documents stay assigned to an IP nothing
+                  # has, and API and MCP calls on them fail until someone opens the document in a browser: only that
+                  # path drops a dead worker (https://github.com/gristlabs/grist-core/issues/1639). A fixed ID and the
+                  # Service's name make the assignment valid whichever pod is running
+                  GRIST_DOC_WORKER_ID  = "grist"
+                  APP_DOC_INTERNAL_URL = "http://${local.grist_service_host}:${local.http_port}"
+
                   TYPEORM_TYPE    = "postgres"
                   TYPEORM_LOGGING = "false"
 
@@ -288,7 +297,7 @@ resource "helm_release" "grist" {
                 limits   = { memory = "2Gi" }
               }
 
-              # Keep serving while Traefik stops routing to the pod, so a rolling update doesn't drop requests
+              # Keep serving while Traefik stops routing to the pod, so a restart drops fewer requests
               lifecycle = {
                 preStop = { sleep = { seconds = 5 } }
               }
@@ -432,8 +441,8 @@ resource "kubernetes_network_policy_v1" "grist" {
       }
     }
 
-    # Each pod forwards requests for a document to whichever pod has it open, so during a rolling update the new pod
-    # sends requests to the old one
+    # Grist forwards requests for a document to its worker's address, which is the Service, so it connects to itself
+    # (and, if there were more than one pod, to the others)
     ingress {
       from {
         pod_selector {
