@@ -59,9 +59,20 @@ kubectl port-forward -n grist deploy/grist 8484
 
 ## Updates
 
-Grist does rolling updates. A new pod forwards requests for a document to whichever pod has it open until the old one
-shuts down and hands it over, which takes a second or two. On the testlab, nothing was lost from a stream of writes
-during a rollout. If the home database or Valkey restarts, Grist is unready for a few seconds and recovers by itself.
+Grist does `Recreate` updates: the old pod stops before the new one starts, so Grist is down for about 30 seconds
+during a deploy. It can't do rolling updates, because the worker has a fixed ID (below) and two pods would both be it.
+If the home database or Valkey restarts, Grist is unready for a few seconds and recovers by itself.
+
+## The document worker's ID
+
+Grist records which worker has each document in Valkey, which keeps its data across restarts. By default the worker's
+ID and address are the pod's IP, so after a reboot or crash, where the old pod didn't deregister, its documents were
+still assigned to an IP nothing had. API and MCP calls on them failed with `connect EHOSTUNREACH` until someone
+opened the document in a browser, the only path that drops a dead worker
+([grist-core#1639](https://github.com/gristlabs/grist-core/issues/1639); see the
+[2026-12-20 incident](../../docs/incidents/2026-12-20-grist-doc-api-calls-routed-to-unreachable-pod-ip-after-cluster-reboot.md)).
+`GRIST_DOC_WORKER_ID` is fixed at `grist` and `APP_DOC_INTERNAL_URL` is the Service, so the assignments stay valid
+whichever pod is running. If you ever run more than one Grist pod, each needs its own ID and address.
 
 ## MCP
 
