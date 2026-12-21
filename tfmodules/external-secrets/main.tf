@@ -29,7 +29,7 @@ resource "helm_release" "external_secrets" {
   namespace   = kubernetes_namespace_v1.external_secrets.metadata[0].name
   repository  = "https://charts.external-secrets.io"
   chart       = "external-secrets"
-  version     = "2.15.0"
+  version     = "3.0.0"
   atomic      = true
   wait        = true
   max_history = 10
