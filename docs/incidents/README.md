@@ -91,4 +91,4 @@ Links to pull requests, ADRs and docs.
 | 2026-12-14 | [helm-exporter `TargetDown` after being scheduled on grimhilde](./2026-12-14-helm-exporter-target-down-after-moving-to-grimhilde.md) | Resolved |
 | 2026-12-16 | [Loki's RustFS scanner failing on every cycle with "Read-only file system", with no alert](./2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md) | Resolved |
 | 2026-12-17 | [grimhilde's OS updates were blocked for eight weeks because the EPEL signing key was never imported](./2026-12-17-grimhilde-os-updates-blocked-by-unimported-epel-key.md) | Resolved |
-| 2026-12-20 | [Grist document API calls were routed to an unreachable pod IP after the cluster reboot, with no alert](./2026-12-20-grist-doc-api-calls-routed-to-unreachable-pod-ip-after-cluster-reboot.md) | Mitigated |
+| 2026-12-20 | [Grist document API calls were routed to an unreachable pod IP after the cluster reboot, with no alert](./2026-12-20-grist-doc-api-calls-routed-to-unreachable-pod-ip-after-cluster-reboot.md) | Resolved |
