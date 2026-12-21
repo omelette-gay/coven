@@ -63,7 +63,7 @@ locals {
   # The upstream catalog of minimal Debian trixie images, at a pinned commit. Renovate updates the commit (weekly, with
   # the Platform bundle), so every image change is a reviewed pull request.
   # renovate: datasource=git-refs depName=https://github.com/cloudnative-pg/artifacts
-  image_catalog_commit = "main@bcd98560a73c8ab5a32f710d3fd8e73656c8f6e4"
+  image_catalog_commit = "main@a33990278579e83f90167273e4022c8ccc6fd12e"
   image_catalog_url    = "https://raw.githubusercontent.com/cloudnative-pg/artifacts/${split("@", local.image_catalog_commit)[1]}/image-catalogs/catalog-minimal-trixie.yaml"
   image_catalog        = yamldecode(data.http.image_catalog.response_body)
 }

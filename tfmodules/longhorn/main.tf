@@ -31,7 +31,7 @@ resource "helm_release" "longhorn" {
   namespace   = kubernetes_namespace_v1.longhorn.metadata[0].name
   repository  = "https://charts.longhorn.io"
   chart       = "longhorn"
-  version     = "1.13.0"
+  version     = "1.13.1"
   atomic      = true
   wait        = true
   timeout     = 900

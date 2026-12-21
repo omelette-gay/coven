@@ -18,7 +18,7 @@ locals {
   # The chart's Service, which Alertmanager sends heartbeats to
   webhook_url = "http://${local.name}.${var.namespace}.svc:8080/webhook"
   # renovate: datasource=docker depName=ghcr.io/omelette-gay/this-is-fine
-  image_tag = "1.0.0@sha256:00325a8f9d562c99b51ffebf7ce15d78e61ed2dd99fbf257352c3b684db31a90"
+  image_tag = "1.0.0@sha256:20add3c6f760664723b794c337c11c3501db957ca229d59ca37638b2da10df2a"
 }
 
 # The token Alertmanager sends with each heartbeat, so nothing else that can reach the Service can keep the alarm quiet
