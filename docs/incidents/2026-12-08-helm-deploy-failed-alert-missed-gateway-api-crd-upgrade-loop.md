@@ -2,26 +2,26 @@
 
 | | |
 |---|---|
-| **Status** | Ongoing: the alerting is fixed, and the upgrade loop is waiting for an upstream fix ([#213](https://github.com/omelette-gay/coven/issues/213)) |
+| **Status** | Resolved |
 | **Detected** | 2026-12-08 ~20:05 UTC, by hand: `helm list` showed `gateway-api-crd` at revision 48,464. No alert reported it |
 | **Impact started** | 2026-12-05 13:33 UTC |
-| **Resolved** | Not yet |
-| **Severity** | Minor (no service affected, but a monitoring blind spot and three days of extra load on the control plane) |
+| **Resolved** | 2026-12-17 14:05 UTC, when the chart upgraded on k3s v1.37.4+k3s1 |
+| **Severity** | Minor (no service affected, but a monitoring blind spot and 12 days of extra load on the control plane) |
 | **Alerts** | `HelmDeployFailed`, which should have fired throughout but only fired once, for 90 seconds |
 
 ## Summary
 
 An upgrade to k3s v1.37.3 brought a packaged `gateway-api-crd` chart that helm-controller can't upgrade, because of an
-upstream bug. helm-controller has retried it about every 6 seconds since, and each attempt is a new Helm revision.
+upstream bug. helm-controller retried it about every 6 seconds for 12 days, and each attempt was a new Helm revision.
 `HelmDeployFailed` should have caught this, but helm-exporter labels its series with the revision, so each one lasted a
 few seconds and none lasted the rule's one minute. This fixes the Helm alert rules so that they can't be reset by a
-changing revision, and adds one for a release that's being upgraded over and over. The loop itself is tracked in
-[#213](https://github.com/omelette-gay/coven/issues/213) until k3s ships the fix.
+changing revision, and adds one for a release that's being upgraded over and over. The loop itself stopped when k3s
+v1.37.4+k3s1 shipped the upstream fix.
 
 ## Impact
 
-- No service was affected. Nothing on the cluster uses the Gateway API, and its CRDs are intact at v1.6.3. They can't
-  be upgraded to v1.7.0 until the loop is fixed.
+- No service was affected. Nothing on the cluster uses the Gateway API, and its CRDs stayed intact at v1.6.3. They
+  couldn't be upgraded to v1.7.0 until the loop was fixed.
 - Load on the control plane, comparing the hour before 2026-12-08 20:10 UTC with the same hour four days earlier:
   - API server writes went from 8.7 to 20.9 requests/s, and all requests from 18 to 64 requests/s. About 14,000
     short-lived job pods a day run on strix.
@@ -47,6 +47,8 @@ changing revision, and adds one for a release that's being upgraded over and ove
 | 2026-12-07 23:04 | Upstream fixes the bug in klipper-helm ([k3s-io/klipper-helm#151](https://github.com/k3s-io/klipper-helm/pull/151)) |
 | 2026-12-08 ~20:05 | Noticed by hand at revision 48,464 |
 | 2026-12-08 ~20:15 | Cause found. [#213](https://github.com/omelette-gay/coven/issues/213) opened to track the loop |
+| 2026-12-17 13:55 | [#275](https://github.com/omelette-gay/coven/pull/275) merged, upgrading k3s to v1.37.4+k3s1, which has the fixed klipper-helm |
+| 2026-12-17 14:05:39 | After three more failures, the upgrade succeeds at revision 176,045. There have been no new revisions since |
 
 ## Root cause
 
@@ -103,12 +105,20 @@ expression is never false for more than 5 minutes in a row. A new rule, `HelmRel
 has had more than 20 revisions in an hour, which catches a loop even if every upgrade succeeds. Over the 10 days
 Prometheus keeps, nothing except `gateway-api-crd` (120 an hour) came close: self-deploying apps reach about 10.
 
-Once this is merged, `HelmDeployFailed` and `HelmReleaseUpgradeLoop` will fire for `gateway-api-crd` until it's fixed.
-That's expected, and it confirms the new rules work.
+`HelmDeployFailed` and `HelmReleaseUpgradeLoop` then fired for `gateway-api-crd` until the loop was fixed, which
+confirmed the new rules work. The exception was while helm-exporter's target was down
+([2026-12-14 incident](./2026-12-14-helm-exporter-target-down-after-moving-to-grimhilde.md)), when they had no data.
 
-The loop is tracked in [#213](https://github.com/omelette-gay/coven/issues/213). Nothing is broken, so we're waiting for
-a k3s release with the fixed klipper-helm. The issue describes a workaround, a `HelmChartConfig` that sets
-`forceConflicts: false`, in case that takes too long.
+The loop was fixed by k3s v1.37.4+k3s1 ([#275](https://github.com/omelette-gay/coven/pull/275)), which ships
+klipper-helm `v0.14.2-build20261207`. The workaround described in
+[#213](https://github.com/omelette-gay/coven/issues/213), a `HelmChartConfig` that sets `forceConflicts: false`,
+wasn't needed. Checked on 2026-12-21:
+
+- `gateway-api-crd` is still at revision 176,045 and `deployed`, the CRDs are at v1.7.0, and no Helm alerts are firing.
+- API server writes are back to about 9 requests/s, from about 20 during the loop.
+- The datastore fell from 0.8–0.97 GB to about 0.6 GB, and its snapshots from 470–610 MB to about 310 MB. Both have been
+  roughly level since 2026-12-18, but they're still above the 370 MB and 170 MB from before the loop. Why wasn't
+  established. The largest resource in the datastore is now Trivy's SBOM reports, at about 140 MB.
 
 ## Lessons
 
@@ -124,14 +134,16 @@ a k3s release with the fixed klipper-helm. The issue describes a workaround, a `
 
 ## Follow-up actions
 
-- [ ] Remove the loop once k3s ships klipper-helm `v0.14.1-build20261207` or later, and check that the datastore and
-  snapshot sizes fall back ([#213](https://github.com/omelette-gay/coven/issues/213))
+- [x] Remove the loop once k3s ships klipper-helm `v0.14.1-build20261207` or later, and check that the datastore and
+  snapshot sizes fall back ([#213](https://github.com/omelette-gay/coven/issues/213)). They fell, but not all the
+  way: see [Resolution](#resolution)
 - [x] Pin the k3s version, and have Renovate raise a pull request when the stable channel moves, so k3s only upgrades
   when we mean it to ([#215](https://github.com/omelette-gay/coven/pull/215))
 
 ## References
 
-- [#213](https://github.com/omelette-gay/coven/issues/213), tracking the loop
+- [#213](https://github.com/omelette-gay/coven/issues/213), tracking the loop, and
+  [#275](https://github.com/omelette-gay/coven/pull/275), the k3s upgrade that fixed it
 - Upstream: [k3s-io/k3s#15097](https://github.com/k3s-io/k3s/issues/15097),
   [k3s-io/k3s#15100](https://github.com/k3s-io/k3s/issues/15100),
   [k3s-io/k3s#15101](https://github.com/k3s-io/k3s/issues/15101), the fix in
