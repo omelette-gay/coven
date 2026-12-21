@@ -40,6 +40,8 @@ resource "helm_release" "cnpg" {
   values = [yamlencode({
     resources   = { requests = { cpu = "10m", memory = "112Mi" } }
     tolerations = var.tolerations
+    # lets apps' deploy roles manage their own clusters (see docs/deploying-apps.md)
+    rbac = { aggregateClusterRoles = true }
     monitoring = {
       podMonitorEnabled = true
       grafanaDashboard  = { create = true }
@@ -124,4 +126,19 @@ resource "helm_release" "plugin_barman_cloud" {
   })]
 
   depends_on = [helm_release.cnpg]
+}
+
+# Adds the plugin's ObjectStores to the built-in admin role, as its chart has no option to. Apps' deploy roles use admin
+# (see docs/deploying-apps.md)
+resource "kubernetes_cluster_role_v1" "barman_cloud_admin" {
+  metadata {
+    name   = "plugin-barman-cloud-admin"
+    labels = { "rbac.authorization.k8s.io/aggregate-to-admin" = "true" }
+  }
+
+  rule {
+    api_groups = ["barmancloud.cnpg.io"]
+    resources  = ["objectstores"]
+    verbs      = ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
+  }
 }

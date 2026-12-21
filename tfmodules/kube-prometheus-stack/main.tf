@@ -273,6 +273,8 @@ resource "helm_release" "kube_prometheus_stack" {
   values = [
     # the CRDs are installed separately, before Longhorn, which needs them (see the README)
     yamlencode({ crds = { enabled = false } }),
+    # lets apps' deploy roles manage their own probes, monitors and rules (see docs/deploying-apps.md)
+    yamlencode({ global = { rbac = { createAggregateClusterRoles = true } } }),
     yamlencode({ grafana = { podLabels = { "app.kubernetes.io/part-of" = local.grafana_part_of } } }),
     templatefile("${path.module}/values/grafana.yaml.tftpl", {
       grafana_host           = var.grafana_host
