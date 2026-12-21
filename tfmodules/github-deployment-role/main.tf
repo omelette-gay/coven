@@ -13,12 +13,12 @@ locals {
   vault_name = "github-${var.role_name}"
 }
 
-# The Vault role that issues Kubernetes credentials: cluster-admin, but only in the app's namespace
+# The Vault role that issues Kubernetes credentials: the built-in admin role, only in the app's namespace
 resource "vault_kubernetes_secret_backend_role" "this" {
   backend                       = "kubernetes"
   name                          = local.vault_name
   allowed_kubernetes_namespaces = [var.k8s_namespace]
-  kubernetes_role_name          = "cluster-admin"
+  kubernetes_role_name          = "admin"
   kubernetes_role_type          = "ClusterRole"
 }
 

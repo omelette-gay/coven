@@ -8,7 +8,7 @@ variable "github_repo" {
 }
 
 variable "k8s_namespace" {
-  description = "Namespace the repo is given full access to"
+  description = "Namespace the repo is given the admin role in"
   type        = string
   validation {
     condition     = can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", var.k8s_namespace)) && length(var.k8s_namespace) <= 63

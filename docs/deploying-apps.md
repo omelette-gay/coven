@@ -42,7 +42,7 @@ module "example_deployment" {
 
   github_repo   = "omelette-gay/example-app"      # the GitHub repo that's allowed to deploy
   role_name     = "example-app"                   # logged in to as github-example-app, so set vault-k8s-role: github-example-app in the action
-  k8s_namespace = module.example_namespace.name   # full access is given to this namespace
+  k8s_namespace = module.example_namespace.name   # the repo gets the admin role in this namespace
 }
 
 module "example_secret" {                        # optional, once per secret
@@ -84,6 +84,26 @@ managed in the Keycloak UI. Any user in the realm can log in to any client, so r
 client to an app.
 
 Like every other change, it's applied when it's merged to `main` (see the [cluster overview](./cluster-overview.md)).
+
+## What a deploy can manage
+
+An app's deploy gets Kubernetes's built-in
+[`admin` role](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#user-facing-roles) in its own namespace. It
+covers the standard resources, but not the `Namespace` itself, resource quotas or anything cluster-scoped, such as
+CRDs. It only covers an operator's custom resources if a ClusterRole labelled
+`rbac.authorization.k8s.io/aggregate-to-admin: "true"` adds them:
+
+| Custom resources | Added by |
+|---|---|
+| cert-manager, External Secrets, MariaDB | Their charts, by default. For External Secrets, only `ExternalSecret` and `PushSecret` can be changed: get a `SecretStore` from [vault-k8s-secret](../tfmodules/vault-k8s-secret/) or [app-namespace](../tfmodules/app-namespace/) |
+| CloudNativePG | `rbac.aggregateClusterRoles` in [cnpg](../tfmodules/cnpg/) |
+| CloudNativePG backups (`ObjectStore`) | A ClusterRole in [cnpg](../tfmodules/cnpg/) |
+| Prometheus Operator | `global.rbac.createAggregateClusterRoles` in [kube-prometheus-stack](../tfmodules/kube-prometheus-stack/) |
+| Traefik (`IngressRoute`, `Middleware`, `ServersTransport`, `TraefikService`) | A ClusterRole in [stack-bootstrap](../tfmodules/stack-bootstrap/traefik.tf) |
+
+If a deploy fails with `forbidden` on a custom resource, its operator is missing from this list. When an app starts
+using a new operator, turn on the chart's option for aggregated roles if it has one, and otherwise add a ClusterRole with
+that label next to the operator, listing only the resources apps need.
 
 ## Labelling an app
 
