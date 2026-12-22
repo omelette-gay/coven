@@ -62,14 +62,14 @@ provider "kubernetes" {
   config_context = "local"
 }
 
-# The testlab has no public DNS, so this is never used, but Terraform still configures the provider (for the
-# outbound-mail module's DNS records, which the testlab doesn't make) and it won't start without a token
+# The testlab doesn't manage any DNS records, so this is never used, but Terraform still configures the provider (for
+# the outbound-mail module's DNS records, which the testlab doesn't make) and it won't start without a token
 provider "hcloud" {
   token = "0000000000000000000000000000000000000000000000000000000000000000"
 }
 
 provider "vault" {
-  address         = "https://vault.coven.local"
+  address         = "https://vault.testlab.omelette.gay"
   skip_tls_verify = true
 }
 
@@ -82,7 +82,7 @@ ephemeral "vault_kv_secret_v2" "keycloak" {
 
 # Names the bootstrap and platform stacks share. Keep them the same as in ../bootstrap/main.tf.
 locals {
-  cluster_domain = "coven.local"
+  cluster_domain = "testlab.omelette.gay"
   grafana_host   = "monitoring.${local.cluster_domain}"
   vault_host     = "vault.${local.cluster_domain}"
 
@@ -114,13 +114,13 @@ module "platform" {
 
   cluster_issuer = "vault"
 
-  glitchtip_host                 = "errors.coven.local"
+  glitchtip_host                 = "errors.testlab.omelette.gay"
   glitchtip_postgresql_instances = 1
   postgresql_preferred_zone      = "testlab"
 
   # The testlab has no taints, but tolerates coven's so that it runs the same settings (ADR 013)
   location_tolerations   = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
-  glitchtip_sender_email = "glitchtip@coven.local"
+  glitchtip_sender_email = "glitchtip@testlab.omelette.gay"
 
   cluster_domain     = local.cluster_domain
   kubernetes_api_url = "https://192.168.57.100:6443"

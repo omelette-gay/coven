@@ -46,7 +46,7 @@ provider "hcloud" {
 }
 
 provider "vault" {
-  address         = "https://vault.coven.local"
+  address         = "https://vault.testlab.omelette.gay"
   skip_tls_verify = true
 }
 
@@ -56,7 +56,7 @@ ephemeral "vault_kv_secret_v2" "keycloak" {
 }
 
 provider "keycloak" {
-  url                      = "https://auth.coven.local"
+  url                      = "https://auth.testlab.omelette.gay"
   base_path                = "/auth"
   realm                    = "master"
   client_id                = "admin-cli"

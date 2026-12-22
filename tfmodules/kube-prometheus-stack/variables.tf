@@ -40,7 +40,7 @@ variable "discord_webhook_secret" {
 }
 
 variable "insecure_tls" {
-  description = "Whether Grafana should skip checking Keycloak's certificate, as on the testlab, where it comes from Vault's CA"
+  description = "Whether Grafana should skip checking Keycloak's certificate, and the blackbox exporter our sites' certificates, as on the testlab, where they come from Vault's CA"
   type        = bool
   default     = false
 }
@@ -53,15 +53,6 @@ variable "smtp_host" {
 variable "smtp_port" {
   description = "Port of the SMTP relay"
   type        = number
-}
-
-variable "host_aliases" {
-  description = "Extra /etc/hosts entries for Grafana, e.g. so it can reach Keycloak on the testlab"
-  type = list(object({
-    ip        = string
-    hostnames = list(string)
-  }))
-  default = []
 }
 
 

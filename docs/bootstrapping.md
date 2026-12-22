@@ -30,7 +30,7 @@ migration, delete them locally first, as there's nothing to import on a fresh cl
 
        kubectl -n vault exec -it vault-0 -- vault operator init
        kubectl -n vault exec -it vault-0 -- vault operator unseal
-       vault login -address https://vault.coven.local -tls-skip-verify
+       vault login -address https://vault.testlab.omelette.gay -tls-skip-verify
 
    On coven, also write the Hetzner API token to Vault now (see [external API keys](#external-api-keys)).
 
@@ -55,7 +55,7 @@ migration, delete them locally first, as there's nothing to import on a fresh cl
 
        unset TF_VAR_keycloak_bootstrap_admin_password
        ./terraform.sh --local apply bootstrap
-       vault token revoke -address https://vault.coven.local -tls-skip-verify <the root token from step 3>
+       vault token revoke -address https://vault.testlab.omelette.gay -tls-skip-verify <the root token from step 3>
        ./terraform.sh --local apply apps
 
    Pass the root token itself rather than using `-self`: `./login.sh` replaced the token the Vault CLI uses with your

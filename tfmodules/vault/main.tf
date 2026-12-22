@@ -53,55 +53,52 @@ resource "helm_release" "vault" {
     global = {
       serverTelemetry = { prometheusOperator = true }
     }
-    server = merge(
-      {
-        # The StatefulSet only updates its pod when the pod is deleted, so the label reaches it at the next restart
-        extraLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.vault.metadata[0].name }
-        ingress = {
-          enabled = true
-          hosts   = [{ host = var.host }]
-          annotations = {
-            "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-            "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
-          }
-          tls = [{
-            hosts      = [var.host]
-            secretName = local.tls_secret_name
-          }]
+    server = {
+      # The StatefulSet only updates its pod when the pod is deleted, so the label reaches it at the next restart
+      extraLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.vault.metadata[0].name }
+      ingress = {
+        enabled = true
+        hosts   = [{ host = var.host }]
+        annotations = {
+          "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
+          "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
         }
-        dataStorage = {
-          labels = var.data_storage_labels
-        }
-        # The server updates OnDelete, so a change only takes effect when Vault next restarts (and needs unsealing)
-        resources = { requests = { cpu = "20m", memory = var.memory_request } }
-        standalone = {
-          config = <<-EOT
-            ui = true
+        tls = [{
+          hosts      = [var.host]
+          secretName = local.tls_secret_name
+        }]
+      }
+      dataStorage = {
+        labels = var.data_storage_labels
+      }
+      # The server updates OnDelete, so a change only takes effect when Vault next restarts (and needs unsealing)
+      resources = { requests = { cpu = "20m", memory = var.memory_request } }
+      standalone = {
+        config = <<-EOT
+          ui = true
 
-            listener "tcp" {
-              tls_disable = 1
-              address = "[::]:8200"
-              cluster_address = "[::]:8201"
+          listener "tcp" {
+            tls_disable = 1
+            address = "[::]:8200"
+            cluster_address = "[::]:8201"
 
-              # Enable unauthenticated metrics access (necessary for Prometheus Operator)
-              telemetry {
-                unauthenticated_metrics_access = "true"
-              }
-            }
-
+            # Enable unauthenticated metrics access (necessary for Prometheus Operator)
             telemetry {
-              prometheus_retention_time = "30s",
-              disable_hostname = true
+              unauthenticated_metrics_access = "true"
             }
+          }
 
-            storage "file" {
-              path = "/vault/data"
-            }
-          EOT
-        }
-      },
-      length(var.host_aliases) > 0 ? { hostAliases = var.host_aliases } : {},
-    )
+          telemetry {
+            prometheus_retention_time = "30s",
+            disable_hostname = true
+          }
+
+          storage "file" {
+            path = "/vault/data"
+          }
+        EOT
+      }
+    }
     ui = { enabled = true }
     # The chart's default is a hard anti-affinity, so a rollout's new pod can't start on the node the old one is on, and
     # with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft

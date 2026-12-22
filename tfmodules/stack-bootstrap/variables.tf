@@ -64,18 +64,9 @@ variable "smtp_port" {
 }
 
 variable "insecure_tls" {
-  description = "Whether Grafana should skip checking Keycloak's certificate, as on the testlab, where it comes from Vault's CA"
+  description = "Whether Grafana should skip checking Keycloak's certificate, and the blackbox exporter our sites' certificates, as on the testlab, where they come from Vault's CA"
   type        = bool
   default     = false
-}
-
-variable "host_aliases" {
-  description = "Extra /etc/hosts entries for Grafana and Vault, so they can reach Keycloak on the testlab, where its hostname doesn't resolve in the cluster"
-  type = list(object({
-    ip        = string
-    hostnames = list(string)
-  }))
-  default = []
 }
 
 variable "longhorn_over_provisioning_percentage" {

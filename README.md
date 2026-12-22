@@ -148,14 +148,9 @@ If you are installing (or re-installing) a new testlab, you need to trust the te
     ssh-keygen -R 192.168.57.100
     ssh -i .vagrant/machines/default/hyperv/private_key vagrant@192.168.57.100
 
-To access Keycloak, Vault and Grafana locally, add the following to `/etc/hosts` (or `C:\Windows\system32\drivers\etc\hosts`).
-
-    192.168.57.100 auth.coven.local
-    192.168.57.100 vault.coven.local
-    192.168.57.100 monitoring.coven.local
-
-If you're testing an app on the testlab, add its hosts too, e.g. `records.coven.local` for Grist, or `docs.coven.local`
-and `docs-files.coven.local` for Outline.
+Public DNS points every name under `testlab.omelette.gay` at the VM, so Keycloak (`auth.testlab.omelette.gay`), Vault
+(`vault.testlab.omelette.gay`), Grafana (`monitoring.testlab.omelette.gay`) and any apps you're testing work without a
+hosts file.
 
 On first run, see [the bootstrapping doc](./docs/bootstrapping.md) for information on first deploying this, remembering
 to specify the inventory as `testlab/inventory`. Following this, you can specify the following:

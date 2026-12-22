@@ -2,11 +2,11 @@
 # module "vikunja" {
 #   source = "../../tfmodules/vikunja"
 #
-#   host           = "tasks.coven.local"
+#   host           = "tasks.testlab.omelette.gay"
 #   cluster_issuer = "vault"
-#   keycloak_url   = "https://auth.coven.local/auth"
+#   keycloak_url   = "https://auth.testlab.omelette.gay/auth"
 #   keycloak_realm = "omelette.gay"
-#   sender_email   = "vikunja@coven.local"
+#   sender_email   = "vikunja@testlab.omelette.gay"
 #   smtp_host      = "mail.mail.svc.cluster.local"
 #   smtp_port      = 587
 #   blackbox_prober = {
@@ -19,8 +19,6 @@
 #   postgresql_preferred_zone = "testlab"
 #   postgresql_tolerations    = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
 #
-#   # Cluster DNS can't resolve the testlab's Keycloak, and its certificate is from Vault's CA, which the ingress
-#   # certificate's Secret carries in ca.crt
-#   host_aliases           = [{ ip = "192.168.57.100", hostnames = ["auth.coven.local"] }]
+#   # Keycloak's certificate is from Vault's CA, which the ingress certificate's Secret carries in ca.crt
 #   trusted_ca_secret_name = "vikunja-tls"
 # }
