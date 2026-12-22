@@ -49,9 +49,9 @@ resource "helm_release" "trivy_operator" {
         # Only report vulnerabilities that have a fixed version available, so the reports list things an image
         # update can actually clear, rather than CVEs nobody can act on yet
         ignoreUnfixed = true
-        # The built-in server's memory jumps from about 90Mi to 800Mi while it updates its database. The scan jobs keep
-        # the chart's default resources.
-        server = { resources = { requests = { cpu = "10m", memory = "112Mi" } } }
+        # The built-in server's memory jumps to about 800Mi while it updates its database, and settles at about 230Mi
+        # (p95 over a week, December 2026). The scan jobs keep the chart's default resources.
+        server = { resources = { requests = { cpu = "10m", memory = "280Mi" } } }
       }
       resources = { requests = { cpu = "30m", memory = "1088Mi" } }
     })
