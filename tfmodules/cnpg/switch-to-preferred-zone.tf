@@ -81,7 +81,8 @@ resource "kubernetes_cron_job_v1" "switch_to_preferred_zone" {
     job_template {
       metadata {}
       spec {
-        backoff_limit = 0
+        # Cluster DNS may not be up yet when this runs just after a reboot
+        backoff_limit = 3
 
         template {
           metadata {}

@@ -19,8 +19,7 @@ groups:
 
       # The metric is kept across reboots (see k3s-datastore-backup-metrics.service), so it is only absent if
       # a backup has never succeeded on this host, or node-exporter isn't being scraped. Ansible starts the
-      # first backup as soon as it is set up, so an hour is plenty of time for that. The testlab doesn't take
-      # backups, so this will always fire there, but testlab alerts aren't sent anywhere.
+      # first backup as soon as it is set up, so an hour is plenty of time for that.
       - alert: K3sDatastoreBackupMissing
         expr: absent(k3s_datastore_backup_last_success_timestamp_seconds)
         for: 1h

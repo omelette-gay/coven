@@ -57,9 +57,9 @@ resource "helm_release" "cluster" {
             enabled = true
             # CNPGClusterHAWarning fires whenever there are fewer than 2 standbys, so with fewer than 3 instances it
             # never stops. It comes back if the cluster is given 3 or more. CNPGClusterHACritical still fires if
-            # there's no standby. CNPGClusterHighReplicationLag has the same expression as
-            # CNPGClusterPhysicalReplicationLagWarning, and the logical replication rules have nothing to watch, as we
-            # have no subscriptions
+            # there's no standby, except with a single instance (the testlab), which never has one.
+            # CNPGClusterHighReplicationLag has the same expression as CNPGClusterPhysicalReplicationLagWarning, and
+            # the logical replication rules have nothing to watch, as we have no subscriptions
             prometheusRule = {
               excludeRules = concat(
                 [
@@ -72,6 +72,7 @@ resource "helm_release" "cluster" {
                   "CNPGClusterLogicalReplicationStoppedCritical",
                 ],
                 var.instances < 3 ? ["CNPGClusterHAWarning"] : [],
+                var.instances < 2 ? ["CNPGClusterHACritical"] : [],
               )
             }
           }
