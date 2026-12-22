@@ -105,7 +105,7 @@ variable "postgresql_instances" {
 }
 
 variable "backup_bucket" {
-  description = "GCS bucket Grafana's database backs up to, or null for no backups (as on the testlab)"
+  description = "GCS bucket Grafana's database backs up to, or null for no backups (as on the testlab), which also leaves out the k3s datastore backup alerts"
   type        = string
   default     = null
 }

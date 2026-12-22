@@ -88,10 +88,11 @@ locals {
   }
 
   # Our own alert rules, one file per group in values/alerts/, named after the file. Rendered as templates so that
-  # dashboard_url annotations can use ${grafana_host}
+  # dashboard_url annotations can use ${grafana_host}. The k3s backup rules are only for clusters that back up.
   alert_rules = {
     for file in fileset("${path.module}/values/alerts", "*.yaml") :
     trimsuffix(file, ".yaml") => yamldecode(templatefile("${path.module}/values/alerts/${file}", { grafana_host = var.grafana_host }))
+    if file != "k3s-datastore-backup.yaml" || var.backup_bucket != null
   }
 
   # Alert chains, one file per chain in values/chains/, named after the file. A chain is a cause and the alerts it
