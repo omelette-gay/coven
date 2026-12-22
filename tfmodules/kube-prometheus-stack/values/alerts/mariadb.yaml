@@ -99,7 +99,7 @@ groups:
         labels:
           severity: error
         annotations:
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
           summary: MariaDB Physical Backup Failed
           description: The MariaDB physical backup {{ $labels.name }} in namespace {{ $labels.namespace }} has failed.
 
@@ -111,6 +111,6 @@ groups:
         labels:
           severity: warning
         annotations:
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
           summary: MariaDB Backup Stale
           description: No successful MariaDB physical backup has completed for {{ $labels.name }} in namespace {{ $labels.namespace }} for over 26 hours.

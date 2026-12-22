@@ -79,7 +79,7 @@ tests:
             exp_annotations:
               summary: Checks the last time archiving failed. Will be < 0 when it has not failed.
               description: Archiving failed for db-cluster-1
-              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
 
   # PostgresReplicationSlotInactive
   - interval: 1m

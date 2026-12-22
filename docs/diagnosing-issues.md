@@ -422,7 +422,7 @@ Both usually mean a node is short of memory, or a container's requests no longer
   affinity). While strix is rebooting some pods are expected to wait for it. Otherwise, check what each node has left
   and whether a request has grown too big.
 
-### Backup alerts (`LonghornNoRecentBackups`, `MariaDBBackupFailed`, `MariaDBBackupStale`, `LastFailedArchiveTime`)
+### Backup alerts (`LonghornNoRecentBackups`, `CNPGNoRecentBackups`, `MariaDBBackupFailed`, `MariaDBBackupStale`, `LastFailedArchiveTime`)
 
 All backups go to the `coven-backups` GCS bucket. Common causes:
 
@@ -437,6 +437,15 @@ kubectl get backups.postgresql.cnpg.io -A
 kubectl cnpg status <cluster> -n <namespace>
 kubectl get physicalbackups -A
 ```
+
+`LonghornNoRecentBackups` covers volumes whose claim has the `recurring-job.longhorn.io/nightly-backup` label, and
+`CNPGNoRecentBackups` covers databases that use the Barman Cloud plugin. Anything we don't back up on purpose never fires
+them, and new volumes and databases have a day or so to get their first backup. Two changes need a backup taking by hand,
+or they'll fire until the next scheduled one:
+
+- Adding the label to a volume that's more than a day old. Take the backup in the Longhorn UI.
+- A major Postgres upgrade, which starts a new archive (see
+  [major upgrades](./backups-and-recovery.md#major-upgrades)).
 
 `MariaDBBackupFailed` doesn't clear when a later backup succeeds: the operator reports the PhysicalBackup as failed for as
 long as it keeps a failed Job, which is until there are more than 5. Once a backup has succeeded again, delete the
