@@ -30,7 +30,7 @@ groups:
       - alert: LastFailedArchiveTime
         annotations:
           description: Archiving failed for {{ $labels.pod }}
-          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
           summary: Checks the last time archiving failed. Will be < 0 when it has not failed.
         expr: |-
           (cnpg_pg_stat_archiver_last_failed_time - cnpg_pg_stat_archiver_last_archived_time) > 1

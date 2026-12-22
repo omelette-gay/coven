@@ -1,0 +1,55 @@
+# Left out on clusters with no backup bucket (the testlab), whose volumes can still have the backup label.
+#
+# Both alerts also wait for the volume or database to be old enough to have been backed up, so that new ones don't fire
+# before their first backup. The last backup's time is 0 if there has never been one, so those fire after that.
+groups:
+  - name: backups
+    rules:
+      # Only volumes whose claim has the nightly-backup label. It matches the claim to the volume through its PV, not
+      # its name, as an old volume left by a move still has the name of the claim it belonged to
+      - alert: LonghornNoRecentBackups
+        expr: |
+          label_replace(
+            max by (namespace, persistentvolumeclaim, volumename) (kube_persistentvolumeclaim_info)
+              * on (namespace, persistentvolumeclaim) group_left ()
+                max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_created)
+              * on (namespace, persistentvolumeclaim) group_left ()
+                max by (namespace, persistentvolumeclaim) (
+                  kube_persistentvolumeclaim_labels{label_recurring_job_longhorn_io_nightly_backup="enabled"}
+                ),
+            "volume", "$1", "volumename", "(.+)"
+          ) < time() - 86400
+          and on (volume)
+            max by (volume) (longhorn_volume_last_backup_at) < time() - 86400
+        for: 5m
+        labels:
+          severity: error
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+          summary: Volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} hasn't been backed up for over 24 hours
+          description: >-
+            Longhorn hasn't backed up {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} (volume
+            {{ $labels.volume }}) in the last 24 hours, or ever. It should be backed up twice a day.
+
+      # Base backups, which LastFailedArchiveTime doesn't cover. Only databases that use the Barman Cloud plugin have the
+      # metric. Its time goes back to 0 when a major upgrade changes the archive's name, as nothing can restore the
+      # new version until it's backed up: the hour leaves time to take that backup
+      - alert: CNPGNoRecentBackups
+        expr: |
+          max by (namespace, cnpg_cluster) (
+            label_replace(
+              barman_cloud_cloudnative_pg_io_last_available_backup_timestamp,
+              "cnpg_cluster", "$1", "pod", "(.+)-[0-9]+"
+            )
+          ) < time() - 93600
+          and on (namespace, cnpg_cluster)
+            max by (namespace, cnpg_cluster) (cnpg_cluster_created) < time() - 93600
+        for: 1h
+        labels:
+          severity: error
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+          summary: Database {{ $labels.namespace }}/{{ $labels.cnpg_cluster }} hasn't been backed up for over 26 hours
+          description: >-
+            No base backup of {{ $labels.cnpg_cluster }} in {{ $labels.namespace }} has succeeded in the last 26 hours, or
+            ever under its current archive name.

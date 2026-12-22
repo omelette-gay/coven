@@ -6,10 +6,12 @@ kube-state-metrics:
     enabled: true
 
   # The nodes' zones, as kube_node_labels, for the CNPG chart's CNPGClusterZoneSpreadWarning, and the app each pod is
-  # part of, as kube_pod_labels (see docs/deploying-apps.md)
+  # part of, as kube_pod_labels (see docs/deploying-apps.md), and which claims' volumes are backed up, as
+  # kube_persistentvolumeclaim_labels, for LonghornNoRecentBackups
   metricLabelsAllowlist:
     - nodes=[topology.kubernetes.io/zone]
     - pods=[app.kubernetes.io/part-of]
+    - persistentvolumeclaims=[recurring-job.longhorn.io/nightly-backup]
 
   rbac:
     extraRules:
@@ -82,6 +84,13 @@ kube-state-metrics:
                       preferred_zone: [ metadata, labels, coven.omelette.gay/preferred-zone ]
                       current_primary: [ status, currentPrimary ]
 
+              - name: cnpg_cluster_created
+                help: "When each CNPG Cluster was created, for CNPGNoRecentBackups"
+                each:
+                  type: Gauge
+                  gauge:
+                    path: [ metadata, creationTimestamp ]
+
           # Each Longhorn volume's replica count, for LonghornVolumeExtraReplicas: Longhorn's own metrics don't have it.
           # The labels match Longhorn's volume metrics
           - groupVersionKind:
@@ -106,6 +115,6 @@ kube-state-metrics:
         metricRelabelings:
           - action: replace
             sourceLabels: [ __name__ ]
-            regex: 'kube_customresource_(mariadb_physicalbackup_.+|cnpg_cluster_info|longhorn_volume_spec_number_of_replicas)'
+            regex: 'kube_customresource_(mariadb_physicalbackup_.+|cnpg_cluster_(info|created)|longhorn_volume_spec_number_of_replicas)'
             targetLabel: __name__
             replacement: '${1}'

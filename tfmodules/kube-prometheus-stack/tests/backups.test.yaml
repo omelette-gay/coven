@@ -1,0 +1,126 @@
+rule_files:
+  - ../values/alerts/backups.yaml
+
+evaluation_interval: 5m
+
+# Tests start at time 0, so a volume or database created at 0 is as old as eval_time
+tests:
+  # LonghornNoRecentBackups
+  - interval: 5m
+    input_series:
+      # Labelled, and backed up every 12 hours: must not fire
+      - series: 'kube_persistentvolumeclaim_info{namespace="vault", persistentvolumeclaim="data-vault-0", volumename="pvc-healthy"}'
+        values: '1+0x600'
+      - series: 'kube_persistentvolumeclaim_created{namespace="vault", persistentvolumeclaim="data-vault-0"}'
+        values: '0+0x600'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="vault", persistentvolumeclaim="data-vault-0", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1+0x600'
+      - series: 'longhorn_volume_last_backup_at{volume="pvc-healthy", pvc="data-vault-0", pvc_namespace="vault", node="strix"}'
+        values: '0+0x143 43200+0x143 86400+0x320'
+      # An old volume that used to be data-vault-0's, whose backups stopped: must not fire
+      - series: 'longhorn_volume_last_backup_at{volume="pvc-moved", pvc="data-vault-0", pvc_namespace="vault", node="strix"}'
+        values: '0+0x600'
+      # Labelled, but its backups stopped after the first
+      - series: 'kube_persistentvolumeclaim_info{namespace="outline", persistentvolumeclaim="outline-object-store-data", volumename="pvc-stopped"}'
+        values: '1+0x600'
+      - series: 'kube_persistentvolumeclaim_created{namespace="outline", persistentvolumeclaim="outline-object-store-data"}'
+        values: '0+0x600'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="outline", persistentvolumeclaim="outline-object-store-data", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1+0x600'
+      - series: 'longhorn_volume_last_backup_at{volume="pvc-stopped", pvc="outline-object-store-data", pvc_namespace="outline", node="strix"}'
+        values: '0+0x143 43200+0x460'
+      # Labelled, but never backed up
+      - series: 'kube_persistentvolumeclaim_info{namespace="factorio", persistentvolumeclaim="factorio-datadir", volumename="pvc-never"}'
+        values: '1+0x600'
+      - series: 'kube_persistentvolumeclaim_created{namespace="factorio", persistentvolumeclaim="factorio-datadir"}'
+        values: '0+0x600'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="factorio", persistentvolumeclaim="factorio-datadir", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1+0x600'
+      - series: 'longhorn_volume_last_backup_at{volume="pvc-never", pvc="factorio-datadir", pvc_namespace="factorio", node="strix"}'
+        values: '0+0x600'
+      # Not labelled, and never backed up: must not fire
+      - series: 'kube_persistentvolumeclaim_info{namespace="monitoring", persistentvolumeclaim="prometheus-db", volumename="pvc-excluded"}'
+        values: '1+0x600'
+      - series: 'kube_persistentvolumeclaim_created{namespace="monitoring", persistentvolumeclaim="prometheus-db"}'
+        values: '0+0x600'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="monitoring", persistentvolumeclaim="prometheus-db"}'
+        values: '1+0x600'
+      - series: 'longhorn_volume_last_backup_at{volume="pvc-excluded", pvc="prometheus-db", pvc_namespace="monitoring", node="strix"}'
+        values: '0+0x600'
+    alert_rule_test:
+      # Nothing has fired by 24 hours, though none of them had a backup for the first 12
+      - eval_time: 24h
+        alertname: LonghornNoRecentBackups
+        exp_alerts: []
+      # The volume that has never been backed up is now over 24 hours old
+      - eval_time: 25h
+        alertname: LonghornNoRecentBackups
+        exp_alerts:
+          - exp_labels: &never_labels
+              severity: error
+              namespace: factorio
+              persistentvolumeclaim: factorio-datadir
+              volumename: pvc-never
+              volume: pvc-never
+            exp_annotations: &never_annotations
+              summary: Volume factorio/factorio-datadir hasn't been backed up for over 24 hours
+              description: >-
+                Longhorn hasn't backed up factorio-datadir in factorio (volume pvc-never) in the last 24 hours, or ever.
+                It should be backed up twice a day.
+              runbook_url: &runbook_url https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime
+      # 24 hours after its only backup, so does the one whose backups stopped
+      - eval_time: 37h
+        alertname: LonghornNoRecentBackups
+        exp_alerts:
+          - exp_labels: *never_labels
+            exp_annotations: *never_annotations
+          - exp_labels:
+              severity: error
+              namespace: outline
+              persistentvolumeclaim: outline-object-store-data
+              volumename: pvc-stopped
+              volume: pvc-stopped
+            exp_annotations:
+              summary: Volume outline/outline-object-store-data hasn't been backed up for over 24 hours
+              description: >-
+                Longhorn hasn't backed up outline-object-store-data in outline (volume pvc-stopped) in the last 24 hours,
+                or ever. It should be backed up twice a day.
+              runbook_url: *runbook_url
+
+  # CNPGNoRecentBackups
+  - interval: 5m
+    input_series:
+      # Backed up every 12 hours, and reported by both instances: must not fire
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="vikunja", pod="db-cluster-1"}'
+        values: '0+0x143 43200+0x143 86400+0x320'
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="vikunja", pod="db-cluster-2"}'
+        values: '0+0x143 43200+0x143 86400+0x320'
+      - series: 'cnpg_cluster_created{namespace="vikunja", cnpg_cluster="db-cluster"}'
+        values: '0+0x600'
+      # Never backed up
+      - series: 'barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="grist", pod="db-cluster-1"}'
+        values: '0+0x600'
+      - series: 'cnpg_cluster_created{namespace="grist", cnpg_cluster="db-cluster"}'
+        values: '0+0x600'
+      # Not set up to be backed up, so it has no backup metric: must not fire
+      - series: 'cnpg_cluster_created{namespace="home-assistant", cnpg_cluster="gs-home-assistant-cluster"}'
+        values: '0+0x600'
+    alert_rule_test:
+      # Nothing fires in the first 26 hours and the for period after them
+      - eval_time: 26h30m
+        alertname: CNPGNoRecentBackups
+        exp_alerts: []
+      # Only the database that has never been backed up fires, once for the cluster
+      - eval_time: 28h
+        alertname: CNPGNoRecentBackups
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: grist
+              cnpg_cluster: db-cluster
+            exp_annotations:
+              summary: Database grist/db-cluster hasn't been backed up for over 26 hours
+              description: >-
+                No base backup of db-cluster in grist has succeeded in the last 26 hours, or ever under its current archive
+                name.
+              runbook_url: *runbook_url
