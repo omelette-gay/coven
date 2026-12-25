@@ -196,7 +196,7 @@ resource "helm_release" "outline" {
               image = {
                 repository = "outlinewiki/outline"
                 # renovate: datasource=docker depName=outlinewiki/outline
-                tag = "1.13.0"
+                tag = "1.14.1"
               }
 
               env = merge(
