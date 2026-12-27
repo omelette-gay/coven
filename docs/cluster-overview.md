@@ -164,7 +164,9 @@ use, so with only two nodes a pod with no requests can land on a node that's alr
 on it. Set them with the chart's own `resources` value, sized from what the container has actually used rather than
 guessed:
 
-- **Memory request**: the p95 working set, plus about 20% headroom.
+- **Memory request**: the p95 working set without active page cache, plus about 20% headroom. The working set includes
+  files the container has read more than once, which the kernel can reclaim, so it overstates what a container that
+  reads a lot of files needs.
 - **CPU request**: the p95 usage, and at least `10m`.
 
 Almost everything runs on strix ([placement](#placement)), so strix is where room runs out. In December 2026, after
@@ -178,7 +180,7 @@ updates). Query it in Grafana Explore, or through the port-forward in
 
 | Question                                         | PromQL                                                                                                                                         |
 |--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| p95 memory working set of each container, in MiB | `max by (pod, container) (quantile_over_time(0.95, container_memory_working_set_bytes{namespace="<namespace>", container!=""}[10d])) / 2^20` |
+| p95 memory working set of each container without active page cache, in MiB | `max by (pod, container) (quantile_over_time(0.95, (container_memory_working_set_bytes{namespace="<namespace>", container!=""} - container_memory_total_active_file_bytes{namespace="<namespace>", container!=""})[10d:5m])) / 2^20` |
 | p95 CPU of each container, in millicores         | `max by (pod, container) (quantile_over_time(0.95, rate(container_cpu_usage_seconds_total{namespace="<namespace>", container!=""}[5m])[10d:5m])) * 1000` |
 
 Limits are deliberately left off:
