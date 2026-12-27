@@ -1,0 +1,48 @@
+rule_files:
+  - ../values/alerts/memory-requests.yaml
+
+evaluation_interval: 1h
+
+tests:
+  # ContainerMemoryAboveRequest
+  - interval: 5m
+    input_series:
+      # Loki's store in December 2026: a 3328Mi request, and a 9000Mi working set of which 7000Mi is active page cache
+      - series: 'container_memory_working_set_bytes{namespace="monitoring", pod="loki-rustfs-0", container="rustfs"}'
+        values: '9437184000x600'
+      - series: 'container_memory_total_active_file_bytes{namespace="monitoring", pod="loki-rustfs-0", container="rustfs"}'
+        values: '7340032000x600'
+      - series: 'kube_pod_container_resource_requests{namespace="monitoring", pod="loki-rustfs-0", container="rustfs", resource="memory"}'
+        values: '3489660928x600'
+      # A similar working set and the same request, but almost all of it is the container's own memory (8Gi without the cache)
+      - series: 'container_memory_working_set_bytes{namespace="outline", pod="outline-rustfs-0", container="rustfs"}'
+        values: '9663676416x600'
+      - series: 'container_memory_total_active_file_bytes{namespace="outline", pod="outline-rustfs-0", container="rustfs"}'
+        values: '1073741824x600'
+      - series: 'kube_pod_container_resource_requests{namespace="outline", pod="outline-rustfs-0", container="rustfs", resource="memory"}'
+        values: '3489660928x600'
+      # A small container 40Mi over its 20Mi request: more than 1.5x, but less than 64Mi over
+      - series: 'container_memory_working_set_bytes{namespace="grist", pod="grist-0", container="small"}'
+        values: '62914560x600'
+      - series: 'container_memory_total_active_file_bytes{namespace="grist", pod="grist-0", container="small"}'
+        values: '0x600'
+      - series: 'kube_pod_container_resource_requests{namespace="grist", pod="grist-0", container="small", resource="memory"}'
+        values: '20971520x600'
+    alert_rule_test:
+      # Still pending until it's been true for a day
+      - eval_time: 12h
+        alertname: ContainerMemoryAboveRequest
+        exp_alerts: []
+      # Only the container whose own memory is over its request fires
+      - eval_time: 30h
+        alertname: ContainerMemoryAboveRequest
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: outline
+              pod: outline-rustfs-0
+              container: rustfs
+            exp_annotations:
+              summary: A container uses much more memory than it requests
+              description: "rustfs in outline/outline-rustfs-0 has used 8GiB at p95 over the last week (not counting page cache), well above its memory request. Resize the request (see docs/cluster-overview.md#resource-requests), and check its node still has room."
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod
