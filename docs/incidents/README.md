@@ -77,6 +77,15 @@ What went well, what didn't, and where we got lucky.
 Links to pull requests, ADRs and docs.
 ```
 
+### Follow-up actions
+
+An unticked follow-up is a task that someone can do, and that has a clear end. Tick it when it's done, when we've decided
+not to do it (say why), or when it's tracked somewhere else (link to it).
+
+"If this happens again, do X" isn't a follow-up, as it could never be ticked. Put it in
+[diagnosing issues](../diagnosing-issues.md), where someone will be looking when it does happen, and make sure an alert or
+a symptom leads there. If we don't know the cause, say so in the root cause section.
+
 ## Index
 
 | Date | Incident | Status |
