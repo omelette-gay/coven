@@ -92,4 +92,5 @@ Links to pull requests, ADRs and docs.
 | 2026-12-16 | [Loki's RustFS scanner failing on every cycle with "Read-only file system", with no alert](./2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md) | Resolved |
 | 2026-12-17 | [grimhilde's OS updates were blocked for eight weeks because the EPEL signing key was never imported](./2026-12-17-grimhilde-os-updates-blocked-by-unimported-epel-key.md) | Resolved |
 | 2026-12-20 | [Grist document API calls were routed to an unreachable pod IP after the cluster reboot, with no alert](./2026-12-20-grist-doc-api-calls-routed-to-unreachable-pod-ip-after-cluster-reboot.md) | Resolved |
+| 2026-12-20 | [Loki's RustFS scanner stopped completing on 1.1.0 because of two half-deleted chunks](./2026-12-20-loki-rustfs-scans-blocked-by-two-half-deleted-chunks.md) | Resolved |
 | 2026-12-27 | [A rolling reboot took down the databases by rebooting grimhilde while it had every primary](./2026-12-27-rolling-reboot-took-down-databases-by-rebooting-grimhilde-too-soon.md) | Resolved |

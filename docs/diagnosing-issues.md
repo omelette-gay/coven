@@ -788,8 +788,23 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
 - **Scanner failures:** the reason is in the store's logs (`kubectl -n <namespace> logs deploy/<app>-rustfs`). See the
   [2026-12-16 incident](./incidents/2026-12-16-loki-rustfs-scanner-failing-with-read-only-file-system.md), where it was
   a read-only `/tmp`, not the volume.
-- **Scanner not completing:** each cycle stops at the scanner's time limit (`rustfs_scanner_cycle_max_duration_seconds`,
-  30 minutes by default) before it has scanned the whole store, and the next starts again. Check
+- **Scanner not completing, with `object_metadata_missing` in the store's log:** an object has data on disk but no
+  `xl.meta`, usually from a delete that didn't finish, and from RustFS 1.1.0 one of these stops the bucket's scan ever
+  completing. The warning gives the path, but only about once a day, so search a few days of logs in Loki. Look at the
+  object's folder with `ls -laR --full-time`. Before clearing it, find out why the delete didn't finish, as we don't know
+  what caused one of the two we've had: check RustFS's and the app's logs for the minute the folder was last changed, and
+  add what you find to [#330](https://github.com/omelette-gay/coven/issues/330). A second unexplained one is worth
+  reporting upstream. Then, if the object is no longer wanted (e.g. a Loki chunk past its 84-day retention),
+  propose copying the folder off the volume, then sending an S3 delete for that exact key, which lets RustFS check it's
+  safe. That didn't clear either object in the
+  [2026-12-20 incident](./incidents/2026-12-20-loki-rustfs-scans-blocked-by-two-half-deleted-chunks.md), and removing the
+  folder by hand did, but RustFS advises against that, so keep it as a last resort.
+- **`delete_recovery_status` warnings that never stop:** a delete left something behind that RustFS won't settle by itself.
+  The same incident has the command to find it. An S3 delete for that key clears one with only an `xl.meta.bkp` left.
+- **One failed scan after a restart**, with `scanner directory changed during traversal`: a RustFS 1.1.0 bug when the app
+  writes during a scan. The next scan should complete.
+- **Scanner not completing otherwise:** each cycle stops at the scanner's time limit
+  (`rustfs_scanner_cycle_max_duration_seconds`, 30 minutes by default) before it has scanned the whole store, and the next starts again. Check
   `rustfs_scanner_last_cycle_partial_reason` and `sum by (reason) (increase(rustfs_scanner_partial_cycles_by_reason_total[1d]))`
   (`runtime` means the time limit), and how many objects a cycle gets through (`rustfs_scanner_last_cycle_objects_scanned`).
   Until a cycle completes, the store's usage data stays empty and `rustfs_scanner_bucket_failure_debt` doesn't clear.
