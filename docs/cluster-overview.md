@@ -504,7 +504,9 @@ These are worth knowing about as they can explain alerts and restarts:
   rebooting, `NodeNeedsRestarting` fires and a human runs [plays/rolling-reboot.yml](../plays/rolling-reboot.yml)
   (which cordons, reboots and uncordons each node in turn, with no drain: the kubelet stops pods in priority order as
   the node shuts down, and cordoning makes CNPG switch the node's primaries over, which the switch-to-preferred-zone job
-  reverses once it's uncordoned). While a node is cordoned, `NodeCordoned` holds back the alerts the reboot sets off (see
+  reverses once it's uncordoned). The playbook waits for the primaries to leave a node before rebooting it, and for every
+  database to be healthy with its primary back in its preferred zone before starting on a node. While a node is
+  cordoned, `NodeCordoned` holds back the alerts the reboot sets off (see
   [diagnosing-issues.md](./diagnosing-issues.md#nodecordoned)).
 - **Longhorn backups** of labelled volumes run at 07:30 and 19:30 UTC, keeping 14.
 - **CNPG and MariaDB backups** run on per-database schedules defined in their Helm values.

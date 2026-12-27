@@ -650,6 +650,12 @@ exploitable on strix straight away.
 While each node is cordoned and rebooted, `NodeCordoned` holds back the alerts that a reboot is expected to set off
 (see the next section), so a reboot sends one message rather than a dozen.
 
+The playbook waits up to 15 minutes before each node for every database to be healthy with its primary in its preferred
+zone, and up to 5 minutes after cordoning for the primaries to leave the node. If it gives up, its output lists the
+databases it was waiting for (see [Postgres alerts](#postgres-alerts)). Run it again once they're fixed: it skips nodes
+that no longer need a reboot. If it gave up after cordoning, the node is still cordoned: uncordon it first, as its
+primaries can't move back to it until then.
+
 ### `NodeCordoned`
 
 A node is cordoned, usually because `rolling-reboot.yml` is about to reboot it, and stays cordoned until the playbook

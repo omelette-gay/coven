@@ -33,6 +33,7 @@ You will need to have the following installed (in your WSL environment if on Win
 - [Terraform](https://developer.hashicorp.com/terraform/tutorials/aws-get-started/install-cli), the version in
   [.terraform-version](./.terraform-version), which CI uses and Renovate keeps up to date
 - [gcloud CLI](https://cloud.google.com/sdk/docs/install#deb)
+- [jq](https://jqlang.org/download/), which the rolling reboot playbook uses
 
 The following are optional, but are useful for diagnosing issues and checking changes, and let AI agents working in
 this repo (see [the agent instructions](./docs/agents.md)) do more without needing a human to step in:
@@ -47,7 +48,7 @@ this repo (see [the agent instructions](./docs/agents.md)) do more without needi
 - `promtool` and `amtool`, for checking and testing alert rules, Alertmanager routes and notification templates. On
   macOS, `brew install prometheus alertmanager`. On Linux, they're in the `prometheus` and `alertmanager` tarballs on
   their [GitHub releases](https://github.com/prometheus/prometheus/releases): copy them into `~/.local/bin`
-- [jq](https://jqlang.org/download/) and [yq](https://github.com/mikefarah/yq#install) for picking apart JSON and YAML
+- [yq](https://github.com/mikefarah/yq#install) for picking apart YAML
 - [TFLint](https://github.com/terraform-linters/tflint#installation). CI runs it on every pull request, with
   `tflint --recursive --config "$PWD/.tflint.hcl"` from the repo root. On macOS it's no longer in Homebrew's core
   formulae, so install it from its own tap: `brew install terraform-linters/tap/tflint`. Run

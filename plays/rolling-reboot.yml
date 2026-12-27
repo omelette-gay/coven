@@ -1,8 +1,9 @@
 ---
 # Cordon and reboot each node that needs it, in turn (ADR 013). There's no drain: the kubelet stops pods in priority
 # order when the node shuts down (omelette.k3s-node-shutdown), and each volume's replica is on the node its pods run on,
-# so nothing has to move first. Cordoning makes CNPG switch the node's primaries over, and the switch-to-preferred-zone
-# job moves them back once the node is uncordoned.
+# so nothing has to move first, apart from the CNPG primaries. Cordoning makes CNPG switch the node's primaries over, if
+# its operator is running and their standbys are ready, and the switch-to-preferred-zone job moves them back once the node
+# is uncordoned. Neither is immediate, so the play waits for both.
 - name: reboot k3s nodes if there are pending upgrades
   hosts: all
   serial: 1
@@ -23,6 +24,43 @@
     - name: Cordon, reboot and uncordon the node
       when: reboot_check.rc == 1 # exit code 1 = reboot required
       block:
+        # The node before this one may only just be back, with its primaries still on this one. The
+        # switch-to-preferred-zone job runs every five minutes, and only moves a primary once its cluster is healthy
+        - name: Wait for every database to be healthy, with its primary in its preferred zone
+          delegate_to: localhost
+          become: false
+          ansible.builtin.shell: |
+            set -euo pipefail
+            {
+              kubectl get clusters.postgresql.cnpg.io -A -o json
+              kubectl get pods -A -l cnpg.io/podRole=instance -o json
+              kubectl get nodes -o json
+            } | jq -rs '
+              (.[2].items | map({key: .metadata.name, value: .metadata.labels["topology.kubernetes.io/zone"]})
+                | from_entries) as $zones
+              | (.[1].items | map({key: "\(.metadata.namespace)/\(.metadata.name)", value: .spec.nodeName})
+                | from_entries) as $nodes
+              | .[0].items[]
+              | .metadata.labels["coven.omelette.gay/preferred-zone"] as $preferred
+              | $nodes["\(.metadata.namespace)/\(.status.currentPrimary)"] as $node
+              | select(
+                  .status.phase != "Cluster in healthy state"
+                  or .status.readyInstances != .spec.instances
+                  or .status.currentPrimary != .status.targetPrimary
+                  or ($preferred != null and $zones[$node // ""] != $preferred)
+                )
+              | "\(.metadata.namespace)/\(.metadata.name): \(.status.phase),"
+                + " \(.status.readyInstances // 0)/\(.spec.instances) ready,"
+                + " primary on \($node), preferred zone \($preferred)"
+            '
+          args:
+            executable: /bin/bash
+          register: unsettled_databases
+          until: unsettled_databases.rc == 0 and unsettled_databases.stdout == ""
+          retries: 60
+          delay: 15
+          changed_when: false
+
         - name: Cordon the node
           delegate_to: localhost
           become: false
@@ -30,6 +68,34 @@
             kubectl cordon {{ k3s_agent['node-name'] }}
           register: cordon_result
           changed_when: "'cordoned' in cordon_result.stdout and 'already' not in cordon_result.stdout"
+
+        # A database with a single instance has nowhere to go
+        - name: Wait for the databases' primaries to leave the node
+          delegate_to: localhost
+          become: false
+          ansible.builtin.shell: |
+            set -euo pipefail
+            {
+              kubectl get clusters.postgresql.cnpg.io -A -o json
+              kubectl get pods -A -l cnpg.io/podRole=instance -o json
+            } | jq -rs --arg rebooting '{{ k3s_agent['node-name'] }}' '
+              (.[1].items | map({key: "\(.metadata.namespace)/\(.metadata.name)", value: .spec.nodeName})
+                | from_entries) as $nodes
+              | .[0].items[]
+              | $nodes["\(.metadata.namespace)/\(.status.currentPrimary)"] as $node
+              | select(
+                  .spec.instances > 1
+                  and ($node == null or $node == $rebooting or .status.currentPrimary != .status.targetPrimary)
+                )
+              | "\(.metadata.namespace)/\(.metadata.name): \(.status.phase), primary on \($node)"
+            '
+          args:
+            executable: /bin/bash
+          register: primaries_on_node
+          until: primaries_on_node.rc == 0 and primaries_on_node.stdout == ""
+          retries: 60
+          delay: 5
+          changed_when: false
 
         - name: Reboot the node
           ansible.builtin.reboot:
