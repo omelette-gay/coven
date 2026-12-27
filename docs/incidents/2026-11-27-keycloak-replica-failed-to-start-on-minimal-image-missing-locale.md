@@ -97,7 +97,7 @@ replica started on the new image and the operator finished the rollout, switchin
 ## Follow-up actions
 
 - [x] Merge the fix and confirm `db-cluster-2` starts, the cluster finishes its switchover and the alert clears
-- [ ] Add the same parameters to the wedding site and Home Assistant's databases, also created on the legacy image,
+- [x] Add the same parameters to the wedding site and Home Assistant's databases, also created on the legacy image,
   before they move to the catalog (omelette-gay/wedding#292, omelette-gay/home-assistant#85)
 
 ## References

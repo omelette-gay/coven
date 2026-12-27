@@ -107,8 +107,9 @@ and ran the new rebalance step's script on its own. It moved the six co-located 
 
 ## Follow-up actions
 
-- [ ] In the testlab, check that k3s applies a `node-label` added after the node registered. coven's nodes were
-      labelled by hand, so the host configuration run can't show it there
+- [x] In the testlab, check that k3s applies a `node-label` added after the node registered. coven's nodes were
+      labelled by hand, so the host configuration run can't show it there. It does, once k3s restarts (checked
+      2026-12-27 on v1.37.4)
 - [x] Move the six co-located replicas back to strix, and check `CNPGClusterInstancesOnSameNode` clears
 
 ## References

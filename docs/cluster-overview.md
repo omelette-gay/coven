@@ -295,7 +295,8 @@ the rule for each kind of workload).
   it (see [moving a volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
 - **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
   Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
-  (`node-taint` in its `host_vars`).
+  (`node-taint` in its `host_vars`). k3s adds a new `node-label` to an existing node when it restarts, but doesn't
+  remove one that's taken out of `host_vars`: use `kubectl label node <node> <label>-` for that.
 
 ## Networking
 
