@@ -54,8 +54,9 @@ resource "helm_release" "restore_test" {
     storageSize          = var.storage_size
     postgresqlParameters = var.postgresql_parameters
     nodeSelector         = var.zone == null ? {} : { "topology.kubernetes.io/zone" = var.zone }
-    tolerations          = var.tolerations
-    prometheusUrl        = var.prometheus_url
+    # So that it can run in a zone whose node is tainted (ADR 013)
+    tolerations   = var.zone == null ? [] : [{ key = "coven.omelette.gay/location", operator = "Exists", effect = "NoSchedule" }]
+    prometheusUrl = var.prometheus_url
     images = {
       python   = "python:${local.python_image_tag}"
       postgres = "postgres:${local.postgres_image_tag}"

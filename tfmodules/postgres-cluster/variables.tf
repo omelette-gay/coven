@@ -122,13 +122,13 @@ variable "restore_test_credentials_secret" {
 }
 
 variable "restore_test_zone" {
-  description = "Zone (topology.kubernetes.io/zone) to test restores in, or null for any"
+  description = "Zone (topology.kubernetes.io/zone) to test restores in, or null for any untainted node"
   type        = string
   default     = null
 }
 
 variable "tolerations" {
-  description = "Tolerations for the instances and restore tests, so they can run on each tainted node's location (see ADR 013). Empty for none"
+  description = "Tolerations for the instances, so they can run on each tainted node's location (see ADR 013). Empty for none"
   type = list(object({
     key      = string
     operator = optional(string, "Equal")
