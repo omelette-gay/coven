@@ -511,20 +511,25 @@ Kubernetes API, and with it Vault, will be down throughout.
      Keys → Add key → JSON) and save it locally. Delete it once Vault is back, as Terraform manages the usual key.
 4. **Run the host part of the playbook against strix only**, passing the key in place of the Vault lookup.
    This playbook only configures the hosts (the cluster's services are in Terraform), and `bootstrap=true` skips the
-   Vault lookups in the host config:
+   lookups of WireGuard's keys in Vault.
+
+   strix's k3s uses its WireGuard interface, `wg0`, and that interface's address, so `wg0` has to exist, but the tunnel
+   doesn't have to work. **If strix was reinstalled,** make `wg0` with temporary keys, by adding the three `wireguard_`
+   lines below. grimhilde stays `NotReady` until step 8 puts the real keys back. **If the existing install is still
+   there,** leave those lines out, and its `wg0` is left as it is:
 
    ```shell
    uv run ansible-playbook -i coven/inventory plays/configure-hosts.yml --limit strix -e bootstrap=true \
+     -e wireguard_private_key="$(openssl rand -base64 32)" \
+     -e wireguard_server_public_key="$(openssl rand -base64 32)" \
+     -e wireguard_server_preshared_key="$(openssl rand -base64 32)" \
      --extra-vars "k3s_backup_gcp_service_account_json='{{ lookup(\"file\", \"path/to/gcp-service-account.json\") }}'"
    ```
 
    The "Restore the k3s datastore from the newest backup if it is missing" task should report a change, and its output
    should include the name of the snapshot it restored.
 
-   (Unverified: `bootstrap=true` also skips strix's WireGuard private key, which comes from Vault. strix's k3s
-   `node-ip` and flannel interface are its WireGuard address and `wg0`, so k3s may not come up properly without the
-   tunnel. If it doesn't, pass `wireguard_private_key` as an extra var too, from wherever you can get it with Vault
-   down, and leave out `bootstrap=true`.)
+   (Unverified: that k3s starts with `wg0` up but nothing at the other end of the tunnel.)
 5. **Check k3s is up** with `sudo k3s kubectl get nodes` on strix.
 6. **If strix's disks were lost, restore its Longhorn volumes**, Vault's first. Skip this if only the datastore was
    lost: Longhorn's data is in `/var/lib/longhorn`, so the volumes come back as they were. Each volume has a single
@@ -557,8 +562,10 @@ Kubernetes API, and with it Vault, will be down throughout.
 7. **Unseal Vault** if you didn't in step 6.
 8. **Run the normal deploy** by re-running the "Configure Coven hosts" and "Deploy cluster configuration" GitHub
    Actions workflows (the second applies the three Terraform stacks in order), so that everything, including the
-   cluster's services and the normal backup credentials, is put back as it should be. Then delete
-   the service account key you created in step 3.
+   cluster's services and the normal backup credentials, is put back as it should be. If you used temporary WireGuard
+   keys in step 4, run `sudo systemctl restart wg-quick@wg0` on strix between the two workflows, as Ansible doesn't
+   restart `wg0` when its keys change, and check that grimhilde becomes `Ready`. Then delete the service account key
+   you created in step 3.
 9. **Expect things to be out of date.** Anything that changed in the cluster after the snapshot was taken (up to about
    6.5 hours) is lost. Ansible, Terraform and app deploys put back most of it, so re-run the Terraform workflow and any
    app deploys from that window. CNPG and MariaDB can be restored from their own backups if their data doesn't
