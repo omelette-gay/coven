@@ -4,7 +4,7 @@
 
 locals {
   # Made by the cnpg module
-  restore_test_namespace = "restore-test"
+  restore_test_namespace = "postgres-restore-test"
 
   # Keycloak's and Grafana's are also defaults in their modules, as those are in an earlier stack
   restore_test_secret_name = "${var.service_name}-gcp-restore-creds"

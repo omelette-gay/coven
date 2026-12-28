@@ -6,7 +6,7 @@
 locals {
   # The postgres-restore-test module, PostgresRestoreTestOverdue (in the kube-prometheus-stack module) and
   # plays/rolling-reboot.yml refer to this namespace by name
-  restore_test = "restore-test"
+  restore_test = "postgres-restore-test"
 }
 
 resource "kubernetes_namespace_v1" "restore_test" {

@@ -23,8 +23,8 @@ It makes:
   Ansible reads).
 - With `test_restore`, for a PostgreSQL database, a second service account, `coven-restore-<service_name>`, which can
   only read the folder (`roles/storage.objectViewer`). Its key is in Vault at
-  `backups/<service_name>/restore-test-service-account-key`, and in a Secret in the `restore-test` namespace, where the
-  [postgres-restore-test](../postgres-restore-test/README.md) module uses it.
+  `backups/<service_name>/restore-test-service-account-key`, and in a Secret in the `postgres-restore-test` namespace,
+  where the [postgres-restore-test](../postgres-restore-test/README.md) module uses it.
 
 ```hcl
 module "backup_credentials" {

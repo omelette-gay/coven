@@ -44,7 +44,7 @@ variable "backup_server_name" {
 }
 
 variable "credentials_secret" {
-  description = "Secret in the restore-test namespace holding a service account key that can read backup_path (see test_restore in the backup-credentials module)"
+  description = "Secret in the postgres-restore-test namespace holding a service account key that can read backup_path (see test_restore in the backup-credentials module)"
   type        = string
 }
 

@@ -22,7 +22,7 @@ spec:
           labels: {{- include "postgres-restore-test.job-labels" . | nindent 12 }}
         spec:
           # Made by the cnpg module, with its permissions
-          serviceAccountName: restore-test
+          serviceAccountName: postgres-restore-test
           # Only the containers that use the API get a token, so not the one that handles the restored data
           automountServiceAccountToken: false
           restartPolicy: Never

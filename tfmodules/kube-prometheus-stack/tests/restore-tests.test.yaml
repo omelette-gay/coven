@@ -7,17 +7,17 @@ tests:
   - interval: 1h
     input_series:
       # Succeeds every week: must not fire
-      - series: 'kube_cronjob_created{namespace="restore-test", cronjob="vikunja"}'
+      - series: 'kube_cronjob_created{namespace="postgres-restore-test", cronjob="vikunja"}'
         values: '0+0x600'
-      - series: 'kube_cronjob_status_last_successful_time{namespace="restore-test", cronjob="vikunja"}'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="postgres-restore-test", cronjob="vikunja"}'
         values: '_x24 86400+0x167 691200+0x167 1296000+0x240'
       # Succeeded once, then stopped
-      - series: 'kube_cronjob_created{namespace="restore-test", cronjob="grist"}'
+      - series: 'kube_cronjob_created{namespace="postgres-restore-test", cronjob="grist"}'
         values: '0+0x600'
-      - series: 'kube_cronjob_status_last_successful_time{namespace="restore-test", cronjob="grist"}'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="postgres-restore-test", cronjob="grist"}'
         values: '_x24 86400+0x576'
       # Never succeeded, so it has no success time
-      - series: 'kube_cronjob_created{namespace="restore-test", cronjob="outline"}'
+      - series: 'kube_cronjob_created{namespace="postgres-restore-test", cronjob="outline"}'
         values: '0+0x600'
       # Not a restore test: must not fire
       - series: 'kube_cronjob_created{namespace="cnpg-system", cronjob="switch-to-preferred-zone"}'
@@ -32,7 +32,7 @@ tests:
         exp_alerts:
           - exp_labels: &outline_labels
               severity: error
-              namespace: restore-test
+              namespace: postgres-restore-test
               cronjob: outline
             exp_annotations: &outline_annotations
               runbook_url: &runbook_url https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgresrestoretestoverdue
@@ -48,7 +48,7 @@ tests:
             exp_annotations: *outline_annotations
           - exp_labels:
               severity: error
-              namespace: restore-test
+              namespace: postgres-restore-test
               cronjob: grist
             exp_annotations:
               runbook_url: *runbook_url

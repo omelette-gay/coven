@@ -43,7 +43,7 @@ variable "backup_credentials_secret" {
 }
 
 variable "restore_test_credentials_secret" {
-  description = "Secret in the restore-test namespace holding a key that can only read the backups, which the platform stack's backup-credentials module makes under the same name (in keycloak.tf). Restore tests fail until it exists. Only used with a backup_bucket"
+  description = "Secret in the postgres-restore-test namespace holding a key that can only read the backups, which the platform stack's backup-credentials module makes under the same name (in keycloak.tf). Restore tests fail until it exists. Only used with a backup_bucket"
   type        = string
   default     = "keycloak-gcp-restore-creds"
 }

@@ -42,7 +42,7 @@
                 | from_entries) as $nodes
               | .[0].items[]
               # Restore tests are scratch databases, and one that failed is kept for a day
-              | select(.metadata.namespace != "restore-test")
+              | select(.metadata.namespace != "postgres-restore-test")
               | .metadata.labels["coven.omelette.gay/preferred-zone"] as $preferred
               | $nodes["\(.metadata.namespace)/\(.status.currentPrimary)"] as $node
               | select(

@@ -457,32 +457,32 @@ For the k3s datastore, see [`K3sDatastoreBackupStale`](#k3sdatastorebackupstale-
 
 ### `PostgresRestoreTestOverdue`
 
-Every week, a CronJob in the `restore-test` namespace restores each PostgreSQL database's newest backup and checks it (see
-the [postgres-restore-test](../tfmodules/postgres-restore-test/README.md) module). This fires when one hasn't succeeded in
-8 days. The live database isn't affected, but we may not be able to restore it, so don't leave it.
+Every week, a CronJob in the `postgres-restore-test` namespace restores each PostgreSQL database's newest backup and
+checks it (see the [postgres-restore-test](../tfmodules/postgres-restore-test/README.md) module). This fires when one
+hasn't succeeded in 8 days. The live database isn't affected, but we may not be able to restore it, so don't leave it.
 
 `KubeJobFailed` normally comes first, 15 minutes after a test's last attempt fails, with the test's name in `job_name`. It
 clears a day later without anything being fixed, so don't wait for this one: treat both the same way.
 
 A failed Job, its logs and the database it restored are deleted after a day, but Loki keeps the logs
-(`{namespace="restore-test"}`). Start with the test's own, which say which step failed:
+(`{namespace="postgres-restore-test"}`). Start with the test's own, which say which step failed:
 
 ```shell
-kubectl get cronjobs,jobs,pods,clusters.postgresql.cnpg.io -n restore-test
-kubectl logs -n restore-test job/<job> --all-containers --ignore-errors --prefix
+kubectl get cronjobs,jobs,pods,clusters.postgresql.cnpg.io -n postgres-restore-test
+kubectl logs -n postgres-restore-test job/<job> --all-containers --ignore-errors --prefix
 ```
 
 - **"It didn't reach the live database's newest archived WAL segment":** part of the archive is missing, or the test is
   restoring an old one. For a self-deploying app that has had a major upgrade, check that the test's `postgresql_major`
   and `backup_server_name` were changed here too.
 - **"The restore keeps failing" or "Not restored after":** look at the logs of the restored cluster's pods. Common causes
-  are the read-only credentials (`kubectl get externalsecret -n restore-test`), a volume smaller than the live database's,
-  or the WireGuard tunnel dropping.
+  are the read-only credentials (`kubectl get externalsecret -n postgres-restore-test`), a volume smaller than the live
+  database's, or the WireGuard tunnel dropping.
 - **"Prometheus doesn't know what WAL the live database has archived":** the live database isn't being scraped, or was
   renamed.
 
-Once it's fixed, [run the test by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). A success clears
-the alert.
+Once it's fixed, [run the test by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). A success
+clears the alert.
 
 ### `K3sDatastoreBackupStale` / `K3sDatastoreBackupMissing`
 
