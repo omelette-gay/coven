@@ -18,3 +18,19 @@ groups:
           description: >-
             The weekly test that restores {{ $labels.cronjob }}'s PostgreSQL backup hasn't succeeded in the last 8 days, or
             ever. Its backups may not be restorable.
+      - alert: VolumeRestoreTestOverdue
+        expr: |
+          (
+            max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="volume-restore-test"})
+            or
+            max by (namespace, cronjob) (kube_cronjob_created{namespace="volume-restore-test"})
+          ) < time() - 8 * 86400
+        for: 5m
+        labels:
+          severity: error
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#volumerestoretestoverdue
+          summary: Restoring {{ $labels.cronjob }}'s volume hasn't been tested successfully for over 8 days
+          description: >-
+            The weekly test that restores the Longhorn backup of {{ $labels.cronjob }}'s volume hasn't succeeded in the last
+            8 days, or ever. Its backups may not be restorable.

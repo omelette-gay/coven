@@ -16,7 +16,8 @@ services that apps depend on. Vault must be unsealed and Keycloak running before
   realm, `admins` group and Terraform's own user ([keycloak.tf](./keycloak.tf)); Grafana's SSO client, Discord alerting
   and the blackbox probes ([monitoring.tf](./monitoring.tf)); Longhorn's backup credentials and recurring jobs.
 - **Modules:** [glitchtip](../glitchtip/), [logging](../logging/), [external-dns](../external-dns/) (only with a
-  `dns_zone`), [outbound-mail](../outbound-mail/) and [mariadb-operator](../mariadb-operator/).
+  `dns_zone`), [outbound-mail](../outbound-mail/), [mariadb-operator](../mariadb-operator/)
+  and [volume-restore-test](../volume-restore-test/) (only with a `backup_bucket`).
 
 Everything that uses a Vault mount refers to the mount resource (through `local.vault`), so on a fresh cluster it's made
 after the mount. The modules take the mount paths as inputs for this. Root modules get the paths from the outputs.

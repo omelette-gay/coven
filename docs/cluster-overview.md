@@ -87,7 +87,7 @@ Between them, they manage:
   realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
   this-is-fine, the dead man's switch for alerting; Loki (with a
   RustFS object store) and Alloy; Longhorn's backup credentials, its nightly backup job
-  and its weekly trim job;
+  and its weekly trim job, and the weekly test that Vault's backup can be restored (`volume-restore-test`);
   external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
   records; the MariaDB operator (`mariadb-system`)
 
@@ -519,6 +519,9 @@ These are worth knowing about as they can explain alerts and restarts:
 - **PostgreSQL restore tests** run at 01:00 UTC in `restore-test`, on grimhilde, for a different database each night.
   Each makes a scratch CNPG cluster for a few minutes (see [backups and
   recovery](./backups-and-recovery.md#testing-restores)).
+- **The restore test for Vault's volume** runs at 05:00 UTC on Mondays in `volume-restore-test`, on grimhilde. It makes a
+  scratch Longhorn volume for a few minutes (see [backups and
+  recovery](./backups-and-recovery.md#testing-volume-restores)).
 - **PostgreSQL image updates** arrive in the weekly Platform Renovate PR as a new commit of the CNPG image catalog
   (see [ADR 009](./adr/009-take-postgres-images-from-a-shared-image-catalog.md)). Once merged, the operator rolls every
   database whose image changed, five minutes apart, with a switchover each, so expect brief primary changes and

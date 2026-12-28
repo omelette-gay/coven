@@ -56,3 +56,27 @@ tests:
               description: >-
                 The weekly test that restores grist's PostgreSQL backup hasn't succeeded in the last 8 days, or ever. Its
                 backups may not be restorable.
+  - interval: 1h
+    input_series:
+      # Succeeded once, then stopped
+      - series: 'kube_cronjob_created{namespace="volume-restore-test", cronjob="vault"}'
+        values: '0+0x600'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="volume-restore-test", cronjob="vault"}'
+        values: '_x24 86400+0x576'
+    alert_rule_test:
+      - eval_time: 215h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts: []
+      - eval_time: 218h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: volume-restore-test
+              cronjob: vault
+            exp_annotations:
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#volumerestoretestoverdue
+              summary: Restoring vault's volume hasn't been tested successfully for over 8 days
+              description: >-
+                The weekly test that restores the Longhorn backup of vault's volume hasn't succeeded in the last 8 days, or
+                ever. Its backups may not be restorable.

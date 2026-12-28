@@ -76,6 +76,16 @@ Volumes without the labels above aren't backed up, and have no snapshots to reve
 weekly (`weekly-trim`), so space their apps free goes back to the node. Backed-up volumes aren't trimmed, as the
 snapshot each backup leaves holds their data.
 
+### Testing volume restores
+
+Every week, a CronJob in the `volume-restore-test` namespace restores the newest backup of Vault's volume into a scratch
+volume on grimhilde, reads every file, checks that they're recent, starts Vault on them, and deletes it all. Vault stays
+sealed, so this doesn't prove that the unseal keys work. `VolumeRestoreTestOverdue` fires if it hasn't worked for 8 days.
+The other volumes aren't tested yet (#225).
+
+To test a restore yourself, including from a particular backup, see
+[running one by hand](../tfmodules/volume-restore-test/README.md#running-one-by-hand). Do this after upgrading Longhorn.
+
 ### Moving a volume to another zone
 
 Each volume has one replica, in the zone of the node its first pod ran on, and its PV has node affinity for that zone

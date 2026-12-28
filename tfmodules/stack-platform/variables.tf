@@ -73,6 +73,12 @@ variable "postgresql_restore_test_zone" {
   default     = null
 }
 
+variable "volume_restore_test_zone" {
+  description = "Zone to test restoring volumes' backups in (see the volume-restore-test module), or null for any"
+  type        = string
+  default     = null
+}
+
 variable "glitchtip_postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances for GlitchTip"
   type        = number

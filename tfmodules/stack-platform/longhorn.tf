@@ -35,6 +35,18 @@ resource "kubernetes_manifest" "longhorn_backup_job" {
   }
 }
 
+# Restores the newest backup of Vault's volume into a scratch one every week, to check that it works
+module "volume_restore_test" {
+  source = "../volume-restore-test"
+  count  = var.backup_bucket != null ? 1 : 0
+
+  longhorn_namespace = local.namespaces.longhorn
+  vault_namespace    = local.namespaces.vault
+  # After the night's PostgreSQL restore test, which starts at 01:00, and before Longhorn's backups at 07:30
+  vault_schedule = "0 5 * * 1"
+  zone           = var.volume_restore_test_zone
+  tolerations    = var.location_tolerations
+}
 
 # Trims the filesystems of volumes that aren't backed up, so space their apps free goes back to the node. Longhorn puts
 # a volume in the default group when it has no other recurring job. Backed-up volumes are left out: the snapshot each
