@@ -475,6 +475,8 @@ requests from outside contributors must also need approval to run (Settings → 
   others come with the kube-prometheus-stack defaults and with charts that ship their own `PrometheusRule`s (e.g.
   Loki). Prometheus picks up `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule` resources from every
   namespace.
+- Alerts on logs are LogQL rules in [tfmodules/logging/values/rules/](../tfmodules/logging/values/rules/), which Loki
+  evaluates and sends to the same Alertmanager.
 - Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
   Alerts that belong to a chain (a cause and its knock-ons, such as `site-unreachable`) are grouped by `chain` instead.
   Prometheus adds the `location`, `chain` and `chain_role` labels as it sends alerts, from the chain files in

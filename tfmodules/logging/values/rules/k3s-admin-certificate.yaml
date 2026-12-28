@@ -1,0 +1,25 @@
+# system:admin is the k3s admin client certificate on strix, which people should only use as break-glass. k3s's own
+# kubectl connecting directly from strix is left out, as Ansible and k3s-datastore-backup-verify use it routinely. A
+# proxy such as kubectl proxy also connects from 127.0.0.1, but adds a second address.
+groups:
+  - name: k3s-admin-certificate
+    rules:
+      - alert: K3sAdminCertificateUsed
+        expr: |
+          sum by (first_ip, second_ip, user_agent) (
+            count_over_time(
+              {job="kubernetes-audit"} |= "system:admin"
+              | json username="user.username", first_ip="sourceIPs[0]", second_ip="sourceIPs[1]", user_agent="userAgent"
+              | username="system:admin"
+              | first_ip!="127.0.0.1" or second_ip!="" or user_agent!~"kubectl/v[0-9.]+[+]k3s.*"
+              [15m]
+            )
+          ) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The k3s admin certificate was used
+          description: >-
+            Someone or something used the cluster as system:admin in the last 15 minutes. If that's you on break-glass,
+            go back to login.sh when you're done. If not, find out where the certificate is being used from.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#k3sadmincertificateused
