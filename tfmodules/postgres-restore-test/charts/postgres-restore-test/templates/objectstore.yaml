@@ -1,0 +1,15 @@
+# Where the database's backups are. There's no retentionPolicy, as the database's own ObjectStore cleans up
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  configuration:
+    destinationPath: {{ required "backup.destinationPath is required" .Values.backup.destinationPath | quote }}
+    googleCredentials:
+      applicationCredentials:
+        name: {{ required "backup.credentialsSecret is required" .Values.backup.credentialsSecret | quote }}
+        key: APPLICATION_CREDENTIALS
+  instanceSidecarConfiguration:
+    resources:
+      requests: { cpu: 10m, memory: 80Mi }

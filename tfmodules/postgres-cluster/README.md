@@ -22,6 +22,10 @@ It sets what every database here has in common:
   overwrite the old one's. The credentials Secret comes from the app, usually from the
   [backup-credentials](../backup-credentials/README.md) module, which needs Vault, so the bootstrap stack's databases
   get theirs from the platform stack.
+- **Restore tests**, whenever there are backups: the newest one is restored into a scratch cluster every week, on
+  `restore_test_schedule`, to check that it works (see the [postgres-restore-test](../postgres-restore-test/README.md)
+  module). It has read-only credentials of its own, which [backup-credentials](../backup-credentials/README.md) makes
+  with `test_restore = true`.
 - **A preferred zone**, `preferred_zone`, set as the `coven.omelette.gay/preferred-zone` label on the Cluster: the
   zone its primary should normally be in. The [cnpg](../cnpg/README.md) module's job switches it back there, and an
   alert fires when it stays elsewhere (see
@@ -41,9 +45,12 @@ module "db" {
   memory_request   = "160Mi"
   storage_size     = var.postgresql_storage_size
 
-  backup_bucket             = var.backup_bucket
-  backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
-  backup_schedule           = "0 30 10,22 * * *"
+  backup_bucket                   = var.backup_bucket
+  backup_credentials_secret       = one(module.backup_gcp_credentials[*].k8s_secret_name)
+  backup_schedule                 = "0 30 10,22 * * *"
+  restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
+  restore_test_schedule           = "0 1 * * 3"
+  restore_test_zone               = var.postgresql_restore_test_zone
 }
 ```
 

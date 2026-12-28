@@ -1,36 +1,36 @@
-# PostgreSQL restore tests
+# PostgreSQL restore test
 
-Checks that PostgreSQL backups can be restored, by restoring each database's newest one every week. Each database has a
-CronJob in the `restore-test` namespace, which:
+Checks every week that a PostgreSQL database's backup can be restored. The
+[postgres-cluster](../postgres-cluster/README.md) module sets it up for every database with backups. A self-deploying
+app's database is installed from its own repo, so it needs its own call to this module here, like the one in
+[wedding.tf](../../coven/apps/wedding.tf). When that repo upgrades Postgres to a new major, change the call's
+`postgresql_major` and `backup_server_name` too.
 
-1. Restores the backup into a new one-instance CNPG cluster, with the same major version (`files/restore.py`).
-2. Checks that it's as recent as the live database's archive, and reads all of it with `pg_dumpall` (`files/check.sh`).
+The test is a CronJob in the `restore-test` namespace, which:
+
+1. Restores the newest backup into a new one-instance CNPG cluster, with the same major version (`restore.py`).
+2. Checks that it's as recent as the live database's archive, and reads all of it with `pg_dumpall` (`check.sh`).
 3. Deletes the cluster.
 
 `PostgresRestoreTestOverdue`, in the [kube-prometheus-stack](../kube-prometheus-stack/README.md) module, fires if a test
 hasn't succeeded in 8 days.
 
-```hcl
-module "postgres_restore_tests" {
-  source = "../../tfmodules/postgres-restore-test"
+It's a small local chart, `charts/postgres-restore-test`, so that the bootstrap stack can use it on a new cluster,
+before CNPG's CRDs are there (see [ADR 002](../../docs/adr/002-three-stack-terraform-for-cluster-configuration.md)).
+The module passes in a hash of its files, so an edit is deployed without changing the chart's version.
 
-  backup_bucket = local.backup_bucket
+## Credentials
 
-  databases = {
-    vikunja = {
-      namespace        = "vikunja"
-      cluster          = "db-cluster"
-      postgresql_major = "18"
-      schedule         = "0 1 * * 1"
-      storage_size     = "5Gi"
-    }
-  }
-}
-```
+The test reads the backups with a service account key of its own, which can only read that database's folder, and can't
+change or delete anything. The [backup-credentials](../backup-credentials/README.md) module makes it alongside the
+database's own, with `test_restore = true`, and outputs the Secret's name to pass in as `credentials_secret`.
 
-The archive is expected to be named `<cluster>-pg<major>`, as the [postgres-cluster](../postgres-cluster/README.md)
-module names it. Change `postgresql_major` along with the database's. If it's forgotten, the test fails, as the old
-archive stops short of the live database's.
+The keys share a namespace, and the tests can create CNPG clusters in it, which can use any Secret there. So something
+that took over one test could read every database's backups, but not change them or reach the live databases'
+credentials.
+
+The bootstrap stack's databases get theirs from the platform stack, as making one needs Vault, so their tests fail
+until platform has been applied.
 
 ## How it checks the data is recent
 
@@ -41,26 +41,27 @@ minutes: `LastFailedArchiveTime` fires if archiving breaks.
 
 ## Keeping the backups and the restored data safe
 
-- The credentials can read every database's backups, but can't change or delete them.
+- The tests have a namespace of their own because they can delete any CNPG cluster in it. The [cnpg](../cnpg/README.md)
+  module makes it, with their permissions and network policy.
 - The Barman Cloud plugin is only used for recovery. It must never be in the restored cluster's own `plugins`, or that
   cluster would archive its WAL to the bucket.
-- Only the test and the CNPG operator can connect to a restored database, and no app is ever started against one.
+- Only the tests and the CNPG operator can connect to a restored database, and no app is ever started against one.
 - The restored cluster belongs to the test's Job, which is deleted a day after it finishes. So if every attempt fails,
   the cluster is there to look at for a day, then goes too.
 
 ## Running one by hand
 
 ```shell
-kubectl create job -n restore-test --from=cronjob/<database> <database>-manual
-kubectl logs -n restore-test -f job/<database>-manual -c restore
-kubectl logs -n restore-test -f job/<database>-manual -c check
+kubectl create job -n restore-test --from=cronjob/<name> <name>-manual
+kubectl logs -n restore-test -f job/<name>-manual -c restore
+kubectl logs -n restore-test -f job/<name>-manual -c check
 ```
 
 To restore to a point in time instead, set `TARGET_TIME`. This skips the check that the data is recent. Taking the Job's
 owner off stops it counting as the weekly test:
 
 ```shell
-kubectl create job -n restore-test --from=cronjob/<database> <database>-pitr --dry-run=client -o json |
+kubectl create job -n restore-test --from=cronjob/<name> <name>-pitr --dry-run=client -o json |
   jq --arg time '<e.g. 2026-08-13T04:00:00Z>' 'del(.metadata.ownerReferences) |
     .spec.template.spec.initContainers[0].env += [{name: "TARGET_TIME", value: $time}]' |
   kubectl create -f -

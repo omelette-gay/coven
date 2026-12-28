@@ -32,6 +32,32 @@ module "wedding_gcp_backup_credentials" {
   credential_type = "sa-key"
   k8s_namespace   = module.wedding_namespace.name
   k8s_secret_name = "wedding-gcp-backup-creds"
+  test_restore    = true
+}
+
+# The app's chart makes its database, so this has to match the chart's settings
+module "wedding_restore_test" {
+  source = "../../tfmodules/postgres-restore-test"
+
+  name               = "wedding"
+  live_namespace     = module.wedding_namespace.name
+  live_cluster_name  = "wedding-cluster"
+  postgresql_major   = "18"
+  backup_bucket      = local.backup_bucket
+  backup_path        = "/cnpg/wedding/"
+  backup_server_name = "wedding-cluster-pg18"
+  credentials_secret = module.wedding_gcp_backup_credentials.restore_test_secret_name
+  schedule           = "0 1 * * 0"
+  storage_size       = "8Gi"
+  zone               = local.postgresql_restore_test_zone
+  tolerations        = local.location_tolerations
+  # The database was created on an image with these locales, which the catalog's images don't have
+  postgresql_parameters = {
+    lc_messages = "C.UTF-8"
+    lc_monetary = "C.UTF-8"
+    lc_numeric  = "C.UTF-8"
+    lc_time     = "C.UTF-8"
+  }
 }
 
 module "wedding_sso" {

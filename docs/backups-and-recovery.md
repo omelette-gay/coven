@@ -20,6 +20,10 @@ days, and syncs them into the service's namespace as a Secret. Call it where you
 [README](../tfmodules/backup-credentials/README.md). The folder in the module's `object_prefix` has to be the one the
 service writes to, or its backups fail with a 403.
 
+Each backed-up PostgreSQL database has a second account for [testing restores](#testing-restores),
+`coven-restore-<name>`, which can read the database's backups, but can't change or delete them. Its key is in Vault at
+`backups/<name>/restore-test-service-account-key`.
+
 ## Recovering deleted backups
 
 Each service can delete its own backups, as most of them manage their own retention. So the bucket has [soft
@@ -313,6 +317,18 @@ instance goes on the other node and its volume is created in that node's zone. I
 (over the WireGuard tunnel for one on grimhilde). It's done when `kubectl cnpg status` shows the cluster healthy with
 both instances streaming. Backups aren't affected: they're taken from the cluster, not from either volume.
 
+### Testing restores
+
+Every week, a CronJob in the `restore-test` namespace restores each database's newest backup into a scratch cluster on
+grimhilde, checks that it's as recent as the live database's archive, reads all of it, and deletes it.
+`PostgresRestoreTestOverdue` fires if that hasn't worked for 8 days. The `postgres-cluster` module sets a test up for
+every database it backs up. A self-deploying app's has to be added by hand, as wedding's is in `coven/apps/wedding.tf`.
+Home Assistant's database has no CNPG backups, so there's nothing to test.
+
+To try a restore yourself, including to a point in time, see
+[running one by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). It doesn't touch the live
+database, so it's also a safe way to check a point in time before restoring to it for real.
+
 ### Major upgrades
 
 Changing a cluster's `version.postgresql` to a newer major upgrades it in place with `pg_upgrade` (see
@@ -325,6 +341,8 @@ The upgraded database is a new database system, so before upgrading one that's b
 - Give its WAL archive a new name in the same change, by setting the barman-cloud plugin's `serverName` (in
   `cluster.plugins`) to one that includes the new major, e.g. `db-cluster-pg18`. Otherwise its WAL overwrites the old
   archive's, which then can't be restored. The old archive stays where it was, and expires as normal.
+- For a self-deploying app whose restores are [tested](#testing-restores), change the test's `postgresql_major` and
+  `backup_server_name` in this repo at the same time, or it keeps restoring the old archive and fails.
 - Take a backup straight after the upgrade, rather than waiting for the next scheduled one. Backups and WAL from before
   the upgrade can only restore the old major version, so until then there's nothing to restore the new one from:
 

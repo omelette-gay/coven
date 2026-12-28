@@ -82,14 +82,16 @@ Workloads say where they need to be in terms of what a node provides, using labe
 | Game servers | `required` affinity for `enablelb`, for speed (`required` as the Factorio chart only takes a `nodeSelector`). Their Services use `externalTrafficPolicy: Cluster`, so they work from any node. Under the taint this changes nothing today, but it records why they're on strix, and it keeps them next to svclb if another node joins the datacentre zone |
 | Monitoring | `required` affinity for `control-plane`. It talks to the API constantly, and has to stay on strix's side when the tunnel breaks so strix keeps alerting |
 | CNPG instances | Tolerate the taint, with `podAntiAffinityType: required` on the node, so no two instances share a node and there's one in each location while there are two nodes |
+| PostgreSQL restore tests (#225) | Tolerate the taint, `required` affinity for `location=gs`, to keep their load off strix. They hold a restored copy of one database for a few minutes each night, or up to a day if a test fails |
 | CoreDNS | One replica per location, tolerating the taint (#274) |
 | Stateless workloads that can run anywhere (operators, controllers, Trivy's scans) | Tolerate the taint |
 | DaemonSets (Longhorn, Alloy, `loki-canary`, node-exporter) | Tolerate the taint |
 
 Only stateless, internal workloads tolerate the taint without also needing to be at home. Nothing public-facing or
-with a volume does, apart from the CNPG instances. Check what each chart's toleration setting applies to before using
-it: some apply one setting to several components, which may include one with a volume. Longhorn's components tolerate
-the taint (through the chart and the `taintToleration` setting) before it's applied.
+with a volume does, apart from the CNPG instances and the restore tests' scratch copies of them. Check what each
+chart's toleration setting applies to before using it: some apply one setting to several components, which may include
+one with a volume. Longhorn's components tolerate the taint (through the chart and the `taintToleration` setting)
+before it's applied.
 
 Apps no longer need an affinity to their database's primary: with the primaries on strix (see below) the taint already
 keeps them together, and an app that can only run on strix gains nothing from one. Where an app has one, it's removed

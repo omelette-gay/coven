@@ -67,6 +67,12 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
+variable "postgresql_restore_test_zone" {
+  description = "Zone to test restoring the databases' backups in (see the postgres-cluster module), or null for any"
+  type        = string
+  default     = null
+}
+
 variable "glitchtip_postgresql_instances" {
   description = "Number of CNPG PostgreSQL instances for GlitchTip"
   type        = number

@@ -106,6 +106,7 @@ module "backup_gcp_credentials" {
   credential_type = "sa-key"
   k8s_namespace   = local.namespace
   k8s_secret_name = "vikunja-gcp-backup-creds"
+  test_restore    = true
 }
 
 module "db" {
@@ -124,8 +125,11 @@ module "db" {
   backup_bucket             = var.backup_bucket
   backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
   # Staggered from Keycloak (08:30 and 20:30)
-  backup_schedule               = "0 0 9,21 * * *"
-  backup_sidecar_memory_request = "80Mi"
+  backup_schedule                 = "0 0 9,21 * * *"
+  backup_sidecar_memory_request   = "80Mi"
+  restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
+  restore_test_schedule           = "0 1 * * 1"
+  restore_test_zone               = var.postgresql_restore_test_zone
 }
 
 # Task attachments, avatars and backgrounds, in S3 rather than on a volume mounted into Vikunja, so the app itself keeps

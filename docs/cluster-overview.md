@@ -77,11 +77,12 @@ them directly.
 
 Between them, they manage:
 
-- Bootstrap: Longhorn (`longhorn-system`, the default storage class), the Prometheus Operator CRDs, kube-prometheus-stack
-  with its alert rules and Grafana's Postgres cluster, the blackbox exporter and helm-exporter (`monitoring`), Traefik's metrics config,
-  cert-manager and the Let's Encrypt issuer, the HTTPS redirect middleware, the CloudNativePG operator, barman-cloud
-  plugin and PostgreSQL image catalog (`cnpg-system`), Vault (`vault`), External Secrets Operator (`external-secrets`), and Keycloak and its
-  Postgres cluster (`keycloak`)
+- Bootstrap: Longhorn (`longhorn-system`, the default storage class), the Prometheus Operator CRDs,
+  kube-prometheus-stack with its alert rules and Grafana's Postgres cluster, the blackbox exporter and helm-exporter
+  (`monitoring`), Traefik's metrics config, cert-manager and the Let's Encrypt issuer, the HTTPS redirect middleware,
+  the CloudNativePG operator, barman-cloud plugin and PostgreSQL image catalog (`cnpg-system`), the namespace
+  PostgreSQL restore tests run in (`restore-test`), Vault (`vault`), External Secrets Operator (`external-secrets`),
+  and Keycloak and its Postgres cluster (`keycloak`)
 - Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
   realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
   this-is-fine, the dead man's switch for alerting; Loki (with a
@@ -515,6 +516,9 @@ These are worth knowing about as they can explain alerts and restarts:
   [diagnosing-issues.md](./diagnosing-issues.md#nodecordoned)).
 - **Longhorn backups** of labelled volumes run at 07:30 and 19:30 UTC, keeping 14.
 - **CNPG and MariaDB backups** run on per-database schedules defined in their Helm values.
+- **PostgreSQL restore tests** run at 01:00 UTC in `restore-test`, on grimhilde, for a different database each night.
+  Each makes a scratch CNPG cluster for a few minutes (see [backups and
+  recovery](./backups-and-recovery.md#testing-restores)).
 - **PostgreSQL image updates** arrive in the weekly Platform Renovate PR as a new commit of the CNPG image catalog
   (see [ADR 009](./adr/009-take-postgres-images-from-a-shared-image-catalog.md)). Once merged, the operator rolls every
   database whose image changed, five minutes apart, with a switchover each, so expect brief primary changes and

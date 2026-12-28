@@ -16,6 +16,12 @@ instance ready, to a ready instance in the preferred zone on a node that isn't c
 `files/switch-to-preferred-zone.py`; run it with `DRY_RUN=true` to see what it would do. `tolerations` lets the
 operator, the plugin and this job run on tainted nodes.
 
+## Restore tests
+
+The `restore-test` namespace is where the tests that PostgreSQL backups can be restored run. This module makes what they
+share: the namespace, their permissions, and the network policy that keeps everything else away from the restored data.
+Each database's test comes from the [postgres-restore-test](../postgres-restore-test/README.md) module.
+
 ## Image catalog
 
 The module also makes the ClusterImageCatalog every PostgreSQL cluster takes its image from (see
