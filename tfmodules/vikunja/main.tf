@@ -129,7 +129,7 @@ module "db" {
   backup_sidecar_memory_request   = "80Mi"
   restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
   restore_test_schedule           = "0 1 * * 1"
-  restore_test_zone               = var.postgresql_restore_test_zone
+  restore_test_zone               = var.restore_test_zone
 }
 
 # Task attachments, avatars and backgrounds, in S3 rather than on a volume mounted into Vikunja, so the app itself keeps
@@ -143,6 +143,12 @@ module "object_store" {
   buckets                     = [local.files_bucket]
   storage_size                = var.attachments_storage_size
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
+
+  restore_test = var.longhorn_recurring_job_name == null ? null : {
+    schedule    = "0 5 1 * *"
+    zone        = var.restore_test_zone
+    tolerations = var.postgresql_tolerations
+  }
 }
 
 # Hides Vikunja's metrics from the web. Prometheus scrapes them inside the cluster.

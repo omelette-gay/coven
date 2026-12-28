@@ -77,7 +77,8 @@ them directly.
 
 Between them, they manage:
 
-- Bootstrap: Longhorn (`longhorn-system`, the default storage class), the Prometheus Operator CRDs,
+- Bootstrap: Longhorn (`longhorn-system`, the default storage class) and the namespace volume restore tests run in
+  (`volume-restore-test`), the Prometheus Operator CRDs,
   kube-prometheus-stack with its alert rules and Grafana's Postgres cluster, the blackbox exporter and helm-exporter
   (`monitoring`), Traefik's metrics config, cert-manager and the Let's Encrypt issuer, the HTTPS redirect middleware,
   the CloudNativePG operator, barman-cloud plugin and PostgreSQL image catalog (`cnpg-system`), the namespace
@@ -519,6 +520,8 @@ These are worth knowing about as they can explain alerts and restarts:
 - **PostgreSQL restore tests** run at 01:00 UTC in `postgres-restore-test`, on grimhilde, for a different database each
   night. Each makes a scratch CNPG cluster for a few minutes (see [backups and
   recovery](./backups-and-recovery.md#testing-restores)).
+- **Volume restore tests** run at 05:00 UTC in `volume-restore-test`, on grimhilde, once a month for each volume (see
+  [backups and recovery](./backups-and-recovery.md#testing-volume-restores)).
 - **PostgreSQL image updates** arrive in the weekly Platform Renovate PR as a new commit of the CNPG image catalog
   (see [ADR 009](./adr/009-take-postgres-images-from-a-shared-image-catalog.md)). Once merged, the operator rolls every
   database whose image changed, five minutes apart, with a switchover each, so expect brief primary changes and

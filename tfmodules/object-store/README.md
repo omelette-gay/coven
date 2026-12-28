@@ -14,6 +14,9 @@ Operator, and aren't in Terraform state.
 `required_node_labels` keeps RustFS on nodes with those labels, as a requirement, so it comes back to them after a
 drain. The chart's pod anti-affinity is turned off with it, as there's only one pod.
 
+With a `longhorn_recurring_job_name`, RustFS's volume is backed up. Set `restore_test` too, to check every month that the
+backup can be restored (see the [volume-restore-test](../volume-restore-test/) module).
+
 ## Versioning
 
 Buckets in `versioned_buckets` have versioning turned on, so overwriting or deleting an object keeps its old versions.

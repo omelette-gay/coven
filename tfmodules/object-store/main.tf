@@ -60,6 +60,19 @@ resource "kubernetes_persistent_volume_claim_v1" "data" {
   wait_until_bound = false
 }
 
+# Restores the volume's newest backup into a scratch one every month, to check that it works
+module "restore_test" {
+  source = "../volume-restore-test"
+  count  = var.restore_test != null ? 1 : 0
+
+  name            = "${var.name}-object-store"
+  claim_namespace = var.namespace
+  claim_name      = kubernetes_persistent_volume_claim_v1.data[0].metadata[0].name
+  schedule        = var.restore_test.schedule
+  zone            = var.restore_test.zone
+  tolerations     = var.restore_test.tolerations
+}
+
 resource "helm_release" "this" {
   name             = "${var.name}-rustfs"
   namespace        = var.namespace
