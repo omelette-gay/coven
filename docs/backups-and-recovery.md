@@ -257,6 +257,11 @@ can add the following to the Helm chart used to deploy the cluster:
 This will create daily snapshots, as well as enabling continuous backup of the WALs to allow finer-grained
 point-in-time recovery.
 
+CNPG deletes a database's backups after 30 days, but only from the archive it's writing to. A lifecycle rule on the
+bucket, in `coven/bootstrap/backups.tf`, deletes anything in `cnpg/` after 90 days, which cleans up archives nothing
+writes to any more: those from before a major upgrade or a restore, or from an app we've removed. If a database's backups
+stop, it would delete the last of them too, so don't leave `CNPGNoRecentBackups` firing.
+
 To restore a backup, the best way to do this is to uninstall the Helm chart and recreate the database from scratch.
 First off, rename the folder the backup is in (the one defined in `backups.google.path`) to `<db-name>-old` (or
 similar) so the new database's backups don't overwrite the old ones. Then alter the values in the cluster Helm chart
@@ -282,7 +287,7 @@ to tell it to restore from the backup on create:
 ```
 
 You will then want to tidy this up by reverting the values file to the previous version, and once you are confident
-that the restore has completed, you can delete the old backup folder (as it will no longer be auto expired).
+that the restore has completed, you can delete the old backup folder, or leave the bucket to delete it after 90 days.
 
 If the database's archive isn't in a folder named after the cluster (Keycloak's, Grafana's, GlitchTip's, Vikunja's, Grist's and
 Outline's are named after their major version, see below), also set `recovery.clusterName` to the folder's name inside
@@ -340,7 +345,8 @@ The upgraded database is a new database system, so before upgrading one that's b
 
 - Give its WAL archive a new name in the same change, by setting the barman-cloud plugin's `serverName` (in
   `cluster.plugins`) to one that includes the new major, e.g. `db-cluster-pg18`. Otherwise its WAL overwrites the old
-  archive's, which then can't be restored. The old archive stays where it was, and expires as normal.
+  archive's, which then can't be restored. The old archive stays where it was, and the bucket deletes each backup in it
+  after 90 days.
 - For a self-deploying app whose restores are [tested](#testing-restores), change the test's `postgresql_major` and
   `backup_server_name` in this repo at the same time, or it keeps restoring the old archive and fails.
 - Take a backup straight after the upgrade, rather than waiting for the next scheduled one. Backups and WAL from before

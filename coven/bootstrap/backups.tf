@@ -24,6 +24,19 @@ resource "google_storage_bucket" "backup_bucket" {
       type = "Delete"
     }
   }
+
+  # CNPG only expires backups in the archive a database is writing to, so this cleans up the ones left behind by major
+  # upgrades, restores and removed apps. Live databases keep 30 days, so it should never reach their backups.
+  # Never do this to Longhorn's backupstore/: its backups share blocks, so new ones still need old objects.
+  lifecycle_rule {
+    condition {
+      age            = 90
+      matches_prefix = ["cnpg/"]
+    }
+    action {
+      type = "Delete"
+    }
+  }
 }
 
 # Each service gets its own service account, limited to its own folder in the bucket, from the backup-credentials module
