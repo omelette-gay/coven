@@ -1,0 +1,53 @@
+rule_files:
+  - ../values/alerts/cnpg-preferred-zone.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # moved's primary is in the wrong zone. settled's and other's are in their preferred zones, which differ, and anywhere
+  # has no preferred zone
+  - interval: 1m
+    input_series:
+      - series: 'cnpg_cluster_info{namespace="example", cnpg_cluster="moved", current_primary="moved-2", preferred_zone="zone-a"}'
+        values: '1x40'
+      - series: 'cnpg_cluster_info{namespace="example", cnpg_cluster="settled", current_primary="settled-1", preferred_zone="zone-a"}'
+        values: '1x40'
+      - series: 'cnpg_cluster_info{namespace="example", cnpg_cluster="other", current_primary="other-1", preferred_zone="zone-b"}'
+        values: '1x40'
+      - series: 'cnpg_cluster_info{namespace="example", cnpg_cluster="anywhere", current_primary="anywhere-1"}'
+        values: '1x40'
+      - series: 'kube_pod_info{namespace="example", pod="moved-2", node="node-b"}'
+        values: '1x40'
+      - series: 'kube_pod_info{namespace="example", pod="settled-1", node="node-a"}'
+        values: '1x40'
+      - series: 'kube_pod_info{namespace="example", pod="other-1", node="node-b"}'
+        values: '1x40'
+      - series: 'kube_pod_info{namespace="example", pod="anywhere-1", node="node-b"}'
+        values: '1x40'
+      - series: 'kube_node_labels{node="node-a", label_topology_kubernetes_io_zone="zone-a"}'
+        values: '1x40'
+      - series: 'kube_node_labels{node="node-b", label_topology_kubernetes_io_zone="zone-b"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 14m
+        alertname: CNPGPrimaryOutsidePreferredZone
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: CNPGPrimaryOutsidePreferredZone
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: example
+              cnpg_cluster: moved
+              current_primary: moved-2
+              pod: moved-2
+              node: node-b
+              preferred_zone: zone-a
+              zone: zone-b
+              label_topology_kubernetes_io_zone: zone-b
+            exp_annotations:
+              summary: A database's primary is outside its preferred zone
+              description: >-
+                The primary of moved in example (moved-2) is in zone-b, not zone-a, so its apps reach it over the
+                WireGuard tunnel. Switch it back with kubectl cnpg promote.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
