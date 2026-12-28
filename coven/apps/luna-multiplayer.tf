@@ -68,3 +68,22 @@ module "luna_multiplayer_girlsclub" {
     EOT
   }
 }
+
+module "luna_multiplayer_girlsclub_universe_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.luna_multiplayer_girlsclub.namespace
+  claim_name      = "girlsclub-luna-multiplayer-universe"
+  schedule        = "0 5 19 * *"
+  zone            = local.restore_test_zone
+}
+
+module "luna_multiplayer_girlsclub_plugins_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.luna_multiplayer_girlsclub.namespace
+  claim_name      = "girlsclub-luna-multiplayer-plugins"
+  may_be_empty    = true # no plugins are installed
+  schedule        = "0 5 21 * *"
+  zone            = local.restore_test_zone
+}

@@ -47,6 +47,11 @@ module "chrisn_xyz_object_store" {
   memory_request              = "160Mi"
   longhorn_recurring_job_name = local.longhorn_backup_job_name
 
+  restore_test = {
+    schedule = "0 5 7 * *"
+    zone     = local.restore_test_zone
+  }
+
   public_api = {
     host                = "media.chrisn.xyz"
     cluster_issuer      = local.cluster_issuer

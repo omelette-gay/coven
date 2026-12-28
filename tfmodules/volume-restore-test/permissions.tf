@@ -3,19 +3,19 @@
 
 locals {
   # For what's outside the tests' own namespace
-  outside_name = "volume-restore-test-${var.name}"
+  outside_name = "volume-restore-test-${var.claim_name}"
 }
 
 resource "kubernetes_service_account_v1" "restore_test" {
   metadata {
-    name      = var.name
+    name      = var.claim_name
     namespace = local.namespace
   }
 }
 
 resource "kubernetes_role_v1" "scratch" {
   metadata {
-    name      = var.name
+    name      = var.claim_name
     namespace = local.namespace
   }
 
@@ -40,7 +40,7 @@ resource "kubernetes_role_v1" "scratch" {
 
 resource "kubernetes_role_binding_v1" "scratch" {
   metadata {
-    name      = var.name
+    name      = var.claim_name
     namespace = local.namespace
   }
 

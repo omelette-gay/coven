@@ -38,3 +38,21 @@ module "chegsworld_factorio" {
   memory                      = "1.5Gi"
   longhorn_recurring_job_name = local.longhorn_backup_job_name
 }
+
+module "girlsclub_factorio_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.girlsclub_factorio.namespace
+  claim_name      = "girlsclub-factorio-server-charts-datadir"
+  schedule        = "0 5 13 * *"
+  zone            = local.restore_test_zone
+}
+
+module "chegsworld_factorio_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.chegsworld_factorio.namespace
+  claim_name      = "chegsworld-factorio-server-charts-datadir"
+  schedule        = "0 5 15 * *"
+  zone            = local.restore_test_zone
+}

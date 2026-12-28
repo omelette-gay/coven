@@ -130,7 +130,7 @@ module "db" {
   backup_sidecar_memory_request   = "80Mi"
   restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
   restore_test_schedule           = "0 1 * * 4"
-  restore_test_zone               = var.postgresql_restore_test_zone
+  restore_test_zone               = var.restore_test_zone
 }
 
 # Backs up RustFS's volume (uploaded files such as source maps) with a Longhorn recurring job. The RustFS chart made the
@@ -151,6 +151,16 @@ resource "kubernetes_labels" "object_store_backup" {
   }
 
   depends_on = [module.object_store]
+}
+
+module "object_store_restore_test" {
+  source = "../volume-restore-test"
+  count  = var.longhorn_recurring_job_name != null ? 1 : 0
+
+  claim_namespace = kubernetes_labels.object_store_backup[0].metadata[0].namespace
+  claim_name      = kubernetes_labels.object_store_backup[0].metadata[0].name
+  schedule        = "0 5 9 * *"
+  zone            = var.restore_test_zone
 }
 
 resource "helm_release" "this" {

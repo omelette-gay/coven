@@ -67,8 +67,8 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
-variable "postgresql_restore_test_zone" {
-  description = "Zone to test restoring the databases' backups in (see the postgres-cluster module), or null for any"
+variable "restore_test_zone" {
+  description = "Zone to test restoring databases' and volumes' backups in (see the postgres-cluster and volume-restore-test modules), or null for any untainted node"
   type        = string
   default     = null
 }

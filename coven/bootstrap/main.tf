@@ -105,8 +105,8 @@ module "bootstrap" {
 
   # Keycloak's and Grafana's databases serve from strix, with the apps using them (ADR 013)
   postgresql_preferred_zone = "xdc"
-  # Their backups are test restored on grimhilde, to keep the load off strix (ADR 013)
-  postgresql_restore_test_zone = "gs"
+  # Backups are test restored on grimhilde, to keep the load off strix (ADR 013)
+  restore_test_zone = "gs"
 
   # grimhilde's taint, which keeps everything that doesn't need the home network on strix (ADR 013). Keep this the
   # same as in ../platform/main.tf and ../apps/main.tf

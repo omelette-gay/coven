@@ -1,20 +1,21 @@
-variable "name" {
-  description = "Name for the test, which its CronJob is named after. It has to be unique among the tests"
-  type        = string
-  validation {
-    condition     = can(regex("^[a-z]([-a-z0-9]*[a-z0-9])?$", var.name)) && length(var.name) <= 40
-    error_message = "name must be lowercase letters, digits and hyphens, starting with a letter, and at most 40 characters."
-  }
-}
-
 variable "claim_namespace" {
   description = "Namespace of the claim whose volume is backed up"
   type        = string
 }
 
 variable "claim_name" {
-  description = "Name of the claim whose volume is backed up"
+  description = "Name of the claim whose volume is backed up. The test is named after it, so it has to be unique among the tests"
   type        = string
+  validation {
+    condition     = length(var.claim_name) <= 52
+    error_message = "claim_name must be at most 52 characters, the limit for a CronJob's name."
+  }
+}
+
+variable "may_be_empty" {
+  description = "Let the test pass if there are no files on the volume"
+  type        = bool
+  default     = false
 }
 
 variable "schedule" {
@@ -23,18 +24,7 @@ variable "schedule" {
 }
 
 variable "zone" {
-  description = "Zone (topology.kubernetes.io/zone) to run the test in, or null for any"
+  description = "Zone (topology.kubernetes.io/zone) to run the test in, or null for any untainted node"
   type        = string
   default     = null
-}
-
-variable "tolerations" {
-  description = "Tolerations for the test, so it can run on tainted nodes (see ADR 013). Empty for none"
-  type = list(object({
-    key      = string
-    operator = optional(string, "Equal")
-    value    = optional(string)
-    effect   = string
-  }))
-  default = []
 }

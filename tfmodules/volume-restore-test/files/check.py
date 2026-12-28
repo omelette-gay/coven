@@ -10,5 +10,5 @@ usage = os.statvfs("/restored")
 files = usage.f_files - usage.f_ffree - EMPTY
 megabytes = (usage.f_blocks - usage.f_bfree) * usage.f_frsize / 1e6
 print(f"It mounted, and has {files} files and folders, using {megabytes:.0f} MB")
-if files <= 0:
+if files <= 0 and not os.environ.get("MAY_BE_EMPTY"):
     sys.exit("It's empty")

@@ -140,8 +140,8 @@ module "platform" {
   glitchtip_host                 = "errors.omelette.gay"
   glitchtip_postgresql_instances = 2
   postgresql_preferred_zone      = "xdc"
-  # Their backups are test restored on grimhilde, to keep the load off strix (ADR 013)
-  postgresql_restore_test_zone = "gs"
+  # Backups are test restored on grimhilde, to keep the load off strix (ADR 013)
+  restore_test_zone = "gs"
 
   # grimhilde's taint (ADR 013). Keep this the same as in ../bootstrap/main.tf
   location_tolerations   = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]

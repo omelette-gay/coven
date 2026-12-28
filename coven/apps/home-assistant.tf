@@ -28,3 +28,22 @@ module "home_assistant_sso" {
   k8s_namespace       = module.home_assistant_namespace.name
   k8s_secret_name     = "home-assistant-sso-secrets"
 }
+
+# The app's chart makes and labels the volumes, so these have to match the chart's names
+module "home_assistant_config_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.home_assistant_namespace.name
+  claim_name      = "gs-home-assistant-config"
+  schedule        = "0 5 23 * *"
+  zone            = local.restore_test_zone
+}
+
+module "home_assistant_matter_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.home_assistant_namespace.name
+  claim_name      = "data-gs-home-assistant-matter-server-0"
+  schedule        = "0 5 25 * *"
+  zone            = local.restore_test_zone
+}
