@@ -103,6 +103,7 @@ module "backup_gcp_credentials" {
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
   k8s_namespace                 = kubernetes_namespace_v1.this.metadata[0].name
   k8s_secret_name               = "glitchtip-gcp-backup-creds"
+  test_restore                  = true
 }
 
 # GlitchTip's database. It's made with the CNPG cluster chart rather than the GlitchTip chart's own `postgresql`, which
@@ -125,8 +126,11 @@ module "db" {
   backup_bucket             = var.backup_bucket
   backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
   # Staggered from Keycloak (08:30 and 20:30) and Vikunja (09:00 and 21:00)
-  backup_schedule               = "0 30 9,21 * * *"
-  backup_sidecar_memory_request = "80Mi"
+  backup_schedule                 = "0 30 9,21 * * *"
+  backup_sidecar_memory_request   = "80Mi"
+  restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
+  restore_test_schedule           = "0 1 * * 4"
+  restore_test_zone               = var.postgresql_restore_test_zone
 }
 
 # Backs up RustFS's volume (uploaded files such as source maps) with a Longhorn recurring job. The RustFS chart made the

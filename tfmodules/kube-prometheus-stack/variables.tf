@@ -83,6 +83,12 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
+variable "postgresql_restore_test_zone" {
+  description = "Zone to test restoring Grafana's database's backups in (see the postgres-cluster module), or null for any"
+  type        = string
+  default     = null
+}
+
 variable "postgresql_tolerations" {
   description = "Tolerations for the database's instances (see the postgres-cluster module). Empty for none"
   type = list(object({
@@ -114,4 +120,10 @@ variable "backup_credentials_secret" {
   description = "Secret holding the GCP service account key the database backs up with, which the platform stack syncs from Vault under the same name (in monitoring.tf). Backups fail until it exists. Only used with a backup_bucket"
   type        = string
   default     = "grafana-gcp-backup-creds"
+}
+
+variable "restore_test_credentials_secret" {
+  description = "Secret in the restore-test namespace holding a key that can only read the backups, which the platform stack's backup-credentials module makes under the same name (in monitoring.tf). Restore tests fail until it exists. Only used with a backup_bucket"
+  type        = string
+  default     = "grafana-gcp-restore-creds"
 }

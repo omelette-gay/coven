@@ -217,4 +217,6 @@ module "grafana_backup_gcp_credentials" {
   k8s_namespace                 = local.namespaces.monitoring
   # Grafana's database reads this Secret by name: see backup_credentials_secret in the kube-prometheus-stack module
   k8s_secret_name = "grafana-gcp-backup-creds"
+  # Its restore test reads the Secret this makes by name too: see restore_test_credentials_secret in the same module
+  test_restore = true
 }

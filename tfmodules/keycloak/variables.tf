@@ -42,8 +42,20 @@ variable "backup_credentials_secret" {
   default     = "keycloak-gcp-backup-creds"
 }
 
+variable "restore_test_credentials_secret" {
+  description = "Secret in the restore-test namespace holding a key that can only read the backups, which the platform stack's backup-credentials module makes under the same name (in keycloak.tf). Restore tests fail until it exists. Only used with a backup_bucket"
+  type        = string
+  default     = "keycloak-gcp-restore-creds"
+}
+
 variable "postgresql_preferred_zone" {
   description = "Zone the database's primary should normally be in (see the postgres-cluster module), or null for none"
+  type        = string
+  default     = null
+}
+
+variable "postgresql_restore_test_zone" {
+  description = "Zone to test restoring the database's backups in (see the postgres-cluster module), or null for any"
   type        = string
   default     = null
 }

@@ -118,6 +118,7 @@ module "backup_gcp_credentials" {
   credential_type = "sa-key"
   k8s_namespace   = local.namespace
   k8s_secret_name = "grist-gcp-backup-creds"
+  test_restore    = true
 }
 
 # The home database: users, team sites, workspaces and who can access what. The documents themselves are in RustFS
@@ -138,8 +139,11 @@ module "db" {
   backup_bucket             = var.backup_bucket
   backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
   # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00) and GlitchTip (09:30 and 21:30)
-  backup_schedule               = "0 0 10,22 * * *"
-  backup_sidecar_memory_request = "128Mi"
+  backup_schedule                 = "0 0 10,22 * * *"
+  backup_sidecar_memory_request   = "128Mi"
+  restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
+  restore_test_schedule           = "0 1 * * 2"
+  restore_test_zone               = var.postgresql_restore_test_zone
 }
 
 # The documents, in a versioned bucket: Grist requires versioning, and the old versions are each document's history

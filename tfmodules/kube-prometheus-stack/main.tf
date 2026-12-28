@@ -252,9 +252,12 @@ module "grafana_db" {
   # with no backup bucket (the testlab), the database isn't backed up
   backup_bucket = var.backup_bucket
   # the folder its credentials, made in the platform stack, are limited to
-  backup_path               = "/cnpg/grafana/"
-  backup_credentials_secret = var.backup_credentials_secret
-  backup_schedule           = "0 0 10,22 * * *"
+  backup_path                     = "/cnpg/grafana/"
+  backup_credentials_secret       = var.backup_credentials_secret
+  backup_schedule                 = "0 0 10,22 * * *"
+  restore_test_credentials_secret = var.restore_test_credentials_secret
+  restore_test_schedule           = "0 1 * * 6"
+  restore_test_zone               = var.postgresql_restore_test_zone
 }
 
 resource "helm_release" "kube_prometheus_stack" {

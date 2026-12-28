@@ -109,6 +109,7 @@ module "backup_gcp_credentials" {
   credential_type = "sa-key"
   k8s_namespace   = local.namespace
   k8s_secret_name = "outline-gcp-backup-creds"
+  test_restore    = true
 }
 
 # Everything except attachments, including the MCP OAuth server's tokens
@@ -129,7 +130,10 @@ module "db" {
   backup_credentials_secret = one(module.backup_gcp_credentials[*].k8s_secret_name)
   # Staggered from Keycloak (08:30 and 20:30), Vikunja (09:00 and 21:00), GlitchTip (09:30 and 21:30) and Grist
   # (10:00 and 22:00)
-  backup_schedule = "0 30 10,22 * * *"
+  backup_schedule                 = "0 30 10,22 * * *"
+  restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
+  restore_test_schedule           = "0 1 * * 3"
+  restore_test_zone               = var.postgresql_restore_test_zone
 }
 
 # Browsers upload and download attachments directly with presigned URLs, so the bucket is served on its own public host.
