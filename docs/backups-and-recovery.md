@@ -346,8 +346,8 @@ both instances streaming. Backups aren't affected: they're taken from the cluste
 
 ### Testing restores
 
-Every week, a CronJob in the `restore-test` namespace restores each database's newest backup into a scratch cluster on
-grimhilde, checks that it's as recent as the live database's archive, reads all of it, and deletes it.
+Every week, a CronJob in the `postgres-restore-test` namespace restores each database's newest backup into a scratch
+cluster on grimhilde, checks that it's as recent as the live database's archive, reads all of it, and deletes it.
 `PostgresRestoreTestOverdue` fires if that hasn't worked for 8 days. The `postgres-cluster` module sets a test up for
 every database it backs up. A self-deploying app's has to be added by hand, as wedding's is in `coven/apps/wedding.tf`.
 Home Assistant's database has no CNPG backups, so there's nothing to test.

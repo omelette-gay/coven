@@ -21,7 +21,7 @@ locals {
   image_catalog = "postgresql"
 
   # Made by the cnpg module, along with what the tests share
-  namespace = "restore-test"
+  namespace = "postgres-restore-test"
 
   chart = "${path.module}/charts/postgres-restore-test"
 }

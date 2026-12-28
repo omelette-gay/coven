@@ -112,7 +112,7 @@ variable "restore_test_schedule" {
 }
 
 variable "restore_test_credentials_secret" {
-  description = "Secret in the restore-test namespace holding a service account key that can read backup_path (see test_restore in the backup-credentials module). Needed with a backup_bucket"
+  description = "Secret in the postgres-restore-test namespace holding a service account key that can read backup_path (see test_restore in the backup-credentials module). Needed with a backup_bucket"
   type        = string
   default     = null
   validation {

@@ -6,7 +6,7 @@ app's database is installed from its own repo, so it needs its own call to this 
 [wedding.tf](../../coven/apps/wedding.tf). When that repo upgrades Postgres to a new major, change the call's
 `postgresql_major` and `backup_server_name` too.
 
-The test is a CronJob in the `restore-test` namespace, which:
+The test is a CronJob in the `postgres-restore-test` namespace, which:
 
 1. Restores the newest backup into a new one-instance CNPG cluster, with the same major version (`restore.py`).
 2. Checks that it's as recent as the live database's archive, and reads all of it with `pg_dumpall` (`check.sh`).
@@ -53,16 +53,16 @@ minutes: `LastFailedArchiveTime` fires if archiving breaks.
 ## Running one by hand
 
 ```shell
-kubectl create job -n restore-test --from=cronjob/<name> <name>-manual
-kubectl logs -n restore-test -f job/<name>-manual -c restore
-kubectl logs -n restore-test -f job/<name>-manual -c check
+kubectl create job -n postgres-restore-test --from=cronjob/<name> <name>-manual
+kubectl logs -n postgres-restore-test -f job/<name>-manual -c restore
+kubectl logs -n postgres-restore-test -f job/<name>-manual -c check
 ```
 
 To restore to a point in time instead, set `TARGET_TIME`. This skips the check that the data is recent. Taking the Job's
 owner off stops it counting as the weekly test:
 
 ```shell
-kubectl create job -n restore-test --from=cronjob/<name> <name>-pitr --dry-run=client -o json |
+kubectl create job -n postgres-restore-test --from=cronjob/<name> <name>-pitr --dry-run=client -o json |
   jq --arg time '<e.g. 2026-08-13T04:00:00Z>' 'del(.metadata.ownerReferences) |
     .spec.template.spec.initContainers[0].env += [{name: "TARGET_TIME", value: $time}]' |
   kubectl create -f -

@@ -5,9 +5,9 @@ groups:
       - alert: PostgresRestoreTestOverdue
         expr: |
           (
-            max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="restore-test"})
+            max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="postgres-restore-test"})
             or
-            max by (namespace, cronjob) (kube_cronjob_created{namespace="restore-test"})
+            max by (namespace, cronjob) (kube_cronjob_created{namespace="postgres-restore-test"})
           ) < time() - 8 * 86400
         for: 5m
         labels:
