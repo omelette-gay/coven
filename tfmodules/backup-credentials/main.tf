@@ -38,12 +38,12 @@ locals {
 resource "google_service_account" "this" {
   project     = var.project_id
   account_id  = "coven-backup-${var.service_name}"
-  description = "Backs up ${var.service_name} to ${var.object_prefix} in ${var.backup_bucket}"
+  description = var.read_only ? "Reads the backups in ${var.object_prefix} in ${var.backup_bucket} for ${var.service_name}" : "Backs up ${var.service_name} to ${var.object_prefix} in ${var.backup_bucket}"
 }
 
 resource "google_storage_bucket_iam_member" "objects" {
   bucket = var.backup_bucket
-  role   = "roles/storage.objectAdmin"
+  role   = var.read_only ? "roles/storage.objectViewer" : "roles/storage.objectAdmin"
   member = google_service_account.this.member
 
   condition {

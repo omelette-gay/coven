@@ -7,7 +7,8 @@ It makes:
 
 - A service account, `coven-backup-<service_name>`.
 - A binding of `roles/storage.objectAdmin` on the bucket, with an IAM condition that limits it to `object_prefix`. This
-  covers listing as well as reading, writing and deleting, but a list has to ask for a prefix inside the folder.
+  covers listing as well as reading, writing and deleting, but a list has to ask for a prefix inside the folder. With
+  `read_only` it's `roles/storage.objectViewer` instead, for restoring backups without being able to change them.
 - A bucket-level binding, because clients check the bucket exists first. For `sa-key` credentials it's the
   `backupBucketMetadata` role, which only has `storage.buckets.get` (the bootstrap stack makes it, in
   `coven/bootstrap/backups.tf`, so it has to have been applied). For `hmac` credentials it's
