@@ -86,6 +86,7 @@ test for 35 days, including if it has no test.
 
 To test a restore yourself, including from a particular backup, see
 [running one by hand](../tfmodules/volume-restore-test/README.md#running-one-by-hand). It doesn't touch the live volume.
+After upgrading Longhorn, run one rather than waiting for the next night a test is due.
 
 ### Moving a volume to another zone
 
