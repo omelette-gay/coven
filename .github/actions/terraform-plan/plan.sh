@@ -45,7 +45,8 @@ if [ "$validate" == success ]; then
   if "$RUNNER_TEMP/gitleaks/gitleaks" dir "$work/scan" --config "$GITHUB_ACTION_PATH/gitleaks.toml" \
     --no-banner --redact --log-level warn --report-format json --report-path "$work/gitleaks.json"; then
     gitleaks=success
-    cp "$work/scan/plan.txt" "$out/plan.txt"
+    # after the scan, so gitleaks still sees everything
+    awk -f "$GITHUB_ACTION_PATH/trim-plan.awk" "$work/scan/plan.txt" >"$out/plan.txt"
   else
     if [ "$(jq length "$work/gitleaks.json" 2>/dev/null || echo 0)" -gt 0 ]; then
       gitleaks=found
