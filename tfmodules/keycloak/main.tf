@@ -87,7 +87,7 @@ resource "helm_release" "keycloak" {
   namespace   = kubernetes_namespace_v1.keycloak.metadata[0].name
   repository  = "https://codecentric.github.io/helm-charts"
   chart       = "keycloakx"
-  version     = "7.4.0"
+  version     = "7.4.1"
   atomic      = true
   wait        = true
   timeout     = 600

@@ -2,7 +2,7 @@ locals {
   endpoint = "http://${var.name}-rustfs-svc.${var.namespace}.svc.cluster.local:9000"
 
   # renovate: datasource=docker depName=rustfs/rc
-  rc_image_tag = "v0.1.38"
+  rc_image_tag = "v0.1.40"
 
   public_buckets      = var.public_api == null ? toset([]) : var.public_api.buckets
   public_read_buckets = var.public_api == null ? toset([]) : var.public_api.public_read_buckets
