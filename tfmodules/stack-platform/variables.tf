@@ -67,8 +67,8 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
-variable "postgresql_restore_test_zone" {
-  description = "Zone to test restoring the databases' backups in (see the postgres-cluster module), or null for any"
+variable "restore_test_zone" {
+  description = "Zone to test restoring databases' and volumes' backups in (see the postgres-cluster and volume-restore-test modules), or null for any untainted node"
   type        = string
   default     = null
 }
@@ -212,15 +212,4 @@ variable "dead_mans_switch" {
     condition     = var.dead_mans_switch == null || var.discord_alerts
     error_message = "dead_mans_switch posts to the Discord webhook, so it needs discord_alerts."
   }
-}
-
-variable "location_tolerations" {
-  description = "Tolerations for the taints on nodes at a location (on coven, grimhilde's coven.omelette.gay/location=gs:NoSchedule), given to the workloads that can or must run there: per-node agents, stateless operators and the database instances (see ADR 013). Empty for none"
-  type = list(object({
-    key      = string
-    operator = optional(string, "Equal")
-    value    = optional(string)
-    effect   = string
-  }))
-  default = []
 }

@@ -34,3 +34,12 @@ module "girlsclub_minecraft" {
     "Laser2k13"
   ]
 }
+
+module "girlsclub_minecraft_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.girlsclub_minecraft.namespace
+  claim_name      = "girlsclub-minecraft-restic"
+  schedule        = "0 5 17 * *"
+  zone            = local.restore_test_zone
+}

@@ -147,5 +147,4 @@ module "restore_test" {
   # The cluster chart's default is 8Gi
   storage_size = coalesce(var.storage_size, "8Gi")
   zone         = var.restore_test_zone
-  tolerations  = var.tolerations
 }

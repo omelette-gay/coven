@@ -17,13 +17,18 @@ locals {
   # Made by the longhorn module
   namespace = "volume-restore-test"
 
-  scratch_name  = "restore-test-${var.name}"
+  # Longhorn renames a volume whose name is over 40 characters, so this is always 40 or less
+  scratch_name = "restore-test-${substr(var.claim_name, 0, 18)}-${substr(sha256(var.claim_name), 0, 8)}"
+
   node_selector = var.zone == null ? {} : { "topology.kubernetes.io/zone" = var.zone }
+
+  # So that it can run in a zone whose node is tainted (ADR 013)
+  tolerations = var.zone == null ? [] : [{ key = "coven.omelette.gay/location", operator = "Exists", effect = "NoSchedule" }]
 }
 
 resource "kubernetes_config_map_v1" "scripts" {
   metadata {
-    name      = var.name
+    name      = var.claim_name
     namespace = local.namespace
   }
 
@@ -43,7 +48,7 @@ resource "kubernetes_config_map_v1" "scripts" {
         restartPolicy                = "Never"
         automountServiceAccountToken = false
         nodeSelector                 = local.node_selector
-        tolerations                  = var.tolerations
+        tolerations                  = local.tolerations
         # No fsGroup, as the kubelet would change every file on the volume before starting the pod
         securityContext = {
           runAsNonRoot   = true
@@ -55,6 +60,7 @@ resource "kubernetes_config_map_v1" "scripts" {
           name      = "check"
           image     = local.image
           command   = ["python", "/scripts/check.py"]
+          env       = var.may_be_empty ? [{ name = "MAY_BE_EMPTY", value = "true" }] : []
           resources = { requests = { cpu = "10m", memory = "32Mi" } }
           securityContext = {
             allowPrivilegeEscalation = false
@@ -66,7 +72,7 @@ resource "kubernetes_config_map_v1" "scripts" {
             { name = "scripts", mountPath = "/scripts", readOnly = true },
           ]
         }]
-        volumes = [{ name = "scripts", configMap = { name = var.name } }]
+        volumes = [{ name = "scripts", configMap = { name = var.claim_name } }]
       }
     })
   }
@@ -74,7 +80,7 @@ resource "kubernetes_config_map_v1" "scripts" {
 
 resource "kubernetes_cron_job_v1" "restore_test" {
   metadata {
-    name      = var.name
+    name      = var.claim_name
     namespace = local.namespace
   }
 
@@ -104,11 +110,10 @@ resource "kubernetes_cron_job_v1" "restore_test" {
             node_selector                    = local.node_selector
 
             dynamic "toleration" {
-              for_each = var.tolerations
+              for_each = local.tolerations
               content {
                 key      = toleration.value.key
                 operator = toleration.value.operator
-                value    = toleration.value.value
                 effect   = toleration.value.effect
               }
             }

@@ -172,7 +172,7 @@ resource "kubernetes_manifest" "alertmanager_discord" {
 module "this_is_fine" {
   source = "../this-is-fine"
 
-  tolerations = var.location_tolerations
+  tolerations = [local.location_taint]
   count       = var.dead_mans_switch == null ? 0 : 1
 
   namespace              = local.namespaces.monitoring
@@ -187,7 +187,7 @@ module "this_is_fine" {
 module "logging" {
   source = "../logging"
 
-  tolerations = var.location_tolerations
+  tolerations = [local.location_taint]
 
   namespace           = local.namespaces.monitoring
   storage_size        = var.loki_storage_size

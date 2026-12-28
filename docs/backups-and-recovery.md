@@ -79,8 +79,9 @@ snapshot each backup leaves holds their data.
 ### Testing volume restores
 
 Every month, a CronJob in the `volume-restore-test` namespace restores a volume's newest backup into a scratch volume on
-grimhilde, checks that it mounts and has files on it, and deletes it. Each volume has its own, on its own night. Only
-Vikunja's attachments are tested so far (#225).
+grimhilde, checks that it mounts and has files on it, and deletes it. Each volume has its own, on its own night. Every
+volume that's labelled for backup needs one, including a self-deploying app's, which has to be added by hand, as Home
+Assistant's are in `coven/apps/home-assistant.tf`.
 
 To test a restore yourself, including from a particular backup, see
 [running one by hand](../tfmodules/volume-restore-test/README.md#running-one-by-hand). It doesn't touch the live volume.

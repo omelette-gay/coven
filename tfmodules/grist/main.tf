@@ -143,7 +143,7 @@ module "db" {
   backup_sidecar_memory_request   = "128Mi"
   restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
   restore_test_schedule           = "0 1 * * 2"
-  restore_test_zone               = var.postgresql_restore_test_zone
+  restore_test_zone               = var.restore_test_zone
 }
 
 # The documents, in a versioned bucket: Grist requires versioning, and the old versions are each document's history
@@ -159,6 +159,11 @@ module "object_store" {
   storage_size                = var.documents_storage_size
   memory_request              = "224Mi"
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
+
+  restore_test = var.longhorn_recurring_job_name == null ? null : {
+    schedule = "0 5 5 * *"
+    zone     = var.restore_test_zone
+  }
 }
 
 # Holds everyone's login sessions and, probably, the MCP OAuth server's refresh tokens (that's in the full edition, which

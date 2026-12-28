@@ -289,8 +289,9 @@ the rule for each kind of workload).
   database), the dead man's switch, the per-node agents (Alloy, Loki's canary, node-exporter, Longhorn's own
   components, Trivy's node collector), the CNPG instances, and stateless operators and jobs that can run anywhere
   (cert-manager, external-dns, External Secrets, the CNPG and MariaDB operators, CoreDNS, Trivy's scans). Only
-  stateless, internal workloads tolerate it without needing to be at home. In this repo, the tolerations come from
-  `location_tolerations` in each stack; the self-deploying apps set their own.
+  stateless, internal workloads tolerate it without needing to be at home. In this repo, the taint is
+  `location_taint` in each stack, and restore tests tolerate it if they're given a zone; the self-deploying apps set
+  their own.
 - **A volume stays in the zone it was created in.** The default StorageClass makes one replica, in the zone of the node
   its first pod is scheduled to, and gives the PV node affinity for that zone. Moving a volume means cloning
   it (see [moving a volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).

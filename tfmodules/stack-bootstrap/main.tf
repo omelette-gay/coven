@@ -26,4 +26,9 @@ locals {
     "recurring-job.longhorn.io/source"                            = "enabled"
     "recurring-job.longhorn.io/${local.longhorn_backup_job_name}" = "enabled"
   }
+
+  # grimhilde's taint, tolerated by what can or must run there: per-node agents, stateless operators and databases (ADR
+  # 013). The testlab has no taints, but gets the same settings. Keep this the same as in ../stack-platform and
+  # coven/apps
+  location_taint = { key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }
 }

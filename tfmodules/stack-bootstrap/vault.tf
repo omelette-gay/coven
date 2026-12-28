@@ -13,3 +13,15 @@ module "vault" {
     kubernetes_manifest.redirect_https,
   ]
 }
+
+module "vault_restore_test" {
+  source = "../volume-restore-test"
+  count  = var.backup_bucket != null ? 1 : 0
+
+  claim_namespace = "vault"
+  claim_name      = "data-vault-0"
+  schedule        = "0 5 11 * *"
+  zone            = var.restore_test_zone
+
+  depends_on = [module.longhorn, module.vault]
+}

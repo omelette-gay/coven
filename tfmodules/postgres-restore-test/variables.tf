@@ -59,20 +59,9 @@ variable "storage_size" {
 }
 
 variable "zone" {
-  description = "Zone (topology.kubernetes.io/zone) to run the test in, or null for any"
+  description = "Zone (topology.kubernetes.io/zone) to run the test in, or null for any untainted node"
   type        = string
   default     = null
-}
-
-variable "tolerations" {
-  description = "Tolerations for the test, so it can run on tainted nodes (see ADR 013). Empty for none"
-  type = list(object({
-    key      = string
-    operator = optional(string, "Equal")
-    value    = optional(string)
-    effect   = string
-  }))
-  default = []
 }
 
 variable "prometheus_url" {

@@ -50,7 +50,6 @@ module "wedding_restore_test" {
   schedule           = "0 1 * * 0"
   storage_size       = "8Gi"
   zone               = local.restore_test_zone
-  tolerations        = local.location_tolerations
   # The database was created on an image with these locales, which the catalog's images don't have
   postgresql_parameters = {
     lc_messages = "C.UTF-8"

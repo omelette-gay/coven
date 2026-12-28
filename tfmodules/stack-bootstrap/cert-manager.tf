@@ -1,7 +1,7 @@
 module "cert_manager" {
   source = "../cert-manager"
 
-  tolerations = var.location_tolerations
+  tolerations = [local.location_taint]
 
   acme_email         = "acme@${var.cluster_domain}"
   letsencrypt_server = var.letsencrypt_server

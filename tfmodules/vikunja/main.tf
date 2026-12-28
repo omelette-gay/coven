@@ -117,7 +117,7 @@ module "db" {
   postgresql_major = local.postgresql_major
   instances        = var.postgresql_instances
   preferred_zone   = var.postgresql_preferred_zone
-  tolerations      = var.tolerations
+  tolerations      = var.postgresql_tolerations
   memory_request   = "176Mi"
   storage_size     = var.postgresql_storage_size
 
@@ -145,9 +145,8 @@ module "object_store" {
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
 
   restore_test = var.longhorn_recurring_job_name == null ? null : {
-    schedule    = "0 5 1 * *"
-    zone        = var.restore_test_zone
-    tolerations = var.tolerations
+    schedule = "0 5 1 * *"
+    zone     = var.restore_test_zone
   }
 }
 

@@ -133,7 +133,7 @@ module "db" {
   backup_schedule                 = "0 30 10,22 * * *"
   restore_test_credentials_secret = one(module.backup_gcp_credentials[*].restore_test_secret_name)
   restore_test_schedule           = "0 1 * * 3"
-  restore_test_zone               = var.postgresql_restore_test_zone
+  restore_test_zone               = var.restore_test_zone
 }
 
 # Browsers upload and download attachments directly with presigned URLs, so the bucket is served on its own public host.
@@ -148,6 +148,11 @@ module "object_store" {
   storage_size                = var.files_storage_size
   memory_request              = "96Mi"
   longhorn_recurring_job_name = var.longhorn_recurring_job_name
+
+  restore_test = var.longhorn_recurring_job_name == null ? null : {
+    schedule = "0 5 3 * *"
+    zone     = var.restore_test_zone
+  }
 
   public_api = {
     host                 = var.files_host

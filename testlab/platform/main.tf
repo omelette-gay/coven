@@ -118,8 +118,6 @@ module "platform" {
   glitchtip_postgresql_instances = 1
   postgresql_preferred_zone      = "testlab"
 
-  # The testlab has no taints, but tolerates coven's so that it runs the same settings (ADR 013)
-  location_tolerations   = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
   glitchtip_sender_email = "glitchtip@testlab.omelette.gay"
 
   cluster_domain     = local.cluster_domain

@@ -33,21 +33,15 @@ variable "longhorn_recurring_job_name" {
 }
 
 variable "restore_test" {
-  description = "When and where to test restoring the volume's backups (see the volume-restore-test module), or null not to. Needs a longhorn_recurring_job_name"
+  description = "When and where to test restoring the volume's backups (see the volume-restore-test module), which every store with a longhorn_recurring_job_name needs"
   type = object({
     schedule = string
     zone     = optional(string)
-    tolerations = optional(list(object({
-      key      = string
-      operator = optional(string, "Equal")
-      value    = optional(string)
-      effect   = string
-    })), [])
   })
   default = null
   validation {
-    condition     = var.restore_test == null || var.longhorn_recurring_job_name != null
-    error_message = "restore_test needs a longhorn_recurring_job_name, as there are no backups without one."
+    condition     = (var.restore_test == null) == (var.longhorn_recurring_job_name == null)
+    error_message = "restore_test and longhorn_recurring_job_name must be set together, so that every backup is tested."
   }
 }
 

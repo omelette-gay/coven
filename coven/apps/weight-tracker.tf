@@ -66,3 +66,22 @@ import {
   to = google_service_account.weight_tracker_writer
   id = "projects/chriss-weight-tracker/serviceAccounts/weight-tracker-writer@chriss-weight-tracker.iam.gserviceaccount.com"
 }
+
+# The app's chart makes and labels the volumes, so these have to match the chart's names
+module "weight_tracker_chris_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.weight_tracker_namespace.name
+  claim_name      = "chriss-weight-tracker-db"
+  schedule        = "0 5 27 * *"
+  zone            = local.restore_test_zone
+}
+
+module "weight_tracker_meg_restore_test" {
+  source = "../../tfmodules/volume-restore-test"
+
+  claim_namespace = module.weight_tracker_namespace.name
+  claim_name      = "megs-weight-tracker-chriss-weight-tracker-db"
+  schedule        = "0 5 28 * *"
+  zone            = local.restore_test_zone
+}
