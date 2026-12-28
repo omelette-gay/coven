@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check the newest k3s datastore backup could be restored every day
+
+[Timer]
+OnCalendar={{ k3s_backup_verify_schedule }}
+RandomizedDelaySec={{ k3s_backup_randomized_delay }}
+# run straight away after boot if a check was missed while the host was down
+Persistent=true
+
+[Install]
+WantedBy=timers.target

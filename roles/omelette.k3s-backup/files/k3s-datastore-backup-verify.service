@@ -1,0 +1,17 @@
+[Unit]
+Description=Check the newest k3s datastore backup could be restored
+# if a backup is running, wait for it and check that one. After a reboot, wait for k3s, as this compares against the live
+# cluster. These only affect ordering, so this can never start or stop either of them.
+After=network-online.target k3s-datastore-backup.service k3s.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/k3s-datastore-backup-verify
+# kubectl keeps its cache in the home directory
+Environment=HOME=/root
+TimeoutStartSec=30min
+# stay out of the way of k3s and workloads
+Nice=10
+IOSchedulingClass=idle
+PrivateTmp=true

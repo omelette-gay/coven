@@ -93,6 +93,7 @@
   loop:
     - k3s-datastore-backup.service
     - k3s-datastore-backup-metrics.service
+    - k3s-datastore-backup-verify.service
   register: k3s_backup_install_units
 
 - name: Install backup systemd timer
@@ -104,17 +105,34 @@
     mode: '0644'
   register: k3s_backup_install_timer
 
+- name: Install backup verification systemd timer
+  ansible.builtin.template:
+    src: k3s-datastore-backup-verify.timer.j2
+    dest: /etc/systemd/system/k3s-datastore-backup-verify.timer
+    owner: root
+    group: root
+    mode: '0644'
+  register: k3s_backup_install_verify_timer
+
 - name: Enable restoring backup metrics on boot
   ansible.builtin.systemd_service:
     name: k3s-datastore-backup-metrics.service
     enabled: true
-    daemon_reload: "{{ k3s_backup_install_units.changed or k3s_backup_install_timer.changed }}"
+    daemon_reload: >-
+      {{ k3s_backup_install_units.changed or k3s_backup_install_timer.changed
+      or k3s_backup_install_verify_timer.changed }}
 
 # restart it if the schedule changed, so the new schedule definitely takes effect
 - name: Enable backup timer
   ansible.builtin.systemd_service:
     name: k3s-datastore-backup.timer
     state: "{{ 'restarted' if k3s_backup_install_timer.changed else 'started' }}"
+    enabled: true
+
+- name: Enable backup verification timer
+  ansible.builtin.systemd_service:
+    name: k3s-datastore-backup-verify.timer
+    state: "{{ 'restarted' if k3s_backup_install_verify_timer.changed else 'started' }}"
     enabled: true
 
 - name: Check whether a backup has ever succeeded on this host
@@ -133,4 +151,19 @@
     no_block: true
   when:
     - not k3s_backup_metrics_stat.stat.exists
+    - k3s_backup_db_stat.stat.exists
+
+- name: Check whether a backup has ever been verified on this host
+  ansible.builtin.stat:
+    path: /var/lib/k3s-backup/k3s-datastore-backup-verify.prom
+  register: k3s_backup_verify_metrics_stat
+
+# this waits for the first backup if that was only just started
+- name: Verify the newest backup for the first time
+  ansible.builtin.systemd_service:
+    name: k3s-datastore-backup-verify.service
+    state: started
+    no_block: true
+  when:
+    - not k3s_backup_verify_metrics_stat.stat.exists
     - k3s_backup_db_stat.stat.exists
