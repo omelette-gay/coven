@@ -103,7 +103,8 @@ curl -s http://localhost:9093/api/v2/alerts | jq '.[] | {alert: .labels.alertnam
 
 Find the rule's expression. Our own rules are in `additionalPrometheusRulesMap` in
 [tfmodules/kube-prometheus-stack/values/alerts/](../tfmodules/kube-prometheus-stack/values/alerts/) (one file per group);
-upstream rules can be found from the cluster:
+rules on logs are in [tfmodules/logging/values/rules/](../tfmodules/logging/values/rules/), and their expressions are
+LogQL, so run them in Loki rather than Prometheus; upstream rules can be found from the cluster:
 
 ```shell
 kubectl get prometheusrules -A
@@ -820,6 +821,40 @@ kubectl logs -n monitoring loki-0 --previous --tail=100
 ```
 
 A Loki that starts but can't reach its store fails differently: see the next section.
+
+### `K3sAdminCertificateUsed`
+
+Someone or something used the cluster as `system:admin`, the k3s admin client certificate in
+`/etc/rancher/k3s/k3s.yaml` on strix. It's cluster-admin that doesn't go through Vault or Keycloak.
+
+**If you're on break-glass** (`./bootstrap-auth.sh`, or `./terraform.sh` after it), this is expected. Run
+`./login.sh --coven` when you're done, which replaces the certificate in your kubeconfig. The alert clears 15 minutes
+after the certificate was last used.
+
+**If nobody is**, find out where it's being used from, and what it did:
+
+```logql
+{job="kubernetes-audit"} |= "system:admin"
+  | json username="user.username", first_ip="sourceIPs[0]", second_ip="sourceIPs[1]", user_agent="userAgent", verb="verb", request_uri="requestURI"
+  | username="system:admin"
+  | line_format "{{.first_ip}} {{.second_ip}} {{.user_agent}} {{.verb}} {{.request_uri}}"
+```
+
+| Source addresses | Client | What it is |
+|---|---|---|
+| `127.0.0.1` only | `kubectl/v<version>+k3s1` | k3s's own `kubectl` on strix. Ansible's k3s role runs it whenever hosts are configured, `k3s-datastore-backup-verify` runs it daily, and it's what `sudo k3s kubectl` uses. The alert ignores these |
+| A public address | `kubectl`, `Helm`, Terraform and so on | `bootstrap-auth.sh` on someone's own machine. Ask them whether it was them, and whether the address is theirs. Home addresses are usually IPv6, where only the first four groups stay the same |
+| `127.0.0.1`, then a second address | Anything | Requests through a proxy, such as `kubectl proxy`. The second address is where they came from |
+| Anything else, or an address nobody recognises | Anything | The certificate has been copied somewhere it shouldn't be. Tell a human straight away |
+
+Our other logs can't confirm whose address it is: Vault's audit log and Keycloak's logins aren't in Loki, and Traefik's
+access logs only have IPv4 addresses, as our sites aren't served over IPv6.
+
+The addresses are a strong clue, not proof: they include any `X-Forwarded-For` header, which the client can set. This
+repository is public, so don't write real addresses in an incident or an issue.
+
+The alert can't fire while Loki is down, which may be just when break-glass is needed, and it misses requests whose logs
+reach Loki more than 15 minutes late. The query above still finds those.
 
 ### RustFS and Loki storage alerts
 

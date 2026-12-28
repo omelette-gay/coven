@@ -21,7 +21,6 @@ loki:
     type: s3
     bucketNames:
       chunks: loki-chunks
-      ruler: loki-ruler
       admin: loki-admin
     s3:
       endpoint: ${object_store_endpoint}
@@ -47,6 +46,26 @@ loki:
     retention_delete_delay: 2h
     retention_delete_worker_count: 100
     delete_request_store: s3
+
+  # Alert rules come from values/rules/, through the sidecar below. The chart's ruler.directories doesn't work in
+  # single-binary mode: it mounts a ConfigMap it only creates in distributed mode
+  rulerConfig:
+    storage:
+      type: local
+      local:
+        directory: /rules
+    alertmanager_url: http://kube-prometheus-kube-prome-alertmanager:9093
+    # Prometheus gives its alerts a family, which Alertmanager's severity ladder matches on (see alert_relabelling in
+    # the kube-prometheus-stack module)
+    alert_relabel_configs:
+      - source_labels: [alertname]
+        target_label: family
+
+# Loki looks for rules in a folder per tenant, and calls its only tenant "fake" when auth_enabled is false
+sidecar:
+  rules:
+    folder: /rules/fake
+    resource: configmap
 
 chunksCache:
   allocatedMemory: ${chunks_cache_memory}

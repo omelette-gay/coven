@@ -20,7 +20,7 @@ module "object_store" {
   name         = "loki"
   namespace    = var.namespace
   storage_size = var.storage_size
-  buckets      = ["loki-chunks", "loki-ruler", "loki-admin"]
+  buckets      = ["loki-chunks", "loki-admin"]
 
   memory_request       = var.object_store_memory_request
   cpu_request          = "200m"
@@ -82,6 +82,21 @@ resource "helm_release" "loki" {
     }),
     yamlencode(local.loki_placement),
   ]
+}
+
+# Our LogQL alert rules, one file per group in values/rules/. Loki's sidecar picks them up, so they need no restart
+resource "kubernetes_config_map_v1" "loki_alert_rules" {
+  metadata {
+    name      = "loki-alert-rules"
+    namespace = var.namespace
+    labels = {
+      loki_rule = "1"
+    }
+  }
+
+  data = {
+    for file in fileset("${path.module}/values/rules", "*.yaml") : file => file("${path.module}/values/rules/${file}")
+  }
 }
 
 # Adds Loki to Grafana, through Grafana's sidecar

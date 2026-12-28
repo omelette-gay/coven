@@ -15,6 +15,12 @@ The API server's audit log (`/var/log/kubernetes/audit/audit.log` on the control
 "Kubernetes API audit" dashboard (`dashboards/kubernetes-audit.json`, provisioned the same way as the web traffic one)
 shows changes by user and denied requests.
 
+Alerts on logs are LogQL rules in [values/rules/](./values/rules/), one file per rule group. Loki's ruler evaluates them
+and sends them to the same Alertmanager as Prometheus's. To add one, add a file: Loki's sidecar picks it up from a
+ConfigMap without a restart. Prometheus's alert relabelling doesn't apply to them, so they have no `location`, `part_of`
+or `chain` labels. Alerts about Loki itself are Prometheus rules, in
+[kube-prometheus-stack](../kube-prometheus-stack/).
+
 Logs are kept for 12 weeks. Loki's volume isn't backed up, as losing logs is acceptable.
 
 Alloy skips Trivy's scan pods: their output is the scan report as compressed base64, which ends up in a

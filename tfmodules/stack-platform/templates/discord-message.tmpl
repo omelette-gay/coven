@@ -1,4 +1,4 @@
-{{- $ids := stringSlice "namespace" "release" "location" "node" "instance" "pod" "job" "service" "persistentvolumeclaim" "volume" "container" -}}
+{{- $ids := stringSlice "namespace" "release" "location" "node" "instance" "pod" "job" "service" "persistentvolumeclaim" "volume" "container" "first_ip" "second_ip" "user_agent" -}}
 {{- if .Alerts.Firing -}}
 {{- with .CommonAnnotations.summary }}**{{ . }}**
 {{ end -}}
