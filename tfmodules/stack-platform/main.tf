@@ -53,4 +53,9 @@ locals {
     kv_mountpoint           = vault_mount.secret.path
     kubernetes_auth_backend = vault_auth_backend.kubernetes.path
   }
+
+  # grimhilde's taint, tolerated by what can or must run there: per-node agents, stateless operators and databases (ADR
+  # 013). The testlab has no taints, but gets the same settings. Keep this the same as in ../stack-bootstrap and
+  # coven/apps
+  location_taint = { key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }
 }

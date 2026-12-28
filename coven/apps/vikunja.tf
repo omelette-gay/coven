@@ -16,5 +16,5 @@ module "vikunja" {
   backup_bucket               = local.backup_bucket
   postgresql_preferred_zone   = local.postgresql_preferred_zone
   restore_test_zone           = local.restore_test_zone
-  postgresql_tolerations      = local.location_tolerations
+  postgresql_tolerations      = [local.location_taint]
 }

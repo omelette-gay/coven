@@ -1,7 +1,7 @@
 module "longhorn" {
   source = "../longhorn"
 
-  tolerations = var.location_tolerations
+  tolerations = [local.location_taint]
 
   backup_bucket = var.backup_bucket
 

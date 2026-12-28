@@ -108,9 +108,5 @@ module "bootstrap" {
   # Backups are test restored on grimhilde, to keep the load off strix (ADR 013)
   restore_test_zone = "gs"
 
-  # grimhilde's taint, which keeps everything that doesn't need the home network on strix (ADR 013). Keep this the
-  # same as in ../platform/main.tf and ../apps/main.tf
-  location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
-
   keycloak_bootstrap_admin_password = var.keycloak_bootstrap_admin_password
 }

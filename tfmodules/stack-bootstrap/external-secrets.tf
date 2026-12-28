@@ -3,7 +3,7 @@
 module "external_secrets" {
   source = "../external-secrets"
 
-  tolerations = var.location_tolerations
+  tolerations = [local.location_taint]
 
   depends_on = [helm_release.prometheus_operator_crds]
 }

@@ -2,7 +2,7 @@
 module "external_dns" {
   source = "../external-dns"
 
-  tolerations = var.location_tolerations
+  tolerations = [local.location_taint]
   count       = var.dns_zone != null ? 1 : 0
 
   txt_owner_id = var.cluster_domain

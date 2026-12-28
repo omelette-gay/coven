@@ -71,9 +71,6 @@ module "bootstrap" {
   grafana_postgresql_instances      = 1
   postgresql_preferred_zone         = "testlab"
 
-  # The testlab has no taints, but tolerates coven's so that it runs the same settings (ADR 013)
-  location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
-
   # Certificates come from Vault's CA, which Grafana and the blackbox exporter don't trust
   insecure_tls                          = true
   longhorn_over_provisioning_percentage = 400

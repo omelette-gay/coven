@@ -143,8 +143,6 @@ module "platform" {
   # Backups are test restored on grimhilde, to keep the load off strix (ADR 013)
   restore_test_zone = "gs"
 
-  # grimhilde's taint (ADR 013). Keep this the same as in ../bootstrap/main.tf
-  location_tolerations   = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
   glitchtip_sender_email = "glitchtip@coven.omelette.gay"
 
   # 2 rotates the Keycloak client secret and gives its Secret the standard keys (see tfmodules/keycloak-client)
