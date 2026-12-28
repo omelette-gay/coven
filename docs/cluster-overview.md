@@ -448,6 +448,10 @@ the changed resource addresses and actions are posted, and the job fails: look a
 (`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
 with no cloud credentials posts the comment and the job summary, treating the plan as untrusted text.
 
+After the scan, the plan is trimmed to make it quicker to review: the changed resources are listed first, and the
+`metadata` of each updated `helm_release` is hidden, as Terraform prints all of the release's old notes and values
+there on any update. Run the plan locally to see it untrimmed.
+
 ### Checking the gate
 
 The rulesets and environments are repository settings, not code, so if one is changed the gate quietly goes. Check
