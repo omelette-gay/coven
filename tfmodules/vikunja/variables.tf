@@ -58,7 +58,7 @@ variable "restore_test_zone" {
   default     = null
 }
 
-variable "postgresql_tolerations" {
+variable "tolerations" {
   description = "Tolerations for the database's instances and the attachments' restore test (see the postgres-cluster and volume-restore-test modules). Empty for none"
   type = list(object({
     key      = string
