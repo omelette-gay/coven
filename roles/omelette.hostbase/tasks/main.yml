@@ -24,3 +24,15 @@
   loop:
     - { name: fs.inotify.max_user_instances, value: "8192" }
     - { name: fs.inotify.max_user_watches,   value: "524288" }
+
+# k3s and our own scripts are in /usr/local/bin, which Rocky 9 leaves out. It goes last so that nothing in it can
+# shadow a system command.
+- name: let sudo find commands in /usr/local/bin
+  ansible.builtin.copy:
+    content: |
+      Defaults secure_path = /sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin
+    dest: /etc/sudoers.d/secure-path
+    owner: root
+    group: root
+    mode: '0440'
+    validate: visudo -cf %s
