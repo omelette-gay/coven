@@ -450,15 +450,16 @@ For why we take snapshots rather than replicating continuously, and what does an
 
 ### Checking a backup can be restored
 
-`k3s-datastore-backup-verify` checks the newest snapshot without touching the live datastore. Run it on strix whenever
-you want confidence in the backups, and after anything changes how they're taken:
+`k3s-datastore-backup-verify` checks the newest snapshot without touching the live datastore. The
+`k3s-datastore-backup-verify` systemd timer runs it every day, and `K3sDatastoreBackupVerifyOverdue` fires if it hasn't
+passed for 3 days. Also run it on strix after anything changes how backups are taken:
 
 ```shell
 sudo k3s-datastore-backup-verify
 ```
 
 It downloads the newest snapshot to the temporary directory, and verifies it.
-It prints `PASS` or `FAIL` for each check and exits non-zero if any fail.
+It prints `PASS` or `FAIL` for each check and exits non-zero if any fail. It doesn't start k3s from the snapshot.
 
 ### Automatic restore when the datastore is missing
 

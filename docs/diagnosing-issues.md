@@ -240,6 +240,7 @@ sudo pending-security-fixes             # the security advisories waiting for th
 dnf history | head                      # recent automatic updates
 systemctl list-timers k3s-datastore-backup.timer  # strix only - when the k3s datastore was last/next backed up
 journalctl -u k3s-datastore-backup      # strix only - output of the k3s datastore backups
+journalctl -u k3s-datastore-backup-verify  # strix only - output of the daily check of the newest one
 ```
 
 From strix, you can check the tunnel to the home network with `ping 192.168.178.36` (grimhilde) and
@@ -518,6 +519,26 @@ Common causes:
 Running `sudo systemctl start k3s-datastore-backup` takes a backup straight away (it's safe to run at any time, but
 confirm with a human first as with any change). To check that the newest backup could be restored, without touching
 the live datastore, run `sudo k3s-datastore-backup-verify`.
+
+### `K3sDatastoreBackupVerifyOverdue`
+
+Every day, the `k3s-datastore-backup-verify` systemd timer on strix downloads the newest datastore snapshot and checks it
+could be restored (see [backups and recovery](./backups-and-recovery.md#checking-a-backup-can-be-restored)). This fires
+when it hasn't passed for 3 days, or a day after it was set up if it never has. The cluster isn't affected, but we may
+not be able to rebuild strix from the backup.
+
+On strix, `journalctl -u k3s-datastore-backup-verify` has the output, with a `FAIL` line for each check that failed:
+
+- **The snapshot is too old, or there are none:** backups have stopped. See
+  [`K3sDatastoreBackupStale`](#k3sdatastorebackupstale--k3sdatastorebackupmissing), which also covers authentication
+  errors and "not enough free space".
+- **No bootstrap data:** k3s's CAs and encryption keys aren't in the snapshot under the current server token, so its
+  secrets couldn't be decrypted. Check whether the token has changed.
+- **Secrets that aren't encrypted:** they were last written before encryption was turned on, or it's been turned off. The
+  output names them. Rewriting a secret encrypts it.
+
+Once it's fixed, `sudo systemctl start k3s-datastore-backup-verify` runs it again (confirm with a human first), and
+passing clears the alert.
 
 ### Leader-election controllers restarting on both nodes, `Slow SQL` in the k3s logs
 

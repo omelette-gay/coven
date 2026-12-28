@@ -9,3 +9,7 @@ k3s_backup_interval_hours: 6
 
 # spread the backup start time so it doesn't line up with other scheduled jobs
 k3s_backup_randomized_delay: 30min
+
+# when to check that the newest snapshot could be restored, as a systemd calendar expression. The
+# K3sDatastoreBackupVerifyOverdue alert expects this to be daily.
+k3s_backup_verify_schedule: "*-*-* 04:00:00"

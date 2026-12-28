@@ -61,3 +61,39 @@ check_integrity() {
     return 1
   fi
 }
+
+# Snapshots are written to the same filesystem as the live datastore, so make sure there's plenty of room first. Filling
+# the disk would hurt k3s far more than a missed backup or check would. A snapshot can be as big as the database plus its
+# WAL, and there needs to be space for both the snapshot and its compressed copy.
+check_free_space() {
+  local dir=$1 db_bytes wal_bytes needed_bytes free_bytes
+  db_bytes=$(stat -c %s "$K3S_BACKUP_DB_PATH")
+  wal_bytes=$(stat -c %s "$K3S_BACKUP_DB_PATH-wal" 2>/dev/null || echo 0)
+  needed_bytes=$(( (db_bytes + wal_bytes) * 2 ))
+  free_bytes=$(df --output=avail -B1 "$dir" | tail -n 1)
+  if [ "$free_bytes" -lt "$needed_bytes" ]; then
+    echo "not enough free space in $K3S_BACKUP_TMP_DIR: need $needed_bytes bytes, have $free_bytes" >&2
+    return 1
+  fi
+}
+
+# writes the metrics on stdin to a file with the given name for node-exporter's textfile collector.
+#
+# /run is a tmpfs, so they're written to the state directory first and then copied into the textfile directory. The
+# k3s-datastore-backup-metrics service copies them back into /run after a reboot, so the last success times survive
+# reboots rather than the metrics disappearing.
+publish_metrics() {
+  local name=$1 metric_tmp
+  local state_dir=${K3S_BACKUP_STATE_DIR:-/var/lib/k3s-backup}
+  local metric_dir=${K3S_BACKUP_METRIC_DIR:-/run/node-exporter}
+
+  mkdir -p "$state_dir" "$metric_dir"
+  metric_tmp=$(mktemp "$state_dir/$name.XXXXXX")
+  cat >"$metric_tmp"
+  chmod 644 "$metric_tmp"
+  mv "$metric_tmp" "$state_dir/$name"
+
+  # node-exporter only reads *.prom, so the temporary name keeps it from reading a half-written file
+  cp "$state_dir/$name" "$metric_dir/$name.tmp"
+  mv "$metric_dir/$name.tmp" "$metric_dir/$name"
+}

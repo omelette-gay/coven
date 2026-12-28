@@ -10,10 +10,6 @@ set -euo pipefail
 # shellcheck source=common.sh
 . /usr/local/lib/k3s-backup/common.sh
 
-STATE_DIR=${K3S_BACKUP_STATE_DIR:-/var/lib/k3s-backup}
-METRIC_DIR=${K3S_BACKUP_METRIC_DIR:-/run/node-exporter}
-METRIC_NAME=k3s-datastore-backup.prom
-
 if [ ! -f "$K3S_BACKUP_DB_PATH" ]; then
   echo "datastore $K3S_BACKUP_DB_PATH doesn't exist" >&2
   exit 1
@@ -22,17 +18,7 @@ fi
 work_dir=$(mktemp -d "$K3S_BACKUP_TMP_DIR/k3s-backup.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT
 
-# The snapshot is written to the same filesystem as the live datastore, so make sure there's plenty of room first.
-# Filling the disk would hurt k3s far more than a missed backup would. The snapshot can be as big as the database plus
-# its WAL, and it needs space for both the snapshot and its compressed copy.
-db_bytes=$(stat -c %s "$K3S_BACKUP_DB_PATH")
-wal_bytes=$(stat -c %s "$K3S_BACKUP_DB_PATH-wal" 2>/dev/null || echo 0)
-needed_bytes=$(( (db_bytes + wal_bytes) * 2 ))
-free_bytes=$(df --output=avail -B1 "$work_dir" | tail -n 1)
-if [ "$free_bytes" -lt "$needed_bytes" ]; then
-  echo "not enough free space in $K3S_BACKUP_TMP_DIR: need $needed_bytes bytes, have $free_bytes" >&2
-  exit 1
-fi
+check_free_space "$work_dir"
 
 timestamp=$(date -u +%Y%m%dT%H%M%SZ)
 snapshot=$work_dir/state-$timestamp.db
@@ -66,12 +52,7 @@ rclone copyto "$snapshot.gz" "$K3S_BACKUP_REMOTE/$(basename "$snapshot.gz")"
 size_bytes=$(stat -c %s "$snapshot.gz")
 echo "uploaded $(basename "$snapshot.gz") ($size_bytes bytes) to $K3S_BACKUP_REMOTE"
 
-# /run is a tmpfs, so the metrics are written to $STATE_DIR first and then copied into the textfile directory. The
-# k3s-datastore-backup-metrics service copies them back into /run after a reboot, so the last success time survives
-# reboots rather than the metric disappearing.
-mkdir -p "$STATE_DIR" "$METRIC_DIR"
-metric_tmp=$(mktemp "$STATE_DIR/$METRIC_NAME.XXXXXX")
-cat >"$metric_tmp" <<EOF
+publish_metrics k3s-datastore-backup.prom <<EOF
 # HELP k3s_datastore_backup_last_success_timestamp_seconds Unix time of the last successful k3s datastore backup.
 # TYPE k3s_datastore_backup_last_success_timestamp_seconds gauge
 k3s_datastore_backup_last_success_timestamp_seconds $(date +%s)
@@ -82,9 +63,3 @@ k3s_datastore_backup_size_bytes $size_bytes
 # TYPE k3s_datastore_backup_interval_seconds gauge
 k3s_datastore_backup_interval_seconds $K3S_BACKUP_INTERVAL_SECONDS
 EOF
-chmod 644 "$metric_tmp"
-mv "$metric_tmp" "$STATE_DIR/$METRIC_NAME"
-
-# node-exporter only reads *.prom, so the temporary name keeps it from reading a half-written file
-cp "$STATE_DIR/$METRIC_NAME" "$METRIC_DIR/$METRIC_NAME.tmp"
-mv "$METRIC_DIR/$METRIC_NAME.tmp" "$METRIC_DIR/$METRIC_NAME"

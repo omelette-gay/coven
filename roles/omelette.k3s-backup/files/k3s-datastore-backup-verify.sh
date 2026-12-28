@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Non-destructive check that the newest k3s datastore snapshot in GCS could be restored. Run as root on the controller.
+# If every check passes, it records when for node-exporter's textfile collector.
 #
 # This never opens the live datastore. It downloads the snapshot into a temporary directory, and compares it against
 # the running cluster through the Kubernetes API instead.
@@ -10,7 +11,7 @@ set -euo pipefail
 . /usr/local/lib/k3s-backup/common.sh
 
 TOKEN_FILE=${K3S_TOKEN_FILE:-/var/lib/rancher/k3s/server/token}
-KUBECTL=${KUBECTL:-k3s kubectl}
+KUBECTL=${KUBECTL:-/usr/local/bin/k3s kubectl}
 
 failures=0
 pass() { echo "PASS: $*"; }
@@ -18,6 +19,7 @@ fail() { echo "FAIL: $*"; failures=$((failures + 1)); }
 
 work_dir=$(mktemp -d "$K3S_BACKUP_TMP_DIR/k3s-verify.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT
+check_free_space "$work_dir"
 
 # 1. download and decompress the newest snapshot
 latest=$(latest_snapshot)
@@ -109,6 +111,11 @@ fi
 echo
 if [ "$failures" -eq 0 ]; then
   echo "all checks passed"
+  publish_metrics k3s-datastore-backup-verify.prom <<EOF
+# HELP k3s_datastore_backup_verify_last_success_timestamp_seconds Unix time the newest k3s datastore backup last passed every check.
+# TYPE k3s_datastore_backup_verify_last_success_timestamp_seconds gauge
+k3s_datastore_backup_verify_last_success_timestamp_seconds $(date +%s)
+EOF
 else
   echo "$failures check(s) failed"
   exit 1

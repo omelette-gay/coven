@@ -32,3 +32,20 @@ groups:
             `systemctl status k3s-datastore-backup` and `journalctl -u k3s-datastore-backup` on the controller.
         labels:
           severity: warning
+
+      # The check runs daily, so this fires after 3 days without a success, or after a day if there has never been one
+      - alert: K3sDatastoreBackupVerifyOverdue
+        expr: |
+          time() - k3s_datastore_backup_verify_last_success_timestamp_seconds > 2 * 86400
+          or
+          absent(k3s_datastore_backup_verify_last_success_timestamp_seconds)
+        for: 1d
+        annotations:
+          dashboard_url: https://${grafana_host}/d/8498173060965e3cddc99c10671de88b6801acfd
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#k3sdatastorebackupverifyoverdue
+          summary: k3s datastore backup hasn't passed its checks recently
+          description: >-
+            The daily check that the newest k3s datastore backup could be restored hasn't passed in the last 3 days, or
+            ever. Check `journalctl -u k3s-datastore-backup-verify` on the controller.
+        labels:
+          severity: warning
