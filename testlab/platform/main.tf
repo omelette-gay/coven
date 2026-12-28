@@ -136,6 +136,8 @@ module "platform" {
   # 2 after the migration rehearsal left Keycloak with different client secrets to Vault and Grafana: the first apply
   # wrote some of them and then failed (see the Keycloak certificate check in tfmodules/stack-platform/vault.tf), and
   # the second wrote new ones to only the other side
-  vault_keycloak_secret_revision   = 2
+  # Vault's is 3 because changing its login config in the move to testlab.omelette.gay gave Vault a new secret, but not
+  # Keycloak, before the secret was stored in Vault's KV store
+  vault_keycloak_secret_revision   = 3
   grafana_keycloak_secret_revision = 2
 }

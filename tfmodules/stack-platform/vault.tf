@@ -164,9 +164,27 @@ resource "vault_jwt_auth_backend_role" "coven_ci" {
 }
 
 # People log in to Vault through Keycloak, and those with the vault-admin role (the admins group) get the admin policy
+#
+# The client secret is generated when vault_keycloak_secret_revision changes, and kept in Vault's KV store. The Vault
+# provider sends it again whenever anything in the login's config changes, whatever its revision, while the Keycloak
+# provider only sends it when the revision changes. So both have to be given the stored secret, not a newly generated one.
 ephemeral "random_password" "vault_client_secret" {
   length  = 64
   special = false
+}
+
+resource "vault_kv_secret_v2" "vault_keycloak_client" {
+  mount = local.vault.kv_mountpoint
+  name  = "gitops/vault-keycloak-client"
+
+  data_json_wo         = jsonencode({ client_secret = ephemeral.random_password.vault_client_secret.result })
+  data_json_wo_version = var.vault_keycloak_secret_revision
+}
+
+ephemeral "vault_kv_secret_v2" "vault_keycloak_client" {
+  mount    = vault_kv_secret_v2.vault_keycloak_client.mount
+  name     = vault_kv_secret_v2.vault_keycloak_client.name
+  mount_id = vault_kv_secret_v2.vault_keycloak_client.id # not known until it's written, so the first plan doesn't read it
 }
 
 resource "keycloak_openid_client" "vault" {
@@ -182,8 +200,7 @@ resource "keycloak_openid_client" "vault" {
     "http://localhost:8250/oidc/callback", # for CLI login
   ]
 
-  # also written to Vault below, together, when vault_keycloak_secret_revision changes
-  client_secret_wo         = ephemeral.random_password.vault_client_secret.result
+  client_secret_wo         = ephemeral.vault_kv_secret_v2.vault_keycloak_client.data["client_secret"]
   client_secret_wo_version = tostring(var.vault_keycloak_secret_revision)
 }
 
@@ -246,7 +263,7 @@ resource "vault_jwt_auth_backend" "keycloak" {
   oidc_discovery_ca_pem = var.insecure_tls ? vault_pki_secret_backend_root_cert.cluster.certificate : null
   oidc_client_id        = keycloak_openid_client.vault.client_id
 
-  oidc_client_secret_wo         = ephemeral.random_password.vault_client_secret.result
+  oidc_client_secret_wo         = ephemeral.vault_kv_secret_v2.vault_keycloak_client.data["client_secret"]
   oidc_client_secret_wo_version = var.vault_keycloak_secret_revision
 
   tune {

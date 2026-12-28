@@ -148,6 +148,9 @@ module "platform" {
   # 2 rotates the Keycloak client secret and gives its Secret the standard keys (see tfmodules/keycloak-client)
   glitchtip_keycloak_secret_revision = 2
 
+  # 2 replaces the client secret with one stored in Vault's KV store (see tfmodules/stack-platform/vault.tf)
+  vault_keycloak_secret_revision = 2
+
   cluster_domain     = local.cluster_domain
   kubernetes_api_url = "https://strix.xdc.omelette.gay:6443"
 
