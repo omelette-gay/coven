@@ -20,7 +20,7 @@ resource "kubernetes_network_policy_v1" "restored_volumes" {
 
   spec {
     pod_selector {
-      # Set by the volume-restore-test module's chart
+      # Set by the volume-restore-test module
       match_labels = { "app.kubernetes.io/name" = "volume-restore-check" }
     }
     policy_types = ["Ingress", "Egress"]

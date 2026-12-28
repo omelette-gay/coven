@@ -65,7 +65,7 @@ module "restore_test" {
   source = "../volume-restore-test"
   count  = var.restore_test != null ? 1 : 0
 
-  name            = "${var.name}-object-store"
+  name            = kubernetes_persistent_volume_claim_v1.data[0].metadata[0].name
   claim_namespace = var.namespace
   claim_name      = kubernetes_persistent_volume_claim_v1.data[0].metadata[0].name
   schedule        = var.restore_test.schedule

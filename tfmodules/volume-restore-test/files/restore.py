@@ -1,11 +1,7 @@
 """Restore a Longhorn volume's backup into a scratch volume, check it, and delete it (see this module's README).
 
-Finds the volume behind CLAIM (namespace/name) and its newest backup, or the one named in BACKUP. Then does what a real
-restore does: makes a volume from the backup, a PV for the volume and a claim for the PV, and runs a pod on it, from
-/scripts/pod.json, which has to succeed.
-
-Everything it makes is called SCRATCH_NAME, so each run can delete what an earlier one left, and it can't delete anything
-else. The claim and the pod also belong to the Job, so Kubernetes deletes them with it, and the volume with the claim.
+Restores the newest backup of the claim's volume, or the one named in BACKUP, then runs the pod in /scripts/pod.json on
+it, which has to succeed.
 """
 
 import json
@@ -14,6 +10,7 @@ import signal
 import ssl
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -25,9 +22,13 @@ RESTORE_TIMEOUT = 45 * 60
 CHECK_TIMEOUT = 10 * 60
 DELETE_TIMEOUT = 5 * 60
 
-NAMESPACE = os.environ["NAMESPACE"]
+with open(f"{SERVICE_ACCOUNT}/namespace") as namespace_file:
+    NAMESPACE = namespace_file.read()
+CLAIM_NAMESPACE = os.environ["CLAIM_NAMESPACE"]
+CLAIM_NAME = os.environ["CLAIM_NAME"]
 SCRATCH_NAME = os.environ["SCRATCH_NAME"]
-LONGHORN = f"/apis/longhorn.io/v1beta2/namespaces/{os.environ['LONGHORN_NAMESPACE']}"
+STORAGE_CLASS = "longhorn"
+LONGHORN = "/apis/longhorn.io/v1beta2/namespaces/longhorn-system"
 VOLUMES = f"{LONGHORN}/volumes"
 PVS = "/api/v1/persistentvolumes"
 CLAIMS = f"/api/v1/namespaces/{NAMESPACE}/persistentvolumeclaims"
@@ -57,42 +58,47 @@ def call(method, path, body=None):
         return json.load(response)
 
 
-def get_if_exists(path):
-    try:
-        return call("GET", path)
-    except urllib.error.HTTPError as error:
-        if error.code == 404:
-            return None
-        raise
+def fail(reason):
+    # Now, rather than when Python exits, as cleaning up could fail first
+    print(reason)
+    sys.exit(1)
 
 
 def wait_for(what, timeout, check):
     deadline = time.monotonic() + timeout
-    while not (result := check()):
-        if time.monotonic() > deadline:
-            sys.exit(f"Gave up waiting for {what} after {timeout}s")
+    while time.monotonic() < deadline:
+        try:
+            if result := check():
+                return result
+        except OSError as error:
+            # The WireGuard tunnel to the API drops now and then
+            if isinstance(error, urllib.error.HTTPError) and error.code < 500:
+                raise
+            print(f"Trying again after: {error}")
         time.sleep(3)
-    return result
+    fail(f"Gave up waiting for {what} after {timeout}s")
+
+
+def deleted(path):
+    try:
+        call("DELETE", path)
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return True
+        raise
+    return False
 
 
 def clean_up():
+    print(f"Deleting any {SCRATCH_NAME} pod, claim, PV and volume")
     # In this order, as each is in use by the one before it
     for collection in (PODS, CLAIMS, PVS, VOLUMES):
         path = f"{collection}/{SCRATCH_NAME}"
-        if get_if_exists(path) is None:
-            continue
-        print(f"Deleting {path}")
-        try:
-            call("DELETE", path)
-        except urllib.error.HTTPError as error:
-            if error.code != 404:
-                raise
-        wait_for(f"{path} to be deleted", DELETE_TIMEOUT, lambda: get_if_exists(path) is None)
+        wait_for(f"{path} to be deleted", DELETE_TIMEOUT, lambda: deleted(path))
 
 
 def find_backup():
-    namespace, claim_name = os.environ["CLAIM"].split("/")
-    claim = call("GET", f"/api/v1/namespaces/{namespace}/persistentvolumeclaims/{claim_name}")
+    claim = call("GET", f"/api/v1/namespaces/{CLAIM_NAMESPACE}/persistentvolumeclaims/{CLAIM_NAME}")
     pv = call("GET", f"{PVS}/{claim['spec']['volumeName']}")
     volume = pv["spec"]["csi"]["volumeHandle"]
 
@@ -104,7 +110,8 @@ def find_backup():
         and os.environ.get("BACKUP") in (None, "", backup["metadata"]["name"])
     ]
     if not backups:
-        sys.exit(f"{os.environ['CLAIM']}'s volume, {volume}, has no {os.environ.get('BACKUP') or 'finished'} backup")
+        wanted = os.environ.get("BACKUP") or "finished"
+        fail(f"{CLAIM_NAMESPACE}/{CLAIM_NAME}'s volume, {volume}, has no {wanted} backup")
     return max(backups, key=lambda backup: backup["status"]["snapshotCreatedAt"])
 
 
@@ -119,11 +126,8 @@ def restore(backup):
         "metadata": {"name": SCRATCH_NAME},
         "spec": {
             "fromBackup": backup["status"]["url"],
-            "size": size,
             "numberOfReplicas": 1,
-            "dataLocality": "best-effort",
             "frontend": "blockdev",
-            "accessMode": "rwo",
             # Never back up the copy
             "restoreVolumeRecurringJob": "disabled",
             # Where the check runs, so it doesn't read the volume over the WireGuard tunnel
@@ -131,10 +135,18 @@ def restore(backup):
         },
     })
 
+    seen = set()
+
     def restored():
         status = call("GET", f"{VOLUMES}/{SCRATCH_NAME}").get("status", {})
+        # Longhorn retries most problems, and only says what they are here
+        for condition in status.get("conditions") or []:
+            message = f"{condition['type']}: {condition.get('reason')} {condition.get('message')}"
+            if condition.get("message") and message not in seen:
+                seen.add(message)
+                print(message)
         if status.get("robustness") == "faulted":
-            sys.exit("Longhorn couldn't restore the volume")
+            fail("Longhorn couldn't restore the volume")
         return status.get("restoreInitiated") and not status.get("restoreRequired") and status["state"] == "detached"
 
     started = time.monotonic()
@@ -149,7 +161,7 @@ def restore(backup):
         "spec": {
             "capacity": {"storage": size},
             "accessModes": ["ReadWriteOnce"],
-            "storageClassName": os.environ["STORAGE_CLASS"],
+            "storageClassName": STORAGE_CLASS,
             "persistentVolumeReclaimPolicy": "Delete",
             "claimRef": {"namespace": NAMESPACE, "name": SCRATCH_NAME},
             "csi": {"driver": DRIVER, "fsType": "ext4", "volumeHandle": SCRATCH_NAME},
@@ -164,7 +176,7 @@ def restore(backup):
         "metadata": {"name": SCRATCH_NAME, "ownerReferences": owner},
         "spec": {
             "accessModes": ["ReadWriteOnce"],
-            "storageClassName": os.environ["STORAGE_CLASS"],
+            "storageClassName": STORAGE_CLASS,
             "volumeName": SCRATCH_NAME,
             "resources": {"requests": {"storage": size}},
         },
@@ -187,20 +199,25 @@ def check(owner):
     with request("GET", f"{PODS}/{SCRATCH_NAME}/log") as response:
         print(response.read().decode(errors="replace").rstrip())
     if phase == "Failed":
-        sys.exit("The check failed")
+        fail("The check failed")
 
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(line_buffering=True)
     # So that being stopped still cleans up
-    signal.signal(signal.SIGTERM, lambda *_: sys.exit("Stopped"))
+    signal.signal(signal.SIGTERM, lambda *_: fail("Stopped"))
 
     clean_up()
     backup = find_backup()
     taken = backup["status"]["snapshotCreatedAt"]
-    print(f"Restoring {os.environ['CLAIM']} from {backup['metadata']['name']}, taken at {taken}")
+    print(f"Restoring {CLAIM_NAMESPACE}/{CLAIM_NAME} from {backup['metadata']['name']}, taken at {taken}")
     try:
         check(restore(backup))
+    except Exception:
+        traceback.print_exc()
+        sys.exit(1)
     finally:
+        # Being stopped mustn't interrupt this
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
         clean_up()
     print("The backup can be restored")
