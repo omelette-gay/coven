@@ -1,0 +1,51 @@
+rule_files:
+  - ../values/alerts/longhorn.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # A pod is waiting for the claim data, whose volume is pvc-new. pvc-old belonged to an earlier claim of the same name,
+  # so nothing needs it, and only a finished pod uses pvc-job
+  - interval: 1m
+    input_series:
+      - series: 'longhorn_volume_state{volume="pvc-new", state="detached", pvc_namespace="example", pvc="data"}'
+        values: '1x40'
+      - series: 'longhorn_volume_state{volume="pvc-old", state="detached", pvc_namespace="example", pvc="data"}'
+        values: '1x40'
+      - series: 'longhorn_volume_state{volume="pvc-job", state="detached", pvc_namespace="example", pvc="job-data"}'
+        values: '1x40'
+      - series: 'kube_persistentvolumeclaim_info{namespace="example", persistentvolumeclaim="data", volumename="pvc-new"}'
+        values: '1x40'
+      - series: 'kube_persistentvolumeclaim_info{namespace="example", persistentvolumeclaim="job-data", volumename="pvc-job"}'
+        values: '1x40'
+      - series: 'kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="example", pod="waiting", persistentvolumeclaim="data"}'
+        values: '1x40'
+      - series: 'kube_pod_spec_volumes_persistentvolumeclaims_info{namespace="example", pod="finished", persistentvolumeclaim="job-data"}'
+        values: '1x40'
+      - series: 'kube_pod_status_phase{namespace="example", pod="waiting", phase="Pending"}'
+        values: '1x40'
+      - series: 'kube_pod_status_phase{namespace="example", pod="finished", phase="Pending"}'
+        values: '0x40'
+      - series: 'kube_pod_status_phase{namespace="example", pod="finished", phase="Succeeded"}'
+        values: '1x40'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: LonghornVolumeNotAttached
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: LonghornVolumeNotAttached
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              issue: Longhorn volume example/data isn't attached for pod waiting.
+              volume: pvc-new
+              state: detached
+              pvc_namespace: example
+              pvc: data
+              pod: waiting
+            exp_annotations:
+              summary: Longhorn volume example/data isn't attached for its pod
+              description: >-
+                Longhorn volume pvc-new (example/data) has been detached for more than 10 minutes, while pod waiting
+                needs it.
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#longhornvolumenotattached

@@ -98,10 +98,12 @@ problem.
 
 ## Checks
 
-There's no test suite. Before proposing a change:
+The only automated tests are for the alert rules. Before proposing a change:
 
 - Terraform: `terraform validate` in the affected folder, and from the repo root `terraform fmt -check -recursive` and
   `tflint --recursive --config "$PWD/.tflint.hcl"` (CI runs all of these, plus `plan` on each stack).
+- Alert rules: `promtool test rules tfmodules/kube-prometheus-stack/tests/*.test.yaml` from the repo root (CI runs this
+  too). Not every rule has a test.
 - Ansible: `uv run ansible-playbook --syntax-check -i testlab/inventory plays/configure-hosts.yml`.
 - To actually exercise a change, use the testlab (see the README). Confirm with a human before running it.
 

@@ -3,7 +3,8 @@
 # job="apiserver" stops each denial being counted twice. The metrics don't say which namespace the pod was in (their
 # namespace label is the API server's), so the alerts point at the FailedCreate events. The API server only creates a
 # counter at its first denial, so it starts at 1, which increase() doesn't see: the `unless ... offset` part counts
-# series that didn't exist 10 minutes ago. A `--dry-run=server` that's refused counts too.
+# series that didn't exist 10 minutes ago. It has to come before the `or`, as increase() is 0 for those series, not
+# missing, and `or` keeps the left side. A `--dry-run=server` that's refused counts too.
 groups:
   - name: admission
     rules:
@@ -18,12 +19,12 @@ groups:
           severity: warning
         expr: |
           sum by (policy_level) (
-            increase(pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"}[10m])
-            or
             (
               pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"}
               unless pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"} offset 10m
             )
+            or
+            increase(pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny"}[10m])
           ) > 0
       - alert: AdmissionPolicyDenied
         annotations:
@@ -36,10 +37,10 @@ groups:
           severity: warning
         expr: |
           sum by (policy) (
-            increase(apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"}[10m])
-            or
             (
               apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"}
               unless apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"} offset 10m
             )
+            or
+            increase(apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny"}[10m])
           ) > 0

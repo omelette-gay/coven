@@ -53,8 +53,9 @@ curl -s 'http://localhost:9093/api/v2/alerts/groups?filter=test="chain"' | jq '.
 The testlab has no Discord `AlertmanagerConfig`, so the chain route isn't there: inhibition can be checked as it is,
 but grouping needs a temporary copy of the route with a receiver that sends nowhere. They expire at `endsAt`.
 
-[tests/](./tests/) has `promtool` unit tests for the rules whose thresholds were chosen from real data, one file per
-rule file. Run them from the repo root before changing those rules (CI doesn't run them):
+[tests/](./tests/) has `promtool` unit tests, one file per rule file, for the rules whose thresholds were chosen from
+real data or whose expressions could break without anyone noticing (e.g. ones with joins). A simple threshold doesn't
+need one. CI runs them on every pull request. To run them yourself, from the repo root:
 
 ```shell
 promtool test rules tfmodules/kube-prometheus-stack/tests/*.test.yaml

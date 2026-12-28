@@ -44,12 +44,12 @@
     },
     {
       "customType": "regex",
-      "description": "Images run with docker run in workflows, e.g. the linters in lint.yml, pinned as image:version@digest",
+      "description": "Images run with docker run in workflows, e.g. the linters in lint.yml and promtool in test-alert-rules.yml, pinned as image:version@digest",
       "managerFilePatterns": [
         "/^\\.github/workflows/[^/]+\\.ya?ml$/"
       ],
       "matchStrings": [
-        "(?<depName>rhysd/actionlint|ghcr\\.io/zizmorcore/zizmor):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
+        "(?<depName>rhysd/actionlint|ghcr\\.io/zizmorcore/zizmor|prom/prometheus):(?<currentValue>[^@\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
     },
@@ -371,10 +371,11 @@
       ]
     },
     {
-      "description": "Tooling: the linters lint.yml runs as images. gitleaks, in the terraform-plan action, is pinned by checksum, which Renovate can't update, so it's updated by hand",
+      "description": "Tooling: the linters lint.yml runs as images, and prom/prometheus, which test-alert-rules.yml runs promtool from. gitleaks, in the terraform-plan action, is pinned by checksum, which Renovate can't update, so it's updated by hand",
       "matchPackageNames": [
         "rhysd/actionlint",
-        "ghcr.io/zizmorcore/zizmor"
+        "ghcr.io/zizmorcore/zizmor",
+        "prom/prometheus"
       ],
       "matchUpdateTypes": [
         "minor",

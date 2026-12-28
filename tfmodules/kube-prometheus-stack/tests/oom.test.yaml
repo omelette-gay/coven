@@ -1,0 +1,40 @@
+rule_files:
+  - ../values/alerts/oom.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # Both containers restart at 20m, but only one was OOM-killed. The last terminated reason stays set afterwards, so the
+  # alert has to clear once the restart is more than 10 minutes old
+  - interval: 1m
+    input_series:
+      - series: 'kube_pod_container_status_restarts_total{namespace="example", pod="hungry", container="app"}'
+        values: '0x19 1x40'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="example", pod="hungry", container="app", reason="OOMKilled"}'
+        values: '_x20 1x40'
+      - series: 'kube_pod_container_status_restarts_total{namespace="example", pod="crashed", container="app"}'
+        values: '0x19 1x40'
+      - series: 'kube_pod_container_status_last_terminated_reason{namespace="example", pod="crashed", container="app", reason="Error"}'
+        values: '_x20 1x40'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: KubeContainerOOMKilled
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: KubeContainerOOMKilled
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              namespace: example
+              pod: hungry
+              container: app
+            exp_annotations:
+              summary: A container was OOM-killed
+              description: >-
+                app in example/hungry was killed for running out of memory. If it has a memory limit it hit it; otherwise
+                its node ran short. Check its usage against its request (see
+                docs/cluster-overview.md#resource-requests).
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod
+      - eval_time: 45m
+        alertname: KubeContainerOOMKilled
+        exp_alerts: []

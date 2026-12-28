@@ -1,0 +1,69 @@
+rule_files:
+  - ../values/alerts/admission.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # The API server only creates a counter at its first denial, so it starts at 1 and increase() doesn't see it. Fires for
+  # that first denial at 20m, clears 10 minutes later, then fires again when the counter goes up at 60m
+  - interval: 1m
+    input_series:
+      - series: 'pod_security_evaluations_total{job="apiserver", mode="enforce", decision="deny", policy_level="baseline"}'
+        values: '_x20 1x39 2x40'
+      # Warnings and allowed pods aren't denials
+      - series: 'pod_security_evaluations_total{job="apiserver", mode="warn", decision="deny", policy_level="restricted"}'
+        values: '0+1x100'
+      - series: 'pod_security_evaluations_total{job="apiserver", mode="enforce", decision="allow", policy_level="privileged"}'
+        values: '0+1x100'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: PodSecurityAdmissionDenied
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: PodSecurityAdmissionDenied
+        exp_alerts: &pod_security_denied
+          - exp_labels:
+              severity: warning
+              policy_level: baseline
+            exp_annotations:
+              summary: A pod was refused by Pod Security Admission
+              description: |-
+                Pod Security Admission refused to create a pod at the baseline level. Find it with:
+                kubectl get events -A --field-selector reason=FailedCreate
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#podsecurityadmissiondenied--admissionpolicydenied
+      - eval_time: 45m
+        alertname: PodSecurityAdmissionDenied
+        exp_alerts: []
+      - eval_time: 62m
+        alertname: PodSecurityAdmissionDenied
+        exp_alerts: *pod_security_denied
+
+  # The same for a ValidatingAdmissionPolicy
+  - interval: 1m
+    input_series:
+      - series: 'apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="deny", policy="example"}'
+        values: '_x20 1x39 2x40'
+      - series: 'apiserver_validating_admission_policy_check_total{job="apiserver", enforcement_action="allow", policy="example"}'
+        values: '0+1x100'
+    alert_rule_test:
+      - eval_time: 19m
+        alertname: AdmissionPolicyDenied
+        exp_alerts: []
+      - eval_time: 21m
+        alertname: AdmissionPolicyDenied
+        exp_alerts: &admission_policy_denied
+          - exp_labels:
+              severity: warning
+              policy: example
+            exp_annotations:
+              summary: A request was refused by the admission policy example
+              description: |-
+                The ValidatingAdmissionPolicy example refused a request. If it was a pod, find it with:
+                kubectl get events -A --field-selector reason=FailedCreate
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#podsecurityadmissiondenied--admissionpolicydenied
+      - eval_time: 45m
+        alertname: AdmissionPolicyDenied
+        exp_alerts: []
+      - eval_time: 62m
+        alertname: AdmissionPolicyDenied
+        exp_alerts: *admission_policy_denied
