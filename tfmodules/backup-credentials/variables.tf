@@ -30,6 +30,12 @@ variable "credential_type" {
   }
 }
 
+variable "read_only" {
+  description = "Only allow reading and listing the backups in object_prefix, for something that restores them but doesn't make them"
+  type        = bool
+  default     = false
+}
+
 variable "vault_kv_mountpoint" {
   description = "Vault KV v2 mount to write the credentials to"
   type        = string
