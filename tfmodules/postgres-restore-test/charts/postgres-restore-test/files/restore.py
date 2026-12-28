@@ -101,9 +101,9 @@ def last_archived_segment():
 
 def restore():
     target_time = os.environ.get("TARGET_TIME")
-    database = os.environ["DATABASE"]
+    database = f"{os.environ['LIVE_NAMESPACE']}/{os.environ['LIVE_CLUSTER']}"
 
-    with open(f"/scripts/{database}.json") as manifest_file:
+    with open("/scripts/cluster.json") as manifest_file:
         cluster = json.load(manifest_file)
 
     if target_time:

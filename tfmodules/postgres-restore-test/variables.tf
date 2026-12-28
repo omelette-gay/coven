@@ -1,44 +1,71 @@
-variable "databases" {
-  description = "The databases to test, keyed by a short name for each, which names its CronJob"
-  type = map(object({
-    # The live database, whose metrics say how far the restore should get
-    namespace = string
-    cluster   = string
-    # The major version the backups are from. An upgrade starts a new archive, so change this along with the database's
-    postgresql_major = string
-    # Five-field cron expression in UTC
-    schedule = string
-    # At least the size of the live database's volume
-    storage_size = optional(string, "8Gi")
-    # The archive's folder in the bucket, for one that isn't /cnpg/<namespace>/
-    backup_path = optional(string)
-  }))
-
+variable "name" {
+  description = "Name for the test, which its CronJob and Jobs are named after. It has to be unique among the tests"
+  type        = string
   validation {
-    condition     = alltrue([for name, _ in var.databases : can(regex("^[a-z]([-a-z0-9]*[a-z0-9])?$", name)) && length(name) <= 30])
-    error_message = "Each name must be lowercase letters, digits and hyphens, starting with a letter, and at most 30 characters: the restored cluster is named after it, and CNPG only allows 50."
+    condition     = can(regex("^[a-z]([-a-z0-9]*[a-z0-9])?$", var.name)) && length(var.name) <= 30
+    error_message = "name must be lowercase letters, digits and hyphens, starting with a letter, and at most 30 characters: the restored cluster is named after it, and CNPG only allows 50."
   }
 }
 
-variable "backup_bucket" {
-  description = "GCS bucket the databases are backed up to"
+variable "live_namespace" {
+  description = "The live database's namespace"
   type        = string
 }
 
-variable "service_name" {
-  description = "Name for the read-only backup credentials (see the backup-credentials module). It has to be unique in the GCP project"
+variable "live_cluster_name" {
+  description = "Name of the live database's CNPG Cluster, whose metrics say how far the restore should get"
   type        = string
-  default     = "restore-test"
 }
 
-variable "required_node_labels" {
-  description = "Node labels the tests and their volumes must run on, e.g. { \"topology.kubernetes.io/zone\" = \"gs\" }. Empty for any node"
+variable "postgresql_major" {
+  description = "PostgreSQL major version the backups are from"
+  type        = string
+}
+
+variable "postgresql_parameters" {
+  description = "The live database's Postgres settings, in case the restored one needs them to start"
   type        = map(string)
   default     = {}
 }
 
+variable "backup_bucket" {
+  description = "GCS bucket the database is backed up to"
+  type        = string
+}
+
+variable "backup_path" {
+  description = "The database's folder in backup_bucket, e.g. /cnpg/vikunja/"
+  type        = string
+}
+
+variable "backup_server_name" {
+  description = "Name of the database's archive in backup_path (the Barman Cloud plugin's serverName), e.g. db-cluster-pg18"
+  type        = string
+}
+
+variable "credentials_secret" {
+  description = "Secret in the restore-test namespace holding a service account key that can read backup_path (see test_restore in the backup-credentials module)"
+  type        = string
+}
+
+variable "schedule" {
+  description = "When to run the test, as a five-field cron expression in UTC. It has to be at least weekly, or PostgresRestoreTestOverdue fires"
+  type        = string
+}
+
+variable "storage_size" {
+  description = "Size of the restored database's volume: at least the size of the live one's"
+  type        = string
+}
+
+variable "zone" {
+  description = "Zone (topology.kubernetes.io/zone) to run the test in, or null for any"
+  type        = string
+  default     = null
+}
+
 variable "tolerations" {
-  description = "Tolerations for the tests, so they can run on tainted nodes (see ADR 013). Empty for none"
+  description = "Tolerations for the test, so it can run on tainted nodes (see ADR 013). Empty for none"
   type = list(object({
     key      = string
     operator = optional(string, "Equal")
@@ -49,7 +76,7 @@ variable "tolerations" {
 }
 
 variable "prometheus_url" {
-  description = "Prometheus, which has the live databases' WAL positions"
+  description = "Prometheus, which has the live database's WAL position"
   type        = string
   default     = "http://kube-prometheus-kube-prome-prometheus.monitoring.svc.cluster.local:9090"
 }

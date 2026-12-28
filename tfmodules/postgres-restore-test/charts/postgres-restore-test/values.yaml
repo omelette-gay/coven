@@ -1,0 +1,30 @@
+# Set by the postgres-restore-test module
+
+# When to run the test, in UTC
+schedule: ""
+
+# The live database, whose metrics say how far the restore should get
+live:
+  namespace: ""
+  cluster: ""
+
+# Where its backups are, and the Secret with a key that can read them
+backup:
+  destinationPath: ""
+  serverName: ""
+  credentialsSecret: ""
+
+# What the backup is restored into
+imageCatalog: ""
+postgresqlMajor: null
+postgresqlParameters: {}
+storageSize: ""
+
+nodeSelector: {}
+tolerations: []
+
+prometheusUrl: ""
+
+images:
+  python: ""
+  postgres: ""

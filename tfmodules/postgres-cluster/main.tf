@@ -17,6 +17,10 @@ locals {
   image_catalog = "postgresql"
 
   backup_path = coalesce(var.backup_path, "/cnpg/${var.namespace}/")
+
+  # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the same archive,
+  # so each major archives under its own name (see docs/backups-and-recovery.md)
+  backup_server_name = "${local.cluster_name}-pg${var.postgresql_major}"
 }
 
 resource "helm_release" "cluster" {
@@ -87,9 +91,7 @@ resource "helm_release" "cluster" {
         plugins = [{
           name = "barman-cloud.cloudnative-pg.io"
           parameters = {
-            # An upgrade to a new major starts a new database system, whose WAL would overwrite the old one's in the
-            # same archive, so each major archives under its own name (see docs/backups-and-recovery.md)
-            serverName = "${local.cluster_name}-pg${var.postgresql_major}"
+            serverName = local.backup_server_name
           }
         }]
       }
@@ -124,4 +126,26 @@ resource "helm_release" "cluster" {
       }
     })]
   )
+}
+
+# Restores the newest backup into a scratch cluster every week, to check that it works
+module "restore_test" {
+  source = "../postgres-restore-test"
+  count  = var.backup_bucket != null ? 1 : 0
+
+  # The backups' folder names each database once, where a namespace like monitoring wouldn't say which it is
+  name                  = basename(local.backup_path)
+  live_namespace        = var.namespace
+  live_cluster_name     = local.cluster_name
+  postgresql_major      = var.postgresql_major
+  postgresql_parameters = var.postgresql_parameters
+  backup_bucket         = var.backup_bucket
+  backup_path           = local.backup_path
+  backup_server_name    = local.backup_server_name
+  credentials_secret    = var.restore_test_credentials_secret
+  schedule              = var.restore_test_schedule
+  # The cluster chart's default is 8Gi
+  storage_size = coalesce(var.storage_size, "8Gi")
+  zone         = var.restore_test_zone
+  tolerations  = var.tolerations
 }

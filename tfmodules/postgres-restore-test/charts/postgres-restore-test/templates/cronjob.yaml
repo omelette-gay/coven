@@ -1,0 +1,98 @@
+# PostgresRestoreTestOverdue (in the kube-prometheus-stack module) fires if this hasn't succeeded in 8 days
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  schedule: {{ required "schedule is required" .Values.schedule | quote }}
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      # The WireGuard tunnel dropping breaks a restore
+      backoffLimit: 3
+      # The restored cluster belongs to the Job, so this also deletes one that a failed test left
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels: {{- include "postgres-restore-test.job-labels" . | nindent 12 }}
+        spec:
+          # Made by the cnpg module, with its permissions
+          serviceAccountName: restore-test
+          # Only the containers that use the API get a token, so not the one that handles the restored data
+          automountServiceAccountToken: false
+          restartPolicy: Never
+          nodeSelector: {{- toJson .Values.nodeSelector | nindent 12 }}
+          tolerations: {{- toJson .Values.tolerations | nindent 12 }}
+          securityContext:
+            runAsNonRoot: true
+            # Any user will do, as long as they're all the same, so that they can share files
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          # The init containers restore the backup and check it, then the main one deletes it
+          initContainers:
+            - name: restore
+              image: {{ required "images.python is required" .Values.images.python | quote }}
+              command: [python, /scripts/restore.py, restore]
+              env:
+                - name: LIVE_NAMESPACE
+                  value: {{ required "live.namespace is required" .Values.live.namespace | quote }}
+                - name: LIVE_CLUSTER
+                  value: {{ required "live.cluster is required" .Values.live.cluster | quote }}
+                - name: PROMETHEUS_URL
+                  value: {{ required "prometheusUrl is required" .Values.prometheusUrl | quote }}
+                - name: POD_NAME
+                  valueFrom: { fieldRef: { fieldPath: metadata.name } }
+                - name: JOB_UID
+                  valueFrom: { fieldRef: { fieldPath: "metadata.labels['batch.kubernetes.io/controller-uid']" } }
+                {{- include "postgres-restore-test.job-env" . | nindent 16 }}
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+              securityContext: {{- include "postgres-restore-test.container-security" . | nindent 16 }}
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: api-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+                - { name: shared, mountPath: /shared }
+            - name: check
+              image: {{ required "images.postgres is required" .Values.images.postgres | quote }}
+              command: [sh, /scripts/check.sh]
+              env: {{- include "postgres-restore-test.job-env" . | nindent 16 }}
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+              securityContext: {{- include "postgres-restore-test.container-security" . | nindent 16 }}
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: shared, mountPath: /shared }
+          containers:
+            - name: delete
+              image: {{ required "images.python is required" .Values.images.python | quote }}
+              command: [python, /scripts/restore.py, delete]
+              env: {{- include "postgres-restore-test.job-env" . | nindent 16 }}
+              resources:
+                requests: { cpu: 10m, memory: 32Mi }
+              securityContext: {{- include "postgres-restore-test.container-security" . | nindent 16 }}
+              volumeMounts:
+                - { name: scripts, mountPath: /scripts, readOnly: true }
+                - { name: api-token, mountPath: /var/run/secrets/kubernetes.io/serviceaccount, readOnly: true }
+          volumes:
+            - name: scripts
+              configMap:
+                name: {{ .Release.Name }}
+            - name: api-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      path: token
+                      expirationSeconds: 3607
+                  - configMap:
+                      name: kube-root-ca.crt
+                      items:
+                        - { key: ca.crt, path: ca.crt }
+            # Passes the password and the position to check from one container to the next
+            - name: shared
+              emptyDir:
+                medium: Memory

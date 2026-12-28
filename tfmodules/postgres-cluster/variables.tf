@@ -101,8 +101,34 @@ variable "backup_sidecar_memory_request" {
   default     = "48Mi"
 }
 
+variable "restore_test_schedule" {
+  description = "When to test restoring the newest backup, as a five-field cron expression in UTC. Make it weekly, on a different night from the other databases'. Needed with a backup_bucket"
+  type        = string
+  default     = null
+  validation {
+    condition     = var.backup_bucket == null || var.restore_test_schedule != null
+    error_message = "restore_test_schedule is needed with a backup_bucket: put it on a different night from the other databases'."
+  }
+}
+
+variable "restore_test_credentials_secret" {
+  description = "Secret in the restore-test namespace holding a service account key that can read backup_path (see test_restore in the backup-credentials module). Needed with a backup_bucket"
+  type        = string
+  default     = null
+  validation {
+    condition     = var.backup_bucket == null || var.restore_test_credentials_secret != null
+    error_message = "restore_test_credentials_secret is needed with a backup_bucket."
+  }
+}
+
+variable "restore_test_zone" {
+  description = "Zone (topology.kubernetes.io/zone) to test restores in, or null for any"
+  type        = string
+  default     = null
+}
+
 variable "tolerations" {
-  description = "Tolerations for the instances, so one can run on each tainted node's location (see ADR 013). Empty for none"
+  description = "Tolerations for the instances and restore tests, so they can run on each tainted node's location (see ADR 013). Empty for none"
   type = list(object({
     key      = string
     operator = optional(string, "Equal")

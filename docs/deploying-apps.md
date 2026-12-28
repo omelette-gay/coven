@@ -27,6 +27,7 @@ smallest). The modules are in [tfmodules/](../tfmodules/):
 | [vault-k8s-secret](../tfmodules/vault-k8s-secret/) | Syncing a Vault secret into the namespace as a Kubernetes Secret. One per secret |
 | [keycloak-client](../tfmodules/keycloak-client/) | A Keycloak client for the app to authenticate users with. Read [single sign-on](./sso.md) first |
 | [backup-credentials](../tfmodules/backup-credentials/) | Credentials for backing the app's database up to its own folder in the backup bucket, synced into the namespace (no separate `vault-k8s-secret` needed). See [backups and recovery](./backups-and-recovery.md#who-can-reach-which-backups) |
+| [postgres-restore-test](../tfmodules/postgres-restore-test/) | A weekly test that the app's PostgreSQL backups can be restored. Add one for any CNPG database that's backed up, with `test_restore = true` on its `backup-credentials` |
 
 ```hcl
 module "example_namespace" {
