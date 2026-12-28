@@ -20,6 +20,38 @@ days, and syncs them into the service's namespace as a Secret. Call it where you
 [README](../tfmodules/backup-credentials/README.md). The folder in the module's `object_prefix` has to be the one the
 service writes to, or its backups fail with a 403.
 
+## Recovering deleted backups
+
+Each service can delete its own backups, as most of them manage their own retention. So the bucket has [soft
+delete](https://docs.cloud.google.com/storage/docs/soft-delete) on, set in `coven/bootstrap/backups.tf`: anything
+deleted or overwritten can be recovered for 14 days. No service can turn this off. Backups that expire normally are
+kept for 14 more days too, which we pay for.
+
+You need to be logged in to `gcloud` as an owner of the `coven-omelette-gay` project. If a service has deleted backups
+it shouldn't have, first stop it from deleting more. Then list what's been deleted from its folder (the date is when
+each object was made, not deleted):
+
+```shell
+gcloud storage ls --soft-deleted --exhaustive -l "gs://coven-backups/cnpg/<name>/**"
+```
+
+Recover everything that was deleted after a given time. Always set the time, just before the deletion, or this also
+brings back every backup that has expired in the last 14 days:
+
+```shell
+gcloud storage restore "gs://coven-backups/cnpg/<name>/**" --async --deleted-after-time=<e.g. 2026-08-13T04:00:00Z>
+```
+
+This runs in the background, and takes several minutes even for a few objects. Wait until it's `done` before restoring
+from the backups:
+
+```shell
+gcloud storage operations list gs://coven-backups
+```
+
+Add `--allow-overwrite` to go back to an earlier version of objects that have been overwritten. To recover a single
+object, give its full path without `--async` or the time.
+
 ## Disk volumes
 
 Longhorn will back up any volume where the PVC has the correct labels on it. The labels to add are:
