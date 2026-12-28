@@ -13,6 +13,8 @@ spec:
     spec:
       # The WireGuard tunnel dropping breaks a restore
       backoffLimit: 3
+      # Covers every attempt. Without it, one that hung would never be cleaned up, and would block the next week's test
+      activeDeadlineSeconds: 14400
       # The restored cluster belongs to the Job, so this also deletes one that a failed test left
       ttlSecondsAfterFinished: 86400
       template:

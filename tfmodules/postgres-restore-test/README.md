@@ -47,7 +47,8 @@ minutes: `LastFailedArchiveTime` fires if archiving breaks.
   cluster would archive its WAL to the bucket.
 - Only the tests and the CNPG operator can connect to a restored database, and no app is ever started against one.
 - The restored cluster belongs to the test's Job, which is deleted a day after it finishes. So if every attempt fails,
-  the cluster is there to look at for a day, then goes too.
+  the cluster is there to look at for a day, then goes too. A test that hangs is stopped after 4 hours, so that
+  it's deleted in the same way.
 
 ## Running one by hand
 
