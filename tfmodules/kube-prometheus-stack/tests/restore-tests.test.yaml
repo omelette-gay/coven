@@ -1,0 +1,58 @@
+rule_files:
+  - ../values/alerts/restore-tests.yaml
+
+evaluation_interval: 1h
+
+tests:
+  - interval: 1h
+    input_series:
+      # Succeeds every week: must not fire
+      - series: 'kube_cronjob_created{namespace="restore-test", cronjob="vikunja"}'
+        values: '0+0x600'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="restore-test", cronjob="vikunja"}'
+        values: '_x24 86400+0x167 691200+0x167 1296000+0x240'
+      # Succeeded once, then stopped
+      - series: 'kube_cronjob_created{namespace="restore-test", cronjob="grist"}'
+        values: '0+0x600'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="restore-test", cronjob="grist"}'
+        values: '_x24 86400+0x576'
+      # Never succeeded, so it has no success time
+      - series: 'kube_cronjob_created{namespace="restore-test", cronjob="outline"}'
+        values: '0+0x600'
+      # Not a restore test: must not fire
+      - series: 'kube_cronjob_created{namespace="cnpg-system", cronjob="switch-to-preferred-zone"}'
+        values: '0+0x600'
+    alert_rule_test:
+      # A new test has 8 days
+      - eval_time: 191h
+        alertname: PostgresRestoreTestOverdue
+        exp_alerts: []
+      - eval_time: 194h
+        alertname: PostgresRestoreTestOverdue
+        exp_alerts:
+          - exp_labels: &outline_labels
+              severity: error
+              namespace: restore-test
+              cronjob: outline
+            exp_annotations: &outline_annotations
+              runbook_url: &runbook_url https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgresrestoretestoverdue
+              summary: Restoring outline's database hasn't been tested successfully for over 8 days
+              description: >-
+                The weekly test that restores outline's PostgreSQL backup hasn't succeeded in the last 8 days, or ever. Its
+                backups may not be restorable.
+      # 8 days after its only success, so does the one that stopped
+      - eval_time: 218h
+        alertname: PostgresRestoreTestOverdue
+        exp_alerts:
+          - exp_labels: *outline_labels
+            exp_annotations: *outline_annotations
+          - exp_labels:
+              severity: error
+              namespace: restore-test
+              cronjob: grist
+            exp_annotations:
+              runbook_url: *runbook_url
+              summary: Restoring grist's database hasn't been tested successfully for over 8 days
+              description: >-
+                The weekly test that restores grist's PostgreSQL backup hasn't succeeded in the last 8 days, or ever. Its
+                backups may not be restorable.

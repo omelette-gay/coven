@@ -1,0 +1,20 @@
+groups:
+  - name: restore-tests
+    rules:
+      # The tests run weekly. A new one counts from when it was made, so it has 8 days to succeed for the first time
+      - alert: PostgresRestoreTestOverdue
+        expr: |
+          (
+            max by (namespace, cronjob) (kube_cronjob_status_last_successful_time{namespace="restore-test"})
+            or
+            max by (namespace, cronjob) (kube_cronjob_created{namespace="restore-test"})
+          ) < time() - 8 * 86400
+        for: 5m
+        labels:
+          severity: error
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgresrestoretestoverdue
+          summary: Restoring {{ $labels.cronjob }}'s database hasn't been tested successfully for over 8 days
+          description: >-
+            The weekly test that restores {{ $labels.cronjob }}'s PostgreSQL backup hasn't succeeded in the last 8 days, or
+            ever. Its backups may not be restorable.
