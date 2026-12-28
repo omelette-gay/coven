@@ -19,7 +19,8 @@ or take over an account.
   [backups and recovery](../../docs/backups-and-recovery.md).
 - **Attachments:** these are stored in the `vikunja` bucket of a RustFS object store in the namespace (the
   [object-store](../object-store/) module). RustFS's volume is backed up by the Longhorn recurring job in
-  `longhorn_recurring_job_name`, which has to be set before first deploying.
+  `longhorn_recurring_job_name`, which has to be set before first deploying. Restoring it is tested every month (see the
+  [volume-restore-test](../volume-restore-test/) module).
 
 ## Running more than one copy
 

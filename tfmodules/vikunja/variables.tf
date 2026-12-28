@@ -52,14 +52,14 @@ variable "postgresql_preferred_zone" {
   default     = null
 }
 
-variable "postgresql_restore_test_zone" {
-  description = "Zone to test restoring the database's backups in (see the postgres-cluster module), or null for any"
+variable "restore_test_zone" {
+  description = "Zone to test restoring the database's and the attachments' backups in (see the postgres-cluster and volume-restore-test modules), or null for any"
   type        = string
   default     = null
 }
 
 variable "postgresql_tolerations" {
-  description = "Tolerations for the database's instances (see the postgres-cluster module). Empty for none"
+  description = "Tolerations for the database's instances and the attachments' restore test (see the postgres-cluster and volume-restore-test modules). Empty for none"
   type = list(object({
     key      = string
     operator = optional(string, "Equal")

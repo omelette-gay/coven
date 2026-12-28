@@ -49,7 +49,7 @@ module "wedding_restore_test" {
   credentials_secret = module.wedding_gcp_backup_credentials.restore_test_secret_name
   schedule           = "0 1 * * 0"
   storage_size       = "8Gi"
-  zone               = local.postgresql_restore_test_zone
+  zone               = local.restore_test_zone
   tolerations        = local.location_tolerations
   # The database was created on an image with these locales, which the catalog's images don't have
   postgresql_parameters = {

@@ -76,6 +76,15 @@ Volumes without the labels above aren't backed up, and have no snapshots to reve
 weekly (`weekly-trim`), so space their apps free goes back to the node. Backed-up volumes aren't trimmed, as the
 snapshot each backup leaves holds their data.
 
+### Testing volume restores
+
+Every month, a CronJob in the `volume-restore-test` namespace restores a volume's newest backup into a scratch volume on
+grimhilde, checks that it mounts and has files on it, and deletes it. Each volume has its own, on its own night. Only
+Vikunja's attachments are tested so far (#225).
+
+To test a restore yourself, including from a particular backup, see
+[running one by hand](../tfmodules/volume-restore-test/README.md#running-one-by-hand). It doesn't touch the live volume.
+
 ### Moving a volume to another zone
 
 Each volume has one replica, in the zone of the node its first pod ran on, and its PV has node affinity for that zone

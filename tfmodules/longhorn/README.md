@@ -19,3 +19,9 @@ engine images and instance managers) get them through the `taint-toleration` set
 while no volume is attached: until then the setting shows `applied: false`, and Longhorn applies it within a minute of
 the last volume detaching. Changing the tolerations on coven means a window with every workload that has a volume
 stopped.
+
+## Restore tests
+
+The `volume-restore-test` namespace is where the tests that volumes' backups can be restored run. This module makes it,
+with a network policy that cuts off the pods using the restored data. Each volume's test comes from the
+[volume-restore-test](../volume-restore-test/README.md) module.
