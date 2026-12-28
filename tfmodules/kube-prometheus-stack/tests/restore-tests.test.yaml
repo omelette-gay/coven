@@ -56,3 +56,156 @@ tests:
               description: >-
                 The weekly test that restores grist's PostgreSQL backup hasn't succeeded in the last 8 days, or ever. Its
                 backups may not be restorable.
+
+  # The volumes, over 75 days
+  - interval: 1h
+    input_series:
+      # Succeeds every month: must not fire
+      - series: 'kube_persistentvolumeclaim_created{namespace="vikunja", persistentvolumeclaim="vikunja-data"}'
+        values: '0+0x1800'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="vikunja", persistentvolumeclaim="vikunja-data", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1x1800'
+      - series: 'kube_cronjob_created{namespace="volume-restore-test", cronjob="vikunja-data"}'
+        values: '0+0x1800'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="volume-restore-test", cronjob="vikunja-data"}'
+        values: '_x24 86400+0x743 2764800+0x743 5443200+0x288'
+      # Succeeded once, then stopped
+      - series: 'kube_persistentvolumeclaim_created{namespace="grist", persistentvolumeclaim="grist-data"}'
+        values: '0+0x1800'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="grist", persistentvolumeclaim="grist-data", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1x1800'
+      - series: 'kube_cronjob_created{namespace="volume-restore-test", cronjob="grist-data"}'
+        values: '0+0x1800'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="volume-restore-test", cronjob="grist-data"}'
+        values: '_x240 864000+0x1560'
+      # Has a test that's never succeeded, made 20 days in
+      - series: 'kube_persistentvolumeclaim_created{namespace="outline", persistentvolumeclaim="outline-data"}'
+        values: '0+0x1800'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="outline", persistentvolumeclaim="outline-data", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1x1800'
+      - series: 'kube_cronjob_created{namespace="volume-restore-test", cronjob="outline-data"}'
+        values: '_x480 1728000+0x1320'
+      # Has no test
+      - series: 'kube_persistentvolumeclaim_created{namespace="minecraft", persistentvolumeclaim="minecraft-data"}'
+        values: '0+0x1800'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="minecraft", persistentvolumeclaim="minecraft-data", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1x1800'
+      # Made 60 days in, with no test yet: must not fire
+      - series: 'kube_persistentvolumeclaim_created{namespace="factorio", persistentvolumeclaim="factorio-data"}'
+        values: '_x1440 5184000+0x360'
+      - series: 'kube_persistentvolumeclaim_labels{namespace="factorio", persistentvolumeclaim="factorio-data", label_recurring_job_longhorn_io_nightly_backup="enabled"}'
+        values: '1x1800'
+      # Not backed up: must not fire
+      - series: 'kube_persistentvolumeclaim_created{namespace="monitoring", persistentvolumeclaim="loki-data"}'
+        values: '0+0x1800'
+    alert_rule_test:
+      # A new volume has 35 days
+      - eval_time: 839h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts: []
+      # Then the one with no test fires
+      - eval_time: 842h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: minecraft
+              persistentvolumeclaim: minecraft-data
+            exp_annotations:
+              runbook_url: &volume_runbook_url https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#volumerestoretestoverdue
+              summary: Restoring volume minecraft/minecraft-data hasn't been tested successfully for over 35 days
+              description: >-
+                minecraft-data in minecraft is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+      # 35 days after its only success, so does the one that stopped
+      - eval_time: 1082h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: minecraft
+              persistentvolumeclaim: minecraft-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume minecraft/minecraft-data hasn't been tested successfully for over 35 days
+              description: >-
+                minecraft-data in minecraft is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+          - exp_labels:
+              severity: error
+              namespace: grist
+              persistentvolumeclaim: grist-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume grist/grist-data hasn't been tested successfully for over 35 days
+              description: >-
+                grist-data in grist is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+      # 35 days after its test was made, so does the one that's never succeeded
+      - eval_time: 1322h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: minecraft
+              persistentvolumeclaim: minecraft-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume minecraft/minecraft-data hasn't been tested successfully for over 35 days
+              description: >-
+                minecraft-data in minecraft is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+          - exp_labels:
+              severity: error
+              namespace: grist
+              persistentvolumeclaim: grist-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume grist/grist-data hasn't been tested successfully for over 35 days
+              description: >-
+                grist-data in grist is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+          - exp_labels:
+              severity: error
+              namespace: outline
+              persistentvolumeclaim: outline-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume outline/outline-data hasn't been tested successfully for over 35 days
+              description: >-
+                outline-data in outline is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+      # And no others by the end
+      - eval_time: 1800h
+        alertname: VolumeRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: minecraft
+              persistentvolumeclaim: minecraft-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume minecraft/minecraft-data hasn't been tested successfully for over 35 days
+              description: >-
+                minecraft-data in minecraft is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+          - exp_labels:
+              severity: error
+              namespace: grist
+              persistentvolumeclaim: grist-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume grist/grist-data hasn't been tested successfully for over 35 days
+              description: >-
+                grist-data in grist is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.
+          - exp_labels:
+              severity: error
+              namespace: outline
+              persistentvolumeclaim: outline-data
+            exp_annotations:
+              runbook_url: *volume_runbook_url
+              summary: Restoring volume outline/outline-data hasn't been tested successfully for over 35 days
+              description: >-
+                outline-data in outline is backed up, but no monthly test has restored its backup in the last 35 days, or ever. The
+                test may be failing, or there may not be one. Its backups may not be restorable.

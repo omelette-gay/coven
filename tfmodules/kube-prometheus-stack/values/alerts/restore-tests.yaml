@@ -18,3 +18,30 @@ groups:
           description: >-
             The weekly test that restores {{ $labels.cronjob }}'s PostgreSQL backup hasn't succeeded in the last 8 days, or
             ever. Its backups may not be restorable.
+
+      # Starts from the volumes labelled for backup, so it also catches one with no test. Each test's CronJob has the name
+      # of its volume's claim. The tests run monthly. A new claim or test has 35 days to succeed for the first time
+      - alert: VolumeRestoreTestOverdue
+        expr: |
+          max by (namespace, persistentvolumeclaim) (kube_persistentvolumeclaim_created) < time() - 35 * 86400
+          and on (namespace, persistentvolumeclaim)
+            kube_persistentvolumeclaim_labels{label_recurring_job_longhorn_io_nightly_backup="enabled"}
+          unless on (persistentvolumeclaim)
+            label_replace(
+              (
+                max by (cronjob) (kube_cronjob_status_last_successful_time{namespace="volume-restore-test"})
+                or
+                max by (cronjob) (kube_cronjob_created{namespace="volume-restore-test"})
+              ) > time() - 35 * 86400,
+              "persistentvolumeclaim", "$1", "cronjob", "(.+)"
+            )
+        for: 5m
+        labels:
+          severity: error
+        annotations:
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#volumerestoretestoverdue
+          summary: Restoring volume {{ $labels.namespace }}/{{ $labels.persistentvolumeclaim }} hasn't been tested successfully for over 35 days
+          description: >-
+            {{ $labels.persistentvolumeclaim }} in {{ $labels.namespace }} is backed up, but no monthly test has restored its
+            backup in the last 35 days, or ever. The test may be failing, or there may not be one. Its backups may not be
+            restorable.
