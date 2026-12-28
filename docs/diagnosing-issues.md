@@ -485,6 +485,33 @@ kubectl logs -n postgres-restore-test job/<job> --all-containers --ignore-errors
 Once it's fixed, [run the test by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). A success
 clears the alert.
 
+### `VolumeRestoreTestOverdue`
+
+Every month, a CronJob in the `volume-restore-test` namespace restores each backed-up volume's newest Longhorn backup and
+checks it (see the [volume-restore-test](../tfmodules/volume-restore-test/README.md) module). This fires when a volume
+labelled for backup hasn't had a successful test in 35 days. The live volume isn't affected, but we may not be able to
+restore it, so don't leave it.
+
+First, check that there is a test. Its CronJob has the same name as the volume's claim:
+
+```shell
+kubectl get cronjobs,jobs,pods -n volume-restore-test
+```
+
+If there isn't, add one next to where the volume is defined. If there is, `KubeJobFailed` normally came first, and cleared
+a day later without anything being fixed. The Job and its logs are deleted by then, but Loki keeps the logs
+(`{namespace="volume-restore-test"}`), and they say which step failed:
+
+- **"Longhorn couldn't restore the volume":** the lines before it have Longhorn's reason. If they only say that every
+  replica failed, look in the `longhorn-manager` and `instance-manager` logs, and try an older backup (see
+  [running one by hand](../tfmodules/volume-restore-test/README.md#running-one-by-hand)).
+- **"has no finished backup":** `LonghornNoRecentBackups` should be firing too.
+- **"Gave up waiting for Longhorn to restore the volume":** often the WireGuard tunnel or grimhilde's internet connection.
+- **"It's empty":** the backup has no files on it, so check the live volume. If it's meant to be empty, set `may_be_empty`
+  on the test.
+
+Once it's fixed, run the test by hand. A success clears the alert.
+
 ### `K3sDatastoreBackupStale` / `K3sDatastoreBackupMissing`
 
 The k3s datastore is snapshotted to GCS by the `k3s-datastore-backup` systemd timer on strix (see

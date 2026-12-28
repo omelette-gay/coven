@@ -81,7 +81,8 @@ snapshot each backup leaves holds their data.
 Every month, a CronJob in the `volume-restore-test` namespace restores a volume's newest backup into a scratch volume on
 grimhilde, checks that it mounts and has files on it, and deletes it. Each volume has its own, on its own night. Every
 volume that's labelled for backup needs one, including a self-deploying app's, which has to be added by hand, as Home
-Assistant's are in `coven/apps/home-assistant.tf`.
+Assistant's are in `coven/apps/home-assistant.tf`. `VolumeRestoreTestOverdue` fires if a volume hasn't had a successful
+test for 35 days, including if it has no test.
 
 To test a restore yourself, including from a particular backup, see
 [running one by hand](../tfmodules/volume-restore-test/README.md#running-one-by-hand). It doesn't touch the live volume.
