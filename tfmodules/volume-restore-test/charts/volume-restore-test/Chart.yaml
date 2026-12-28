@@ -1,4 +1,0 @@
-apiVersion: v2
-name: volume-restore-test
-description: A monthly test that a Longhorn volume's backup can be restored
-version: 1.0.0

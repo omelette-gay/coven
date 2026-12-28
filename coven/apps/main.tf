@@ -110,7 +110,7 @@ locals {
   # The zone backups are test restored in: grimhilde, to keep the load off strix (ADR 013)
   restore_test_zone = "gs"
 
-  # grimhilde's taint (ADR 013), for the databases and Trivy's scan jobs. Keep this the same as in
+  # grimhilde's taint (ADR 013), for the databases, restore tests and Trivy's scan jobs. Keep this the same as in
   # ../bootstrap/main.tf
   location_tolerations = [{ key = "coven.omelette.gay/location", value = "gs", effect = "NoSchedule" }]
 

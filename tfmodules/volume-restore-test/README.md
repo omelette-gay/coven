@@ -4,15 +4,14 @@ Checks every month that the Longhorn backup of one volume can be restored. Call 
 that's backed up, on a different night from the others. The [object-store](../object-store/README.md) module does this
 for its own volume, when it's given `restore_test`.
 
-The test is a CronJob in the `volume-restore-test` namespace, which does what a real restore does:
+The test is a CronJob in the `volume-restore-test` namespace, which restores the backup as a new volume:
 
 1. Finds the volume behind the live claim, and its newest backup.
 2. Makes a Longhorn volume from that backup, then a PV for the volume and a claim for the PV.
 3. Starts a pod with the claim mounted, which checks that there are files on it.
 4. Deletes the pod, claim, PV and volume.
 
-It's a small local chart, `charts/volume-restore-test`. The [longhorn](../longhorn/README.md) module makes the namespace
-and its network policy.
+The [longhorn](../longhorn/README.md) module makes the namespace and its network policy.
 
 ## What it proves
 
@@ -24,10 +23,11 @@ It doesn't prove that the app can use the files, or notice ones that were alread
 
 ## Keeping the live volumes and the restored data safe
 
-- Everything a test makes is called `restore-test-<name>`, and those are the only volume, PV, claim and pod it's allowed
-  to delete. It can't change or delete backups.
+- Everything a test makes is called `restore-test-<name>`, and those are the only volume, PV, claim and pod its service
+  account can delete. It can't change or delete backups. The tests share a namespace, so this guards against mistakes,
+  rather than keeping one test from using another's service account.
 - It's allowed to create PVs, which is powerful, as a PV can point at a folder on a node or at any volume. We accept
-  that so that it's like a real restore.
+  that so that the test can use a backup without a StorageClass made for it.
 - The restored volume isn't backed up. Nothing can connect to the pod that uses it, and the pod can't connect to
   anything.
 
@@ -61,6 +61,9 @@ module "restore_test" {
 kubectl create job -n volume-restore-test --from=cronjob/<name> <name>-manual
 kubectl logs -n volume-restore-test -f job/<name>-manual
 ```
+
+The logs include what Longhorn says about the restore as it goes. If all it says is that a replica failed, the
+`longhorn-system` namespace's events and Longhorn's own logs say why.
 
 Don't run the same test twice at once, as each deletes the other's volume.
 

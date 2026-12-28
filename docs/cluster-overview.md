@@ -78,12 +78,11 @@ them directly.
 Between them, they manage:
 
 - Bootstrap: Longhorn (`longhorn-system`, the default storage class) and the namespace volume restore tests run in
-  (`volume-restore-test`), the Prometheus Operator CRDs,
-  kube-prometheus-stack with its alert rules and Grafana's Postgres cluster, the blackbox exporter and helm-exporter
-  (`monitoring`), Traefik's metrics config, cert-manager and the Let's Encrypt issuer, the HTTPS redirect middleware,
-  the CloudNativePG operator, barman-cloud plugin and PostgreSQL image catalog (`cnpg-system`), the namespace
-  PostgreSQL restore tests run in (`postgres-restore-test`), Vault (`vault`), External Secrets Operator
-  (`external-secrets`), and Keycloak and its Postgres cluster (`keycloak`)
+  (`volume-restore-test`), the Prometheus Operator CRDs, kube-prometheus-stack with its alert rules and Grafana's
+  Postgres cluster, the blackbox exporter and helm-exporter (`monitoring`), Traefik's metrics config, cert-manager and
+  the Let's Encrypt issuer, the HTTPS redirect middleware, the CloudNativePG operator, barman-cloud plugin and
+  PostgreSQL image catalog (`cnpg-system`), the namespace PostgreSQL restore tests run in (`postgres-restore-test`),
+  Vault (`vault`), External Secrets Operator (`external-secrets`), and Keycloak and its Postgres cluster (`keycloak`)
 - Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
   realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
   this-is-fine, the dead man's switch for alerting; Loki (with a
