@@ -263,9 +263,24 @@ writes to any more: those from before a major upgrade or a restore, or from an a
 stop, it would delete the last of them too, so don't leave `CNPGNoRecentBackups` firing.
 
 To restore a backup, the best way to do this is to uninstall the Helm chart and recreate the database from scratch.
-First off, rename the folder the backup is in (the one defined in `backups.google.path`) to `<db-name>-old` (or
-similar) so the new database's backups don't overwrite the old ones. Then alter the values in the cluster Helm chart
-to tell it to restore from the backup on create:
+Before deleting anything:
+
+1. Stop the app (`kubectl -n <namespace> scale deployment/<name> --replicas=0`, or the StatefulSet).
+2. Run the database's restore test for the time you want to go back to, or for the newest backup (see
+   [running one by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand)). If it fails, stop there:
+   the live database hasn't been touched.
+3. Keep the old volumes, which are otherwise deleted with the database. Note down the names this prints, one for each
+   instance, to delete them at the end:
+
+   ```shell
+   for PV in $(kubectl -n <namespace> get pvc -l cnpg.io/cluster=<cluster> -o jsonpath='{.items[*].spec.volumeName}'); do
+     kubectl patch pv $PV --type=merge -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+   done
+   ```
+
+Then uninstall the chart, and rename the folder the backup is in (the one defined in `backups.google.path`) to
+`<db-name>-old` (or similar) so the new database's backups don't overwrite the old ones. Then alter the values in the
+cluster Helm chart to tell it to restore from the backup on create:
 
 ```yaml
       mode: recovery
@@ -288,6 +303,13 @@ to tell it to restore from the backup on create:
 
 You will then want to tidy this up by reverting the values file to the previous version, and once you are confident
 that the restore has completed, you can delete the old backup folder, or leave the bucket to delete it after 90 days.
+
+Start the app again, and check its data. Once you're sure you don't need the old volumes, delete each of them:
+
+```shell
+kubectl delete pv <pv>
+kubectl -n longhorn-system delete volumes.longhorn.io <pv>
+```
 
 If the database's archive isn't in a folder named after the cluster (Keycloak's, Grafana's, GlitchTip's, Vikunja's, Grist's and
 Outline's are named after their major version, see below), also set `recovery.clusterName` to the folder's name inside
