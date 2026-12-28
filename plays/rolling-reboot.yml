@@ -41,6 +41,8 @@
               | (.[1].items | map({key: "\(.metadata.namespace)/\(.metadata.name)", value: .spec.nodeName})
                 | from_entries) as $nodes
               | .[0].items[]
+              # Restore tests are scratch databases, and one that failed is kept for a day
+              | select(.metadata.namespace != "restore-test")
               | .metadata.labels["coven.omelette.gay/preferred-zone"] as $preferred
               | $nodes["\(.metadata.namespace)/\(.status.currentPrimary)"] as $node
               | select(
