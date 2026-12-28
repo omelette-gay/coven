@@ -54,7 +54,8 @@ strix and copies the k3s admin client certificate into your kubeconfig, so it on
 credentials are full cluster-admin and don't expire quickly, so treat them as break-glass: use them for the
 investigation and go back to `login.sh` once Vault is available. A failing `login.sh` is itself a clue, as it
 usually means Vault is sealed (see [`VaultIsSealed`](#vaultissealed)) or Keycloak has a problem, not that the API
-server is down.
+server is down. If both are up but Vault rejects the login, see
+[Get into Vault when logging in with Keycloak is broken](../README.md#get-into-vault-when-logging-in-with-keycloak-is-broken).
 
 ### Reaching the hosts
 
