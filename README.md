@@ -21,7 +21,7 @@ to it won't work for you.
 
 # Getting Started
 
-You can work on this from macOS or Windows. NOTE: On Windows, Ansible only runs under WSL, so run everything under
+You can work on this from macOS or Windows, though the testlab only runs on Windows. NOTE: On Windows, Ansible only runs under WSL, so run everything under
 WSL.
 
 You will need to have the following installed (in your WSL environment if on Windows):
@@ -106,47 +106,39 @@ it from Vault.
 
 # Testlab
 
-To provision a VM which tests out our Ansible scripts and deployments, you will need [Vagrant](https://www.vagrantup.com/) installed,
-as well as the other pre-requisites defined above.
+The testlab is a Hyper-V VM for testing our Ansible scripts and deployments, so it needs Windows 11 Pro with
+[Hyper-V turned on](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/get-started/install-hyper-v).
+In WSL, install `qemu-utils` (`sudo apt install qemu-utils`) as well as the prerequisites above. Then choose a folder on a
+Windows drive to keep the VM in, outside this repo, and set it in your `~/.bash_profile` (or `~/.profile` if you don't
+have one):
+
+    export TESTLAB_DIR=/mnt/d/coven-testlab
+
+Its disk can grow to 100 GB. Then, in a new shell, run:
+
+    ./testlab.sh up
+
+The first time, this downloads Rocky's cloud image and creates the VM from it. After that, it starts the VM you have.
+The other commands are:
+
+- `./testlab.sh down` shuts it down
+- `./testlab.sh reboot` restarts it
+- `./testlab.sh destroy` deletes the VM and everything on it, so the next `up` starts from scratch
+- `./testlab.sh ssh` opens a shell on it, or runs a command, e.g. `./testlab.sh ssh uptime`
+
+Windows asks for admin access when `up` or `destroy` needs to control Hyper-V. The VM takes 14 GB of memory
+while it's running.
 
 > [!IMPORTANT]
 > Although most of the dependencies are one time install per machine and managed using your regular package manager,
 > the external Ansible roles we use are not, and you will need to update these periodically for your test lab:
 > `uv run ansible-galaxy install -r requirements.yml`.
 
-> [!NOTE]
-> **Note that on Windows, Vagrant must be installed on the Windows side**, as it runs under Hyper-V. Everything other than
-> Vagrant then runs in WSL. VirtualBox and WSL2 do not run side-by-side. On Windows, as Vagrant must run as admin to
-> control Hyper-V, there is a helper script in the repo called `./vagrant.ps1` which you can use in WSL to run Vagrant
-> as admin in Windows, so below you can run `./vagrant.ps1 up` etc to start the VM, without having to leave WSL yourself.
->
-> If you have checked out your testlab into a native WSL folder (not a mount) you will also need to configure Vagrant
-> to store its files on an NTFS drive. Add the following to your `~/.bash_profile` file, adjusting paths appropriately:
->
-> ```shell
-> export VAGRANT_DOTFILE_PATH="/mnt/d/Vagrant/Projects/omelette"
-> export VAGRANT_HOME="/mnt/d/Vagrant/home"
-> export WSLENV="VAGRANT_HOME/p:VAGRANT_DOTFILE_PATH/p:$WSLENV"
-> ```
-> 
-> You should also symlink `.vagrant` to `$VAGRANT_DOTFILE_PATH` so that commands that need the private key can still
-> find it: `ln -s $VAGRANT_DOTFILE_PATH .vagrant`
-
-You can then start the testlab by running `vagrant up` (`./vagrant.ps1 up`). On the first run on Windows you must then `vagrant reload` (`./vagrant.ps1 reload`)
-to complete the configuration of the new static IP network.
-
 > [!TIP]
 > If you're booting up the testlab for the first time in a while, you will need to [unseal Vault](#restart-and-unseal-vault-after-a-deploy-or-reboot),
 > and you might not have a valid token. To get working auth set up, run `./bootstrap-auth.sh --local` to copy over the
 > system credentials from your testlab and you can use `kubectl` like usual, then `./login.sh --local` to properly auth
 > using Vault and Keycloak.
-
-To SSH in the testlab you can run: `ssh -i .vagrant/machines/default/hyperv/private_key vagrant@192.168.57.100`.
-If you are installing (or re-installing) a new testlab, you need to trust the testlab's SSH server key:
-
-    chmod 600 .vagrant/machines/default/hyperv/private_key
-    ssh-keygen -R 192.168.57.100
-    ssh -i .vagrant/machines/default/hyperv/private_key vagrant@192.168.57.100
 
 Public DNS points every name under `testlab.omelette.gay` at the VM, so Keycloak (`auth.testlab.omelette.gay`), Vault
 (`vault.testlab.omelette.gay`), Grafana (`monitoring.testlab.omelette.gay`) and any apps you're testing work without a
@@ -259,7 +251,7 @@ You will need to edit WSL's config to let permissions to be read correctly. Edit
     [automount]
     options = "metadata,umask=022,fmask=111"
 
-This however will stop us executing some Windows files that we need to run Vagrant, to fix this, in your WSL
+This however will stop us executing `powershell.exe`, which `./testlab.sh` needs, to fix this, in your WSL
 environment, create a file `/etc/systemd/system/mnt-c-WINDOWS.mount`:
 
     [Unit]
@@ -275,23 +267,7 @@ environment, create a file `/etc/systemd/system/mnt-c-WINDOWS.mount`:
     [Install]
     WantedBy=multi-user.target
 
-And also `/etc/systemd/system/mnt-c-Program\x20Files.mount` (be careful of the `\` here, that will need escaping again in the shell).
-
-    [Unit]
-    Description=remount Program Files allowing exec bits
-    After=mnt-c.mount
-
-    [Mount]
-    What=C:/Program Files
-    Where=/mnt/c/Program Files
-    Type=drvfs
-    Options=
-
-    [Install]
-    WantedBy=multi-user.target
-
-Now `systemctl daemon-reload` and `systemctl enable mnt-c-WINDOWS.mount`, `sudo systemctl enable 'mnt-c-Program\x20Files.mount'`
-and in a Windows terminal, run `wsl --shutdown`. Next time you load your WSL instance it will now have file permissions correctly configured.
+Now `systemctl daemon-reload` and `systemctl enable mnt-c-WINDOWS.mount`, and in a Windows terminal, run `wsl --shutdown`. Next time you load your WSL instance it will now have file permissions correctly configured.
 
 ## Linux tab completion for kubectl objects
 

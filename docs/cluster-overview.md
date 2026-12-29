@@ -18,7 +18,7 @@ For the practical "how do I start investigating" guide, see [diagnosing issues](
   resources in the `.tf` files, and Terraform provider versions in the lock files. Renovate PRs are merged frequently, so
   a recent chart upgrade is a common cause of new alerts.
 - **Secrets live in Vault, never in the repo.** See [secrets](./secrets.md).
-- **New features go to the testlab first.** We prefer to develop new features on the Vagrant testlab before
+- **New features go to the testlab first.** We prefer to develop new features on the testlab before
   deploying them to coven. Bug fixes can go straight to coven. See [Testlab](#testlab).
 - **Significant decisions are recorded as ADRs** in [adr/](./adr/README.md), which say why things are the way they are.
   Check there before reversing a deliberate choice, and add one for any new decision that's hard to undo.
@@ -62,7 +62,7 @@ Everything runs against the nodes themselves, as root:
 ### What Terraform manages
 
 Terraform state is stored in the `coven-tfstate` GCS bucket. The `coven/` folder is production; `testlab/` is the
-local Vagrant VM. Each environment has three stacks, each with its own state, applied in order (see
+local Hyper-V VM. Each environment has three stacks, each with its own state, applied in order (see
 [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md) for what goes where):
 
 - `bootstrap/` - operators, CRDs and base services, and on coven the cloud resources everything else needs. It can't
@@ -546,7 +546,7 @@ These are worth knowing about as they can explain alerts and restarts:
 
 ## Testlab
 
-There is also a single-node Vagrant VM ("testlab", inventory in [testlab/](../testlab/)) used to test changes. It
+There is also a single-node Hyper-V VM ("testlab", inventory in [testlab/](../testlab/)) used to test changes. It
 uses `testlab.omelette.gay` hostnames, Vault-issued certificates instead of Let's Encrypt, and local Terraform state.
 Alerts come from production (coven) unless stated otherwise.
 

@@ -1,9 +1,9 @@
 ---
 ansible_ssh_host: 192.168.57.100
-ansible_ssh_user: vagrant
-ansible_ssh_private_key_file: "{{ '.vagrant/machines/default/*/private_key' | fileglob | first }}"
+ansible_ssh_user: testlab
+ansible_ssh_private_key_file: ~/.ssh/coven-testlab
 
-hostname: vagrant.local
+hostname: tiffany.testlab.omelette.gay
 
 k3s_agent:
   node-name: "{{ hostname }}"
