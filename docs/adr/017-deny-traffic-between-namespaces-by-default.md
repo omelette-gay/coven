@@ -111,16 +111,16 @@ link, and running another critical component. The built-in controller does what 
   can deploy (#395) are the other half of this.
 - **Home Assistant isn't contained either**, until it's off host networking.
 - **A missing allow breaks something, perhaps not straight away.** Open connections hide it until they reconnect, and
-  jobs that run weekly or monthly hide it for longer. Refused packets have to be visible before the first rollout. Each
-  rollout is one namespace or a small group, with its connections restarted to check it, and we fix forward.
+  jobs that run weekly or monthly hide it for longer. Each rollout is one namespace or a small group, with its
+  connections restarted to check it, and we fix forward. We don't log refused packets: k3s offers a sample of them, but
+  reading it needs a service of our own on each node, which isn't worth it when we know what we just changed.
 - **Some rules only matter when something moves between nodes.** The API server is on strix, so webhooks that can run
   on grimhilde must allow strix's address on the pod network, and Home Assistant's database must allow grimhilde's. The
   testlab has one node, so it can't show either. The addresses come from each node's pod range, so they're defined
   once, and change if a node is given a new range. Other traffic a node forwards may arrive from the same address, so
   these allows are for one port only.
 - **Cutting off Vault or Keycloak could lock us and CI out.** Both are needed to log in. The way back is
-  `./bootstrap-auth.sh`, which needs neither, to delete the policy before reverting it in code. We check that it works
-  before changing either namespace.
+  `sudo k3s kubectl` on strix, which needs neither, to delete the policy before reverting it in code.
 - **Pods are briefly unfiltered when they start.** We accept that: these policies are one layer, not the only one.
 - **A new app needs a policy before Traefik or Prometheus can reach it.** [Deploying apps](../deploying-apps.md) will
   have one to copy.
