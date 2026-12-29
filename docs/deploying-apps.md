@@ -177,3 +177,18 @@ the new image on its own, with a switchover. Apps don't need any extra permissio
   really need a specific minor version, set a digest-pinned `cluster.imageName` instead, but then nothing updates it.
 - Every database here uses `C` collation, the chart's default. Keep it: the catalog's minimal images have no other
   locales.
+
+## Apps defined in this repo
+
+Some apps, such as Outline and Vikunja, are deployed by Terraform from a module of their own, called from `coven/apps/`.
+Build a new one from the shared modules, and copy [outline](../tfmodules/outline/) for how they fit together:
+
+| Module | Use it for | Watch out for |
+|---|---|---|
+| [postgres-cluster](../tfmodules/postgres-cluster/) | A PostgreSQL database, with its alerts, backups and restore tests | Stagger its backup and restore test schedules from the other databases' |
+| [object-store](../tfmodules/object-store/) | S3-compatible storage | Set `longhorn_recurring_job_name` when it's first created. Changing it later moves RustFS to a new, empty volume |
+| [valkey](../tfmodules/valkey/) | A cache, or a session store | The app's pods need `client_pod_labels`, or Valkey refuses them. It's never backed up |
+| [generated-secret](../tfmodules/generated-secret/) | A secret nobody needs to know | It won't take over a Secret that already exists |
+| [keycloak-client](../tfmodules/keycloak-client/) | Logging in with Keycloak | Read [single sign-on](./sso.md) first |
+| [traefik-block-path](../tfmodules/traefik-block-path/) | Hiding metrics from the web | |
+| [volume-restore-test](../tfmodules/volume-restore-test/) | Testing the backup of any other volume | Each test needs its own night, no later than the 28th |

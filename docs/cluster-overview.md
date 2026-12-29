@@ -17,6 +17,10 @@ For the practical "how do I start investigating" guide, see [diagnosing issues](
 - **Dependency versions are bumped automatically by Renovate.** Helm chart versions are pinned in the `helm_release`
   resources in the `.tf` files, and Terraform provider versions in the lock files. Renovate PRs are merged frequently, so
   a recent chart upgrade is a common cause of new alerts.
+- **A few things are set by hand**, so a rebuild wouldn't bring them back: who's in each Keycloak group
+  ([single sign-on](./sso.md)), [Outline's workspace settings](../tfmodules/outline/README.md#first-deploy-workspace-settings),
+  Google OAuth clients and consent screens ([secrets](./secrets.md#google-cloud-access-from-the-cluster)), and GitHub's
+  rulesets and environments ([CI](./ci.md#repository-settings)).
 - **Secrets live in Vault, never in the repo.** See [secrets](./secrets.md).
 - **New features go to the testlab first.** We prefer to develop new features on the testlab before
   deploying them to coven. Bug fixes can go straight to coven. See [Testlab](#testlab).
@@ -218,6 +222,8 @@ the rule for each kind of workload).
   and have no node affinity (Vault's and Prometheus's, for example), so only the taint keeps their pods there: don't let
   one of those pods tolerate it without moving to a zonal volume first. Moving a volume means cloning it (see [moving a
   volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
+- **Changing Longhorn's tolerations means stopping everything with a volume**, as Longhorn only applies them to some of
+  its components while no volume is attached (see [its README](../tfmodules/longhorn/README.md#tolerations)).
 - **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
   Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
   (`node-taint` in its `host_vars`). k3s adds a new `node-label` to an existing node when it restarts, but doesn't

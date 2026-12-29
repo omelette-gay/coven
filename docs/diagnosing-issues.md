@@ -112,6 +112,10 @@ helm list -A --failed --pending
 Use `-o wide` so you can see which node things are on; problems that only affect one node usually point at that
 node or the network between them.
 
+Read the README of the module that installs it, in [tfmodules/](../tfmodules/), too. Some explain known quirks, such as
+[Grist's misleading log lines](../tfmodules/grist/README.md#misleading-log-lines) or [what's lost when Loki can't be
+reached](../tfmodules/logging/README.md#when-loki-cant-be-reached).
+
 ### 4. Query metrics
 
 Use Grafana's dashboards for an overview, or query Prometheus directly:

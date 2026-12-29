@@ -76,3 +76,21 @@ Apps that need their own GCP project (for an OAuth client, say) have it managed 
 to each one in the bootstrap stack ([coven/bootstrap/githubactions.tf](../coven/bootstrap/githubactions.tf)): add the
 project ID to `app_gcp_projects`, and a project owner applies that once from their own machine, since CI can't grant
 itself access. Owners, OAuth clients and consent screens can't be managed with Terraform, so are set up by hand.
+
+## Rotating a secret
+
+Terraform only writes a new value when the secret's revision is increased, so raise it by one in a pull request:
+
+| Secret | How |
+|---|---|
+| An app's Keycloak client secret | Its `keycloak_secret_revision` (see [keycloak-client](../tfmodules/keycloak-client/README.md#rotating-the-client-secret)). SSO breaks until the app has read the new one. [GlitchTip](../tfmodules/glitchtip/README.md#rotating-the-keycloak-client-secret) keeps its own copy, and [Vikunja's MCP client](../tfmodules/vikunja/README.md#rotating-the-mcp-client-secret) needs each claude.ai connector updating |
+| A value from [generated-secret](../tfmodules/generated-secret/) | Its `revision`. External Secrets Operator can take an hour to update the Secret, then restart whatever reads it |
+| A [Valkey password](../tfmodules/valkey/README.md#the-password-and-the-networkpolicy) | As above, then restart both Valkey and the app |
+| The [DKIM key](../tfmodules/outbound-mail/README.md#dkim) | `dkim_key_revision`, then restart postfix |
+| Backup keys | Nothing to do: Terraform replaces them every 30 days |
+
+**Never rotate Outline's `SECRET_KEY` or Minecraft's restic password.** Outline's database and Minecraft's backups are
+encrypted with them, so the existing data couldn't be read.
+
+If Vault is ever rebuilt without restoring it, Terraform doesn't notice that generated values are missing, as it only
+remembers the revision (see [generated-secret](../tfmodules/generated-secret/)).
