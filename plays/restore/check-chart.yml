@@ -1,0 +1,47 @@
+# Check that chart is a checkout of what's deployed, as Helm needs an app's whole chart to upgrade it
+- name: Check that there's a checkout
+  ansible.builtin.assert:
+    that: chart is defined
+    fail_msg: "{{ name }} is part of {{ release.name }}'s own chart, so set chart to that chart's folder in a checkout of its repo"
+    quiet: true
+
+- name: Check that a commit is deployed
+  ansible.builtin.assert:
+    that: release.release_values.image.tag | default('') is match('^[0-9a-f]{40}$')
+    fail_msg: "{{ release.name }}'s image.tag isn't a commit, so there's no telling which one is deployed"
+    quiet: true
+
+- name: Look up its commit
+  ansible.builtin.command:
+    argv: ["git", "-C", "{{ chart | expanduser }}", "rev-parse", "HEAD"]
+  register: chart_commit
+  changed_when: false
+
+# Other than what helm dependency build makes
+- name: Look for changes to it
+  ansible.builtin.command:
+    argv: ["git", "-C", "{{ chart | expanduser }}", "status", "--porcelain", "--", ".", ":(exclude)charts", ":(exclude)Chart.lock"]
+  register: chart_changes
+  changed_when: false
+
+- name: Check that it's what's deployed
+  ansible.builtin.assert:
+    that:
+      - chart_commit.stdout == release.release_values.image.tag
+      - chart_changes.stdout == ""
+    fail_msg: >-
+      {{ chart }} isn't what's deployed, or has changes. Run: git -C {{ chart }} fetch && git -C {{ chart }} checkout
+      {{ release.release_values.image.tag }}
+    quiet: true
+
+- name: Look up its dependencies
+  ansible.builtin.command:
+    argv: ["helm", "dependency", "list", "{{ chart | expanduser }}"]
+  register: chart_dependencies
+  changed_when: false
+
+- name: Check that they've been downloaded
+  ansible.builtin.assert:
+    that: chart_dependencies.stdout_lines[1:] | map('trim') | select | reject('match', '.*\sok$') | length == 0
+    fail_msg: "Some of the chart's dependencies are missing. Run: helm dependency build {{ chart }}"
+    quiet: true

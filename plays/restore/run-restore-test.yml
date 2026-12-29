@@ -1,0 +1,72 @@
+# Run a restore test now, with other settings, and fail if it does. Takes restore_test (its CronJob), and restore_test_env
+- name: Delete any run left from earlier
+  kubernetes.core.k8s:
+    state: absent
+    api_version: batch/v1
+    kind: Job
+    namespace: "{{ restore_test.metadata.namespace }}"
+    name: "{{ restore_test.metadata.name }}-before-restore"
+    delete_options:
+      propagationPolicy: Foreground
+    wait: true
+    wait_timeout: 600
+
+- name: Start the restore test
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: batch/v1
+      kind: Job
+      metadata:
+        name: "{{ restore_test.metadata.name }}-before-restore"
+        namespace: "{{ restore_test.metadata.namespace }}"
+      spec: >-
+        {{ test_spec | combine({'backoffLimit': 1, 'template': {'spec': {
+          'initContainers': [restore_container] + test_pod.initContainers[1:]
+        }}}, recursive=true) }}
+  vars:
+    test_spec: "{{ restore_test.spec.jobTemplate.spec }}"
+    test_pod: "{{ test_spec.template.spec }}"
+    restore_container: "{{ test_pod.initContainers[0] | combine({'env': test_pod.initContainers[0].env + restore_test_env}) }}"
+
+- name: Wait for the restore test
+  kubernetes.core.k8s_info:
+    api_version: batch/v1
+    kind: Job
+    namespace: "{{ restore_test.metadata.namespace }}"
+    name: "{{ restore_test.metadata.name }}-before-restore"
+  register: test_job
+  until: >-
+    test_job.resources[0].status.conditions | default([]) | selectattr('type', 'in', ['Complete', 'Failed'])
+    | selectattr('status', 'equalto', 'True') | length > 0
+  retries: 1440
+  delay: 10
+
+- name: Look up its pods
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ restore_test.metadata.namespace }}"
+    label_selectors: ["batch.kubernetes.io/job-name={{ restore_test.metadata.name }}-before-restore"]
+  register: test_pods
+
+# From the containers that ran, as asking for them all fails if one didn't
+- name: Get their logs
+  kubernetes.core.k8s_log:
+    namespace: "{{ restore_test.metadata.namespace }}"
+    name: "{{ item.0.metadata.name }}"
+    container: "{{ item.1.name }}"
+    tail_lines: 40
+  loop: "{{ test_pods.resources | subelements('status.initContainerStatuses') + test_pods.resources | subelements('status.containerStatuses') }}"
+  loop_control:
+    label: "{{ item.0.metadata.name }} {{ item.1.name }}"
+  when: item.1.state.terminated is defined
+  register: test_logs
+  failed_when: false
+
+- name: Check that it worked
+  ansible.builtin.assert:
+    that: test_job.resources[0].status.succeeded | default(0) > 0
+    success_msg: "{{ log_lines }}"
+    fail_msg: "{{ log_lines }}"
+  vars:
+    log_lines: "{{ test_logs.results | selectattr('log_lines', 'defined') | map(attribute='log_lines') | flatten }}"

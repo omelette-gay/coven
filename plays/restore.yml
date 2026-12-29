@@ -1,0 +1,70 @@
+# Restore a live database from its backups, replacing what's there. Run by a person: see "Restoring a PostgreSQL database"
+# in docs/backups-and-recovery.md.
+#
+#   uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres -e namespace=wedding \
+#     -e name=wedding-cluster -e workloads=deployment/wedding [-e chart=~/Code/wedding/charts/wedding] \
+#     [-e time=2026-08-13T04:00:00Z]
+- name: Restore from a backup
+  # Only for its variables, as everything here goes through the Kubernetes API
+  hosts: k3s_controllers
+  connection: local
+  gather_facts: false
+
+  module_defaults:
+    group/kubernetes.core.k8s:
+      context: "{{ kubectl_context }}"
+    group/kubernetes.core.helm:
+      context: "{{ kubectl_context }}"
+
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    kinds: [postgres]
+    target_time: "{{ time | default('') }}"
+    helm: ["helm", "--kube-context", "{{ kubectl_context }}", "--namespace", "{{ namespace }}"]
+    # How many replicas a stopped workload had, so that it can still be started if this is run again
+    replicas_annotation: coven.omelette.gay/replicas-before-restore
+    # To carry on after a failure, with -e copy=<name> added
+    same_command: >-
+      uv run ansible-playbook -i {{ inventory_dir | relpath(playbook_dir | dirname) }} plays/restore.yml -e kind={{ kind }}
+      -e namespace={{ namespace }} -e name={{ name }} -e workloads={{ workloads }}{{ ' -e chart=' ~ chart if chart is defined else '' }}{{
+      ' -e time=' ~ target_time if target_time else '' }}
+
+  tasks:
+    - name: Check the settings
+      ansible.builtin.assert:
+        that:
+          - ansible_play_hosts_all | length == 1
+          - kind is defined and kind in kinds
+          - namespace is defined and name is defined
+          - workloads is defined and workloads.split(',') | reject('match', '^(deployment|statefulset)/[a-z0-9.-]+$') | length == 0
+          - target_time is match('^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z)?$')
+        fail_msg: >-
+          Set kind ({{ kinds | join(' or ') }}), namespace, name and workloads (everything that uses the data, separated by
+          commas, e.g. deployment/vikunja), and optionally time (in UTC, e.g. 2026-08-13T04:00:00Z)
+        quiet: true
+
+    - name: Look up the nodes
+      kubernetes.core.k8s_info:
+        kind: Node
+      register: nodes
+
+    - name: Check that the kubectl context is this inventory's cluster
+      ansible.builtin.assert:
+        that: k3s_agent['node-name'] in nodes.resources | map(attribute='metadata.name')
+        fail_msg: "The kubectl context {{ kubectl_context }} has no node {{ k3s_agent['node-name'] }}"
+        quiet: true
+
+    # The restore tests only run on grimhilde, and a database isn't healthy until all its instances are
+    - name: Check that every node is ready
+      ansible.builtin.assert:
+        that:
+          - item.status.conditions | selectattr('type', 'equalto', 'Ready') | map(attribute='status') | first == 'True'
+          - not item.spec.unschedulable | default(false)
+        fail_msg: "{{ item.metadata.name }} isn't ready, or is cordoned. Fix it before restoring anything"
+        quiet: true
+      loop: "{{ nodes.resources }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+
+    - name: Restore it
+      ansible.builtin.include_tasks: "restore/{{ kind }}.yml"

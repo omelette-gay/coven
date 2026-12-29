@@ -25,6 +25,8 @@ Each backed-up database has a second account for testing restores ([PostgreSQL](
 delete them. Its key is in Vault at `backups/<name>/restore-test-service-account-key`, or
 `backups/<name>/restore-test-service-account-creds` for MariaDB.
 
+The accounts and Vault paths use the module's `service_name`, which isn't always the same as the folder's name.
+
 ## Recovering deleted backups
 
 Each service can delete its own backups, as most of them manage their own retention. So the bucket has [soft
@@ -92,11 +94,12 @@ After upgrading Longhorn, run one rather than waiting for the next night a test 
 ### Moving a volume to another zone
 
 Each volume has one replica, in the zone of the node its first pod ran on, and its PV has node affinity for that zone
-([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). A PV's node affinity can't be
-changed, so to move a volume to another zone (because its workload has to run somewhere else, or a node is being
-replaced), copy it onto a new volume in the new zone under the same claim name. Longhorn copies a volume by cloning
-it: a new claim with the old one as its `dataSource`. A clone can't take its source's name, so it takes two: to a
-temporary claim in the new zone, then back to the original name.
+([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). Older PVs may have none, so that only
+grimhilde's taint keeps their pods on strix. A PV's node affinity can't be changed, so to move a volume to another zone
+(because its workload has to run somewhere else, or a node is being replaced), copy it onto a new volume in the new zone
+under the same claim name. Longhorn copies a volume by cloning it: a new claim with the old one as its `dataSource`. A
+clone can't take its source's name, so it takes two: to a temporary claim in the new zone, then back to the original
+name.
 
 This needs the workload stopped for as long as the copies take, which is about as long as reading the volume twice
 (across the WireGuard tunnel if it's moving between sites). It doesn't touch the volume's backups, but the new volume
@@ -275,58 +278,70 @@ bucket, in `coven/bootstrap/backups.tf`, deletes anything in `cnpg/` after 90 da
 writes to any more: those from before a major upgrade or a restore, or from an app we've removed. If a database's backups
 stop, it would delete the last of them too, so don't leave `CNPGNoRecentBackups` firing.
 
-To restore a backup, the best way to do this is to uninstall the Helm chart and recreate the database from scratch.
-Before deleting anything:
+### Restoring a PostgreSQL database
 
-1. Stop the app (`kubectl -n <namespace> scale deployment/<name> --replicas=0`, or the StatefulSet).
-2. Run the database's restore test for the time you want to go back to, or for the newest backup (see
-   [running one by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand)). If it fails, stop there:
-   the live database hasn't been touched.
-3. Keep the old volumes, which are otherwise deleted with the database. Note down the names this prints, one for each
-   instance, to delete them at the end:
-
-   ```shell
-   for PV in $(kubectl -n <namespace> get pvc -l cnpg.io/cluster=<cluster> -o jsonpath='{.items[*].spec.volumeName}'); do
-     kubectl patch pv $PV --type=merge -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
-   done
-   ```
-
-Then uninstall the chart, and rename the folder the backup is in (the one defined in `backups.google.path`) to
-`<db-name>-old` (or similar) so the new database's backups don't overwrite the old ones. Then alter the values in the
-cluster Helm chart to tell it to restore from the backup on create:
-
-```yaml
-      mode: recovery
-      recovery:
-        method: plugin
-        pluginConfiguration:
-          name: barman-cloud.cloudnative-pg.io
-        pitrTarget:
-          time: <recovery in ISO 8601 format e.g,. 2026-08-13T04:00:00Z>
-        database: <name of database in the cluster (probably specified in the previous initdb block)>
-
-        provider: google
-        google:
-          bucket: coven-backups
-          path: "/cnpg/<db-name>-old/" # or whatever you renamed the old backup folder to
-        secret:
-          create: false
-          name: <gcp-backup-creds-secret-name>
-```
-
-You will then want to tidy this up by reverting the values file to the previous version, and once you are confident
-that the restore has completed, you can delete the old backup folder, or leave the bucket to delete it after 90 days.
-
-Start the app again, and check its data. Once you're sure you don't need the old volumes, delete each of them:
+`plays/restore.yml` replaces a live database with one restored from its backups, either to the end of its archive or to
+a point in time. It works for every database with a [restore test](#testing-restores), including the self-deploying
+apps'. Log in with `./login.sh --coven` and `gcloud auth login`, as someone with access to the `coven-omelette-gay`
+project, then run it from the repo root:
 
 ```shell
-kubectl delete pv <pv>
-kubectl -n longhorn-system delete volumes.longhorn.io <pv>
+uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres \
+  -e namespace=<namespace> -e name=<cluster> -e workloads=deployment/<app>[,statefulset/<other>] \
+  [-e chart=<folder>] [-e time=<UTC, e.g. 2026-08-13T04:00:00Z>]
 ```
 
-If the database's archive isn't in a folder named after the cluster (Keycloak's, Grafana's, GlitchTip's, Vikunja's, Grist's and
-Outline's are named after their major version, see below), also set `recovery.clusterName` to the folder's name inside
-the path, e.g. `db-cluster-pg18` (`grafana-db-cluster-pg18` for Grafana).
+- `workloads` is everything that connects to the database. If you miss one, the play stops before changing the database,
+  and says what's still connected.
+- `chart` is only for the self-deploying apps, whose database is part of their own chart. It's the chart's folder in a
+  checkout of the app's repo (e.g. `~/Code/wedding/charts/wedding`), which has to be at the commit that's deployed. The
+  play says how to get it there if it isn't.
+
+It asks for confirmation, then:
+
+1. Stops the workloads, and archives the database's newest changes
+2. Copies the database's archive to `<archive>-before-restore-<date>`, in the same folder, and runs the restore test on
+   the copy, for the time you gave
+3. Deletes the database, keeping its volumes, and clears the original archive, as a new database can't archive to one
+   that isn't empty
+4. Runs `helm upgrade` with the chart's settings for restoring from the copy, which creates the database again
+5. Once it's restored, runs `helm rollback` to put the original values back
+6. Takes a backup, and starts any workloads Helm hasn't already
+
+Don't deploy the app until it has finished, or merge anything to `main` here, as that deploys every database made by our
+Terraform. It won't start unless every node is ready, as the restore test only runs on grimhilde.
+
+If it fails before deleting the database, it starts the workloads again, and nothing has changed. If it's killed before
+then, they're still stopped, so run it again with the same settings. **If it stops after that, fix the problem and run it
+again with `-e copy=<name>` added.** It prints the whole command. It carries on from step 3. Only delete the new
+`Cluster` if its primary can't be restored (see `kubectl cnpg status`), as the app may already be using it.
+
+**To restore to a different time afterwards**, use the copy, as the new archive only starts from the restored database.
+This loses everything written since the first restore:
+
+1. Scale the workloads down, and delete the `Cluster`
+2. Replace the archive with the copy:
+
+   ```shell
+   gcloud storage rm --recursive gs://coven-backups/cnpg/<folder>/<archive>/
+   gcloud storage rsync --recursive gs://coven-backups/cnpg/<folder>/<copy> gs://coven-backups/cnpg/<folder>/<archive>
+   ```
+3. Scale the workloads back up, though they won't work yet, and run the play again with the new time and without `copy`
+
+To restore Keycloak itself, get access with `./bootstrap-auth.sh --coven`, as you can't log in through Keycloak.
+
+After restoring a self-deploying app's database to a point in time, run the app's deploy workflow. The play doesn't run
+the app's database migrations, so any since then are missing.
+
+CNPG leaves 5 minutes between restarting databases, so the restore test can take that much longer if another has just been
+restarted.
+
+Check the app's data afterwards. The play finishes by printing how to delete the old volumes, once you're sure you don't
+need them. The bucket deletes the copy after 90 days.
+
+If the database is down, or its archiving is failing, the play says so when it asks for confirmation. It can still restore
+what's in the archive, even if the `Cluster` has been deleted, as long as its Helm release is there. Changes that hadn't
+been archived yet are lost, which is normally the last 5 minutes at most.
 
 Grafana keeps everything it has in its database (`grafana-db-cluster` in `monitoring`), on no volume of its own. The
 dashboards, datasources and alert rules we provision are rebuilt from files and ConfigMaps whenever it starts, so what
@@ -426,6 +441,10 @@ Then to enable backups, you can add this block to the Helm chart:
       compression: gzip
 ```
 
+**Never delete the `<release-name>-mariadb-cluster-root` Secret when restoring.** Root's password has to match the one
+in the backup, or the operator's probes can't log in and the restored database keeps restarting. Uninstalling the chart
+leaves the Secret there.
+
 To restore a backup, you can uninstall the existing Helm chart and then delete the pvc associated with it to ensure it
 is fully deleted (`kubectl -n <namespace> get pvc`, then `kubectl -n <namespace> delete pvc <pvc-name>`). Now you
 recreate it specifying the backup to restore in the Helm values:
@@ -506,8 +525,9 @@ empty cluster when there may be a backup it couldn't see.
 Use this if strix's datastore is lost or corrupted, or strix has to be rebuilt. strix is the only controller, so the
 Kubernetes API, and with it Vault, will be down throughout.
 
-1. **Check there's a usable snapshot.** If strix is still running, run `sudo k3s-datastore-backup-verify`. Otherwise
-   look in the bucket in the GCP console, under `coven-backups/k3s/strix/`. The restore uses the newest
+1. **Check there's a usable snapshot.** If k3s is still running, run `sudo k3s-datastore-backup-verify`. It compares
+   the snapshot with the live cluster, so without `state.db` or a working API it fails, however good the snapshot is.
+   Otherwise look in the bucket in the GCP console, under `coven-backups/k3s/strix/`. The restore uses the newest
    `state-*.db.gz`. If the newest one is bad (e.g. it was taken after whatever went wrong), see
    [restoring an older snapshot](#restoring-an-older-snapshot) instead.
 2. **Get strix to a state where the restore will run.**
@@ -563,23 +583,31 @@ Kubernetes API, and with it Vault, will be down throughout.
      The rest have no off-site copy of their own:
      - CNPG instances: the standby on grimhilde survives, and CNPG fails over to it. Then
        [rebuild](#rebuilding-an-instance) the instance that was on strix. If grimhilde's copy is lost too, restore
-       the database from Barman (above).
+       the database from Barman (above), if it's backed up there.
      - MariaDB databases: restore from their own backups (above).
      - Minecraft's world: restore from the restic repository in its `restic` volume, which Longhorn does back up
        (see [Minecraft worlds](#minecraft-worlds)).
      - Prometheus, Loki and its RustFS store, Alertmanager, Grist's Valkey, the mail queue and Trivy's database: these
        are lost. Delete each faulted volume, claim and PV, and let the workload make new ones.
 
-   Losing grimhilde instead (without needing this runbook) loses Home Assistant's two volumes and the CNPG standbys
-   there. Once a new grimhilde has joined with the same zone label and taint, restore Home Assistant's from their
-   backups the same way (their PVs have node affinity for `gs`, so they wait for it), and rebuild the standbys.
+   Losing grimhilde instead (without needing this runbook) loses the volumes there, including one instance of each CNPG
+   database. CNPG fails over to strix if that was the primary. Once a new grimhilde has joined with the same zone label
+   and taint, restore the volumes that have Longhorn backups the same way (their PVs have node affinity for `gs`, so
+   they wait for it), and rebuild the CNPG instances.
 7. **Unseal Vault** if you didn't in step 6.
-8. **Run the normal deploy** by re-running the "Configure Coven hosts" and "Deploy cluster configuration" GitHub
-   Actions workflows (the second applies the three Terraform stacks in order), so that everything, including the
-   cluster's services and the normal backup credentials, is put back as it should be. If you used temporary WireGuard
-   keys in step 4, run `sudo systemctl restart wg-quick@wg0` on strix between the two workflows, as Ansible doesn't
-   restart `wg0` when its keys change, and check that grimhilde becomes `Ready`. Then delete the service account key
-   you created in step 3.
+
+   If Vault had to be rebuilt without its backup, Terraform won't generate its secrets again by itself, as it remembers
+   having written them. Increase the `revision` of each [generated secret](../tfmodules/generated-secret/README.md),
+   except any that encrypt data you still have, which can't be read with a new one.
+8. **Run the normal deploy** by running the "Deploy cluster configuration" GitHub Actions workflow by hand, so that
+   everything, including the cluster's services and the normal backup credentials, is put back as it should be. It
+   applies the three Terraform stacks in order, then configures the hosts, even if a stack failed.
+
+   If you used temporary WireGuard keys in step 4, grimhilde is still `NotReady` while the stacks are applied, so some
+   may fail. Once the workflow has finished, run `sudo systemctl restart wg-quick@wg0` on strix, as Ansible doesn't
+   restart `wg0` when its keys change. Check that grimhilde becomes `Ready`, then run the workflow again.
+
+   Then delete the service account key you created in step 3.
 9. **Expect things to be out of date.** Anything that changed in the cluster after the snapshot was taken (up to about
    6.5 hours) is lost. Ansible, Terraform and app deploys put back most of it, so re-run the Terraform workflow and any
    app deploys from that window. CNPG and MariaDB can be restored from their own backups if their data doesn't
@@ -608,7 +636,8 @@ Then carry on from step 4. The restore task will see that `state.db` exists and 
 
 ### Backup credentials going stale
 
-The backup service account key on strix is written by Ansible, so it only changes when the "Configure Coven hosts"
-workflow runs (on merges to `main`). Terraform replaces the key every 30 days and deletes the old one, so if nothing
-has been merged since the key was rotated, uploads fail with an authentication error and `K3sDatastoreBackupStale`
-fires. Re-running the "Configure Coven hosts" workflow fixes it.
+The backup service account key on strix is written by Ansible. Terraform replaces the key every 30 days, when it's next
+applied, and deletes the old one. The "Deploy cluster configuration" workflow configures the hosts after applying
+Terraform, so strix normally gets the new key in the same run. If that part failed or was cancelled, or someone applied
+Terraform by hand, uploads fail with an authentication error and `K3sDatastoreBackupStale` fires. Running the workflow
+again fixes it.

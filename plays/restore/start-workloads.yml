@@ -1,0 +1,41 @@
+# Start what stop-workloads.yml stopped, if Helm hasn't already. Takes wait_until_ready
+- name: Look up the workloads
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item.split('/')[0] }}"
+    namespace: "{{ namespace }}"
+    name: "{{ item.split('/')[1] }}"
+  loop: "{{ workloads.split(',') }}"
+  register: stopped_workloads
+
+- name: Start the workloads
+  kubernetes.core.k8s:
+    state: patched
+    api_version: apps/v1
+    kind: "{{ item.item.split('/')[0] }}"
+    namespace: "{{ namespace }}"
+    name: "{{ item.item.split('/')[1] }}"
+    definition:
+      metadata:
+        annotations: "{{ {replicas_annotation: none} }}"
+      spec:
+        replicas: "{{ item.resources[0].metadata.annotations[replicas_annotation] | int }}"
+  loop: "{{ stopped_workloads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: replicas_annotation in item.resources[0].metadata.annotations | default({})
+
+- name: Wait for the workloads to be ready
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item.split('/')[0] }}"
+    namespace: "{{ namespace }}"
+    name: "{{ item.split('/')[1] }}"
+  loop: "{{ workloads.split(',') }}"
+  register: started
+  until: >-
+    started.resources[0].status.observedGeneration == started.resources[0].metadata.generation
+    and started.resources[0].status.readyReplicas | default(0) == started.resources[0].spec.replicas
+  retries: 60
+  delay: 10
+  when: wait_until_ready

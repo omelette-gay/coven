@@ -1,0 +1,207 @@
+# Create the database from the copy, once the old one has been deleted. This is where it carries on from with copy set
+- name: Look for attempts to restore from this copy
+  ansible.builtin.include_tasks: helm-history.yml
+
+- name: Look up the database again
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: remaining
+  # In case it's still being deleted
+  until: remaining.resources is defined and (remaining.resources | length == 0 or remaining.resources[0].metadata.deletionTimestamp is not defined)
+  retries: 60
+  delay: 10
+
+# Every database has its own ID, which a restored one keeps
+- name: Look up the ID of the database in the copy
+  ansible.builtin.command:
+    argv: ["gcloud", "storage", "cat", "{{ archive_folder }}/{{ copy_name }}/base/*/backup.info"]
+  register: backup_info
+  changed_when: false
+
+- name: Check that it's not the old database, or a new empty one
+  ansible.builtin.assert:
+    that: remaining.resources | length == 0 or attempts | length > 0
+    fail_msg: >-
+      {{ namespace }}/{{ name }} {{ 'is the old database, or has already been restored. To restore it again, run this without copy'
+      if remaining.resources | map(attribute='status.systemID', default='') | first | default('') == copy_id
+      else "isn't the database in the copy, probably because it was deployed again after that was deleted. Check that there's"
+      ~ " nothing in it you need, delete the Cluster, then run this again" }}
+    quiet: true
+  vars:
+    copy_id: "{{ backup_info.stdout | regex_findall('systemid=(\\d+)') | last }}"
+
+- name: Create the database
+  when: remaining.resources | length == 0
+  block:
+    - name: Check that the copy has backups in
+      ansible.builtin.command:
+        argv: ["gcloud", "storage", "ls", "{{ archive_folder }}/{{ copy_name }}/base/"]
+      changed_when: false
+
+    - name: Look for the original archive
+      ansible.builtin.command:
+        argv: ["gcloud", "storage", "ls", "{{ archive_folder }}/"]
+      register: archives
+      changed_when: false
+
+    - name: Clear it, now that nothing is writing to it
+      ansible.builtin.command:
+        argv: ["gcloud", "storage", "rm", "--recursive", "{{ archive_folder }}/{{ server_name }}/"]
+      changed_when: true
+      when: archive_folder ~ '/' ~ server_name ~ '/' in archives.stdout_lines
+
+    - name: Wait for the old database's claims to go
+      kubernetes.core.k8s_info:
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        label_selectors: ["cnpg.io/cluster={{ name }}"]
+      register: old_claims
+      until: old_claims.resources | default([none]) | length == 0
+      retries: 60
+      delay: 5
+
+    # Without hooks, as an app's migrations would run before the database is ready
+    - name: Upgrade it with the settings to restore from the copy
+      kubernetes.core.helm:
+        name: "{{ release.name }}"
+        namespace: "{{ namespace }}"
+        chart_ref: "{{ chart | expanduser if is_app_chart else 'cluster' }}"
+        chart_repo_url: "{{ omit if is_app_chart else 'https://cloudnative-pg.github.io/charts' }}"
+        chart_version: "{{ omit if is_app_chart else release.chart | regex_replace('^cluster-', '') }}"
+        reset_values: false
+        reuse_values: true
+        disable_hook: true
+        release_values: "{{ recovery_values }}"
+      when: attempts | length == 0
+
+    # The helm module does nothing if only the database is missing
+    - name: Create it again if it has been deleted since an earlier attempt
+      ansible.builtin.command:
+        argv: "{{ helm + ['rollback', release.name, attempts | max | string, '--no-hooks'] }}"
+      changed_when: true
+      when: attempts | length > 0
+
+    # So that it doesn't start until there's a database. Rolling Helm back starts it
+    - name: Stop the app again, if Helm has started it
+      ansible.builtin.include_tasks: stop-workloads.yml
+
+# CNPG also calls it unrecoverable if copying the primary to a standby fails, but then tries again
+- name: Wait for the database to be restored
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: restored
+  until: >-
+    restored.resources | default([]) | length == 1 and (
+      ('unrecoverable' in restored.resources[0].status.phase | default('')
+        and restored.resources[0].status.readyInstances | default(0) == 0)
+      or (restored.resources[0].status.phase | default('') == 'Cluster in healthy state'
+        and restored.resources[0].status.readyInstances | default(0) == restored.resources[0].spec.instances)
+    )
+  retries: 240
+  delay: 15
+
+- name: Check that it was, as CNPG can recover from calling one unrecoverable
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: healthy
+  until: healthy.resources | default([]) | map(attribute='status.phase', default='') | list == ['Cluster in healthy state']
+  retries: 20
+  delay: 15
+
+- name: Check that it's the one from the copy
+  ansible.builtin.assert:
+    that: healthy.resources[0].status.systemID == copy_id
+    fail_msg: >-
+      {{ namespace }}/{{ name }} isn't the database in the copy, probably because it was deployed again during the restore.
+      Check that there's nothing in it you need, delete the Cluster, then run this again
+    quiet: true
+  vars:
+    copy_id: "{{ backup_info.stdout | regex_findall('systemid=(\\d+)') | last }}"
+
+- name: Remember that, for the message if anything fails from here on
+  ansible.builtin.set_fact:
+    is_restored: true
+
+- name: Look at Helm's history again
+  ansible.builtin.include_tasks: helm-history.yml
+
+# Or if an earlier attempt was stopped while doing this. Otherwise, there has been a deploy since, which this mustn't undo
+- name: Put Helm's original values back
+  ansible.builtin.command:
+    argv: "{{ helm + ['rollback', release.name, original_revision | string, '--no-hooks'] }}"
+  changed_when: true
+  when: current_revision | int in attempts or is_rollback_unfinished
+
+- name: Back it up
+  kubernetes.core.k8s:
+    state: present
+    generate_name: "{{ name }}-after-restore-"
+    definition:
+      apiVersion: postgresql.cnpg.io/v1
+      kind: Backup
+      metadata:
+        namespace: "{{ namespace }}"
+      spec:
+        cluster:
+          name: "{{ name }}"
+        method: plugin
+        pluginConfiguration:
+          name: barman-cloud.cloudnative-pg.io
+  register: backup
+
+- name: Wait for the backup
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Backup
+    namespace: "{{ namespace }}"
+    name: "{{ backup.result.metadata.name }}"
+  register: backup_status
+  until: backup_status.resources | default([]) | map(attribute='status.phase', default='') | intersect(['completed', 'failed']) | length > 0
+  failed_when: backup_status.resources | default([]) | map(attribute='status.phase', default='') | list != ['completed']
+  retries: 240
+  delay: 15
+
+- name: Start the app
+  ansible.builtin.include_tasks: start-workloads.yml
+  vars:
+    wait_until_ready: false
+
+# So that no copy can be used again by mistake, which would clear everything written since
+- name: Record that the restore has finished
+  ansible.builtin.command:
+    argv: ["gcloud", "storage", "rm", "{{ archive_folder }}/{{ server_name }}-before-restore-*.tested"]
+  changed_when: true
+
+- name: Look up the old volumes
+  kubernetes.core.k8s_info:
+    kind: PersistentVolume
+  register: volumes
+
+- name: Say what's left to do
+  ansible.builtin.debug:
+    msg: >-
+      {{ next_steps[:1] + (migrations if is_app_chart and target_time else []) + next_steps[1:]
+      + old_volumes | map('regex_replace', '^(.*)$', delete_command) }}
+  vars:
+    next_steps:
+      - "Restored {{ namespace }}/{{ name }}. Check the app's data."
+      - "The bucket deletes the old archive after 90 days: {{ archive_folder }}/{{ copy_name }}"
+      - "Once you're sure you don't need the old volumes, delete them:"
+    migrations:
+      - "Now run {{ release.name }}'s deploy workflow, as any database migrations since {{ target_time }} haven't been run"
+    old_volumes: >-
+      {{ volumes.resources | selectattr('status.phase', 'equalto', 'Released')
+      | selectattr('spec.claimRef.namespace', 'equalto', namespace)
+      | selectattr('spec.claimRef.name', 'match', '^' ~ name ~ '-\d+') | map(attribute='metadata.name') }}
+    delete_command: >-
+      kubectl --context {{ kubectl_context }} delete pv \1 && kubectl --context {{ kubectl_context }} -n longhorn-system
+      delete volumes.longhorn.io \1

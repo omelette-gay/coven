@@ -1,0 +1,192 @@
+# Copy the archive, run the restore test on the copy, and delete the database
+- name: Check that a restore isn't under way
+  ansible.builtin.assert:
+    that:
+      - settings.spec.bootstrap.recovery is not defined or '-before-restore-' not in settings.spec.externalClusters | to_json
+      - live.metadata.deletionTimestamp is not defined
+    fail_msg: >-
+      A restore of {{ namespace }}/{{ name }} is under way, or it's being deleted. To carry on with a restore, set copy to the
+      copy it made, which is in {{ archive_folder }}. Otherwise, wait until it has been deleted
+    quiet: true
+
+- name: Check that the last deploy worked
+  ansible.builtin.assert:
+    that: release.status == 'deployed'
+    fail_msg: >-
+      {{ release.name }}'s last deploy is {{ release.status }}, so Helm can't upgrade it reliably. If it failed, deploy it
+      again first. If it was interrupted, roll it back with helm rollback first
+    quiet: true
+
+- name: Check that it takes connections
+  kubernetes.core.k8s_exec:
+    namespace: "{{ namespace }}"
+    pod: "{{ live.status.currentPrimary | default(name ~ '-1') }}"
+    container: postgres
+    command: psql --no-psqlrc -Atqc "SELECT 1"
+  register: connects
+  changed_when: false
+  failed_when: false
+
+- name: Check whether it's archiving
+  ansible.builtin.set_fact:
+    is_up: "{{ connects.rc | default(1) == 0 }}"
+    is_archiving: >-
+      {{ connects.rc | default(1) == 0 and live.status.conditions | default([]) | selectattr('type', 'equalto', 'ContinuousArchiving')
+      | selectattr('status', 'equalto', 'True') | length > 0 }}
+
+- name: Look for backups to restore
+  ansible.builtin.command:
+    argv: ["gcloud", "storage", "ls", "{{ archive_folder }}/{{ server_name }}/base/"]
+  register: backups
+  changed_when: false
+  failed_when: false
+
+- name: Check that there are some
+  ansible.builtin.assert:
+    that: backups.rc == 0
+    fail_msg: >-
+      Couldn't find any backups in {{ archive_folder }}/{{ server_name }}: {{ backups.stderr }}. Check that you're logged in
+      to Google, and whether an earlier restore has left a copy next to it, to carry on from with -e copy=<name>
+    quiet: true
+
+- name: Confirm the restore
+  ansible.builtin.pause:
+    prompt: |
+      This REPLACES a live database on {{ cluster_domain }}:
+
+        Database:    {{ namespace }}/{{ name }} (PostgreSQL)
+        Restores to: {{ target_time or 'the end of its archive' }}
+        Archive:     {{ archive_folder }}/{{ server_name }}
+        Helm:        upgrades {{ release.name }} from {{ chart if is_app_chart else 'the public chart' }}
+        Stops:       {{ workloads }}
+      {% if not is_archiving %}
+        WARNING:     it's down, or its archiving is failing, so its newest changes may not be in the archive
+      {% endif %}
+
+      Don't deploy {{ release.name }} until this has finished. Type {{ namespace }}/{{ name }} to go ahead
+  register: confirmation
+  when: confirm is not defined
+
+- name: Check the answer
+  ansible.builtin.assert:
+    that: (confirm | default(confirmation.user_input | default(''))) == namespace ~ '/' ~ name
+    fail_msg: Not confirmed, so nothing has been changed
+    quiet: true
+
+- name: Make and check the copy, with the app stopped
+  block:
+    - name: Stop the app
+      ansible.builtin.include_tasks: stop-workloads.yml
+
+    - name: Check that nothing is using the database
+      ansible.builtin.include_tasks: postgres-check-unused.yml
+
+    # The transaction is because a restore to a point in time needs there to be one after it
+    - name: Finish the current WAL segment
+      kubernetes.core.k8s_exec:
+        namespace: "{{ namespace }}"
+        pod: "{{ live.status.currentPrimary }}"
+        container: postgres
+        command: >-
+          psql --no-psqlrc -Atq -c "SELECT pg_current_xact_id()" -c "SELECT pg_walfile_name(pg_current_wal_insert_lsn())"
+          -c "SELECT pg_switch_wal()"
+      register: wal
+      failed_when: wal.rc != 0
+      when: is_archiving
+
+    - name: Wait for it to be archived
+      kubernetes.core.k8s_exec:
+        namespace: "{{ namespace }}"
+        pod: "{{ live.status.currentPrimary }}"
+        container: postgres
+        command: psql --no-psqlrc -Atqc "SELECT last_archived_wal >= '{{ wal.stdout_lines[1] }}' FROM pg_stat_archiver"
+      register: archived
+      until: archived.stdout | default('') | trim == "t"
+      retries: 60
+      delay: 5
+      changed_when: false
+      when: is_archiving
+
+    - name: Copy the archive
+      ansible.builtin.command:
+        argv:
+          - gcloud
+          - storage
+          - rsync
+          - --recursive
+          - "{{ archive_folder }}/{{ server_name }}"
+          - "{{ archive_folder }}/{{ copy_name }}"
+      changed_when: true
+
+    - name: Test the copy
+      ansible.builtin.include_tasks: run-restore-test.yml
+      vars:
+        restore_test_env: >-
+          {{ [{'name': 'SERVER_NAME', 'value': copy_name}]
+          + ([{'name': 'TARGET_TIME', 'value': target_time}] if target_time else [])
+          + ([] if is_archiving else [{'name': 'SKIP_RECENT_CHECK', 'value': 'true'}]) }}
+
+    # Again, as something that was restarting the first time would lose what it has written since
+    - name: Check that nothing has started using it
+      ansible.builtin.include_tasks: postgres-check-unused.yml
+
+    - name: Check whether the app has been deployed since
+      ansible.builtin.include_tasks: helm-history.yml
+
+    - name: Check that it hasn't
+      ansible.builtin.assert:
+        that: current_revision | int == release.revision | int
+        fail_msg: "{{ release.name }} has been deployed since this started"
+        quiet: true
+
+    - name: Look up its volumes
+      kubernetes.core.k8s_info:
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        label_selectors: ["cnpg.io/cluster={{ name }}"]
+      register: claims
+
+    - name: Keep them when the database is deleted
+      kubernetes.core.k8s:
+        state: patched
+        kind: PersistentVolume
+        name: "{{ item }}"
+        definition:
+          spec:
+            persistentVolumeReclaimPolicy: Retain
+      loop: "{{ claims.resources | map(attribute='spec.volumeName') }}"
+
+    # Last, as it lets postgres-check-copy.yml accept the copy, and the original archive be cleared
+    - name: Record that the copy passed, and for which time
+      ansible.builtin.command:
+        argv: ["gcloud", "storage", "cp", "-", "{{ archive_folder }}/{{ copy_name }}.tested"]
+        stdin: "{{ target_time or 'newest' }}"
+      changed_when: true
+  rescue:
+    - name: Start the app again
+      ansible.builtin.include_tasks: start-workloads.yml
+      vars:
+        wait_until_ready: false
+
+    - name: Say what went wrong
+      ansible.builtin.fail:
+        msg: >-
+          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see above') }}. The database hasn't
+          been changed, and the app has been started again
+
+- name: Say how to carry on if this is stopped
+  ansible.builtin.debug:
+    msg: "Deleting the database. If this is stopped from here on, carry on with: {{ same_command }} -e copy={{ copy_name }}"
+
+- name: Delete the database
+  kubernetes.core.k8s:
+    state: absent
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+    delete_options:
+      propagationPolicy: Foreground
+    wait: true
+    # CNPG gives each instance up to 30 minutes to stop
+    wait_timeout: 2100
