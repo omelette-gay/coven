@@ -31,8 +31,8 @@ locals {
   # Taken from the resource that writes it, so the Secret is only synced once it's there
   vault_secret_name = coalesce(one(vault_kv_secret_v2.hmac[*].name), one(vault_kv_secret_v2.service_account_key[*].name))
 
-  # Made by the bootstrap stack, in coven/bootstrap/backups.tf
-  bucket_metadata_role = "projects/${var.project_id}/roles/backupBucketMetadata"
+  # The second is made by the bootstrap stack, in coven/bootstrap/backups.tf
+  bucket_metadata_role = local.use_hmac ? "roles/storage.legacyBucketReader" : "projects/${var.project_id}/roles/backupBucketMetadata"
 }
 
 resource "google_service_account" "this" {
@@ -59,7 +59,7 @@ resource "google_storage_bucket_iam_member" "objects" {
 # can't read, change or delete any outside the folder.
 resource "google_storage_bucket_iam_member" "bucket_metadata" {
   bucket = var.backup_bucket
-  role   = local.use_hmac ? "roles/storage.legacyBucketReader" : local.bucket_metadata_role
+  role   = local.bucket_metadata_role
   member = google_service_account.this.member
 }
 

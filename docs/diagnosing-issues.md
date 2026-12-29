@@ -485,6 +485,33 @@ kubectl logs -n postgres-restore-test job/<job> --all-containers --ignore-errors
 Once it's fixed, [run the test by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). A success
 clears the alert.
 
+### `MariaDBRestoreTestOverdue`
+
+Every week, a CronJob in the `mariadb-restore-test` namespace restores each MariaDB database's newest backup and checks it
+(see the [mariadb-restore-test](../tfmodules/mariadb-restore-test/README.md) module). This fires when one hasn't succeeded
+in 8 days. The live database isn't affected, but we may not be able to restore it, so don't leave it.
+
+As with [PostgreSQL's](#postgresrestoretestoverdue), `KubeJobFailed` normally comes first, and clears a day later without
+anything being fixed. The Job and its logs are deleted by then, but Loki keeps the logs
+(`{namespace="mariadb-restore-test"}`). Start with the test's own, which say which step failed:
+
+```shell
+kubectl get cronjobs,jobs,pods,mariadbs -n mariadb-restore-test
+kubectl logs -n mariadb-restore-test job/<job> --all-containers --ignore-errors --prefix
+```
+
+- **"The restore failed":** the operator's own Job couldn't download or unpack the backup. Its pods are deleted straight
+  away, so look for `restore-test-<name>-0-pb-init` in Loki. Common causes are the read-only credentials
+  (`kubectl get externalsecret -n mariadb-restore-test`) and the WireGuard tunnel dropping.
+- **"Gave up waiting for the restored database to be ready":** if the last status was "Not ready", the backup was unpacked but MariaDB didn't start on it.
+  Look at `restore-test-<name>-0`'s logs in Loki.
+- **"hours old":** the backups have stopped, so `MariaDBBackupStale` or `MariaDBBackupFailed` should be firing too, or
+  they're going to a different folder from the test's `backup_prefix`.
+- **"has no tables", or a list of tables with errors:** the backup itself is bad. Check the live database, then try an
+  older backup (see [running one by hand](../tfmodules/mariadb-restore-test/README.md#running-one-by-hand)).
+
+Once it's fixed, run the test by hand. A success clears the alert.
+
 ### `VolumeRestoreTestOverdue`
 
 Every month, a CronJob in the `volume-restore-test` namespace restores each backed-up volume's newest Longhorn backup and

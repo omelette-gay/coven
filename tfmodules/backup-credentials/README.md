@@ -21,10 +21,12 @@ It makes:
   [vault-k8s-secret](../vault-k8s-secret/README.md) module. Its ServiceAccount and Vault role are named
   `<service_name>-gcp-backup-creds`. Leave both out where something else reads the credentials from Vault (k3s's, which
   Ansible reads).
-- With `test_restore`, for a PostgreSQL database, a second service account, `coven-restore-<service_name>`, which can
-  only read the folder (`roles/storage.objectViewer`). Its key is in Vault at
-  `backups/<service_name>/restore-test-service-account-key`, and in a Secret in the `postgres-restore-test` namespace,
-  where the [postgres-restore-test](../postgres-restore-test/README.md) module uses it.
+- With `test_restore`, for a database, a second service account, `coven-restore-<service_name>`, which can only read the
+  folder (`roles/storage.objectViewer`). Its key is the same type as the main one's. It's in Vault at
+  `backups/<service_name>/restore-test-service-account-key` (or `-creds`), and in a Secret in the namespace the database's
+  restore test runs in: `postgres-restore-test` for `sa-key`, where the
+  [postgres-restore-test](../postgres-restore-test/README.md) module uses it, or `mariadb-restore-test` for `hmac`, for the
+  [mariadb-restore-test](../mariadb-restore-test/README.md) module.
 
 ```hcl
 module "backup_credentials" {
