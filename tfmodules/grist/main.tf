@@ -301,7 +301,7 @@ resource "helm_release" "grist" {
               )
 
               # Each open document has its own sandboxed Python process. The limit stops a runaway formula taking memory
-              # from the rest of the node, as it runs code users supply (see docs/cluster-overview.md#resource-requests)
+              # from the rest of the node, as it runs code users supply (see docs/resource-requests.md)
               resources = {
                 requests = { cpu = "20m", memory = "480Mi" }
                 limits   = { memory = "2Gi" }

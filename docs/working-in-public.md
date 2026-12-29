@@ -5,7 +5,7 @@ anyone. This doc covers what must never go in, and the GitHub settings that keep
 live in GitHub, not in code, so if one is wrong, nothing fails: the protection quietly goes away. See
 [ADR 005](./adr/005-publish-a-filtered-copy-of-this-repository-as-coven.md) for why we went public, and
 [ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-environment.md) and
-[CI and its credentials](./cluster-overview.md#ci-and-its-credentials) for how the credential gate works.
+[CI and its credentials](./ci.md) for how the credential gate works.
 
 ## Never commit
 
@@ -115,4 +115,4 @@ And these must work:
   get credentials
 
 If any refusal check *succeeds*, treat it as an incident: the gate isn't working, so stop approving plans and check
-the bindings in [CI and its credentials](./cluster-overview.md#ci-and-its-credentials).
+the bindings in [CI and its credentials](./ci.md).

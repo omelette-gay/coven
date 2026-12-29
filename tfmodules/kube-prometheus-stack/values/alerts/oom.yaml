@@ -14,6 +14,6 @@ groups:
           description: >-
             {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} was killed for running out of memory.
             If it has a memory limit it hit it; otherwise its node ran short. Check its usage against its request (see
-            docs/cluster-overview.md#resource-requests).
+            docs/resource-requests.md).
         labels:
           severity: warning

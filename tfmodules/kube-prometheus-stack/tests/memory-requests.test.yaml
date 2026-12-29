@@ -44,5 +44,5 @@ tests:
               container: rustfs
             exp_annotations:
               summary: A container uses much more memory than it requests
-              description: "rustfs in outline/outline-rustfs-0 has used 8GiB at p95 over the last week (not counting page cache), well above its memory request. Resize the request (see docs/cluster-overview.md#resource-requests), and check its node still has room."
+              description: "rustfs in outline/outline-rustfs-0 has used 8GiB at p95 over the last week (not counting page cache), well above its memory request. Resize the request (see docs/resource-requests.md), and check its node still has room."
               runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod
