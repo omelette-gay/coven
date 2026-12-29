@@ -77,3 +77,4 @@ What we gain, what we give up, and what we'll need to watch for.
 | [014](./014-group-and-inhibit-knock-on-alerts-through-alert-chains.md) | Group and inhibit knock-on alerts through alert chains, never inhibiting alerts that something is down for users | Accepted |
 | [015](./015-run-coredns-from-its-helm-chart-installed-by-k3s.md) | Run CoreDNS from its Helm chart, installed by k3s, with one replica per location | Accepted |
 | [016](./016-run-the-testlab-from-rockys-cloud-image-in-hyper-v.md) | Run the testlab from Rocky's cloud image in Hyper-V, without Vagrant | Accepted |
+| [017](./017-deny-traffic-between-namespaces-by-default.md) | Deny traffic between namespaces by default, with NetworkPolicies each namespace owns | Accepted |
