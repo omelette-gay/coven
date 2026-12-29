@@ -434,7 +434,7 @@ recreate it specifying the backup to restore in the Helm values:
   mariadb:
     bootstrapFrom:
       backupRef:
-        name: nightly
+        name: <release-name>-mariadb-cluster-nightly # the MariaDB's name, then the backup's
         kind: PhysicalBackup
       targetRecoveryTime: <recovery in ISO 8601 format e.g,. 2026-08-13T04:00:00Z>
 ```
