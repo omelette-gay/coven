@@ -35,9 +35,10 @@ smallest). The modules are in [tfmodules/](../tfmodules/):
 module "example_namespace" {
   source = "../../tfmodules/app-namespace"
 
-  name             = "example-app"
-  ghcr_secret_name = "ghcr-credentials"           # optional: creates this Secret for imagePullSecrets
-  pod_security     = "baseline"                   # optional: baseline (the default), restricted or host-network
+  name              = "example-app"
+  allowed_hostnames = ["example.omelette.gay"]    # every hostname the app can serve: any others are refused
+  ghcr_secret_name  = "ghcr-credentials"          # optional: creates this Secret for imagePullSecrets
+  pod_security      = "baseline"                  # optional: baseline (the default), restricted or host-network
 }
 
 module "example_deployment" {
@@ -111,6 +112,25 @@ CRDs. It only covers an operator's custom resources if a ClusterRole labelled
 If a deploy fails with `forbidden` on a custom resource, its operator is missing from this list. When an app starts
 using a new operator, turn on the chart's option for aggregated roles if it has one, and otherwise add a ClusterRole with
 that label next to the operator, listing only the resources apps need.
+
+## Hostnames
+
+An app can only serve the hostnames in its `allowed_hostnames` list, in its file in `coven/apps/`. The list is empty by
+default, so a new app can't serve anything until it has one. [Admission policies](../tfmodules/hostname-policies/)
+refuse anything else when the app deploys, and the error says which rule it broke:
+
+- **`Ingress`**: every rule needs a `host` from the list, and so does everything in `tls.hosts`. `defaultBackend` isn't
+  allowed.
+- **`IngressRoute`**: every route's `match` has to start with ``Host(`...`)``, with a hostname from the list, and can
+  only add other matchers with `&&`. Use backticks, and a route for each host instead of `||`.
+- **external-dns annotations**: only `external-dns.kubernetes.io/hostname`, with hostnames from the list. Most apps
+  don't need it, as external-dns uses the hosts in the `Ingress`.
+
+To give an app another hostname, add it to the list and merge that before deploying the app with it. To take one away,
+remove it from the app first: the policies only check changes, so taking it off the list leaves existing routes
+working.
+
+The list is for the namespace, so repos that share one, such as `pling-org-uk`'s, can all serve its hostnames.
 
 ## Labelling an app
 
