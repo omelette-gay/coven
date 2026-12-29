@@ -25,6 +25,8 @@ Each backed-up database has a second account for testing restores ([PostgreSQL](
 delete them. Its key is in Vault at `backups/<name>/restore-test-service-account-key`, or
 `backups/<name>/restore-test-service-account-creds` for MariaDB.
 
+The accounts and Vault paths use the module's `service_name`, which isn't always the same as the folder's name.
+
 ## Recovering deleted backups
 
 Each service can delete its own backups, as most of them manage their own retention. So the bucket has [soft
@@ -92,11 +94,12 @@ After upgrading Longhorn, run one rather than waiting for the next night a test 
 ### Moving a volume to another zone
 
 Each volume has one replica, in the zone of the node its first pod ran on, and its PV has node affinity for that zone
-([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). A PV's node affinity can't be
-changed, so to move a volume to another zone (because its workload has to run somewhere else, or a node is being
-replaced), copy it onto a new volume in the new zone under the same claim name. Longhorn copies a volume by cloning
-it: a new claim with the old one as its `dataSource`. A clone can't take its source's name, so it takes two: to a
-temporary claim in the new zone, then back to the original name.
+([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)). Older PVs may have none, so that only
+grimhilde's taint keeps their pods on strix. A PV's node affinity can't be changed, so to move a volume to another zone
+(because its workload has to run somewhere else, or a node is being replaced), copy it onto a new volume in the new zone
+under the same claim name. Longhorn copies a volume by cloning it: a new claim with the old one as its `dataSource`. A
+clone can't take its source's name, so it takes two: to a temporary claim in the new zone, then back to the original
+name.
 
 This needs the workload stopped for as long as the copies take, which is about as long as reading the volume twice
 (across the WireGuard tunnel if it's moving between sites). It doesn't touch the volume's backups, but the new volume
@@ -438,6 +441,10 @@ Then to enable backups, you can add this block to the Helm chart:
       compression: gzip
 ```
 
+**Never delete the `<release-name>-mariadb-cluster-root` Secret when restoring.** Root's password has to match the one
+in the backup, or the operator's probes can't log in and the restored database keeps restarting. Uninstalling the chart
+leaves the Secret there.
+
 To restore a backup, you can uninstall the existing Helm chart and then delete the pvc associated with it to ensure it
 is fully deleted (`kubectl -n <namespace> get pvc`, then `kubectl -n <namespace> delete pvc <pvc-name>`). Now you
 recreate it specifying the backup to restore in the Helm values:
@@ -518,8 +525,9 @@ empty cluster when there may be a backup it couldn't see.
 Use this if strix's datastore is lost or corrupted, or strix has to be rebuilt. strix is the only controller, so the
 Kubernetes API, and with it Vault, will be down throughout.
 
-1. **Check there's a usable snapshot.** If strix is still running, run `sudo k3s-datastore-backup-verify`. Otherwise
-   look in the bucket in the GCP console, under `coven-backups/k3s/strix/`. The restore uses the newest
+1. **Check there's a usable snapshot.** If k3s is still running, run `sudo k3s-datastore-backup-verify`. It compares
+   the snapshot with the live cluster, so without `state.db` or a working API it fails, however good the snapshot is.
+   Otherwise look in the bucket in the GCP console, under `coven-backups/k3s/strix/`. The restore uses the newest
    `state-*.db.gz`. If the newest one is bad (e.g. it was taken after whatever went wrong), see
    [restoring an older snapshot](#restoring-an-older-snapshot) instead.
 2. **Get strix to a state where the restore will run.**
@@ -575,23 +583,31 @@ Kubernetes API, and with it Vault, will be down throughout.
      The rest have no off-site copy of their own:
      - CNPG instances: the standby on grimhilde survives, and CNPG fails over to it. Then
        [rebuild](#rebuilding-an-instance) the instance that was on strix. If grimhilde's copy is lost too, restore
-       the database from Barman (above).
+       the database from Barman (above), if it's backed up there.
      - MariaDB databases: restore from their own backups (above).
      - Minecraft's world: restore from the restic repository in its `restic` volume, which Longhorn does back up
        (see [Minecraft worlds](#minecraft-worlds)).
      - Prometheus, Loki and its RustFS store, Alertmanager, Grist's Valkey, the mail queue and Trivy's database: these
        are lost. Delete each faulted volume, claim and PV, and let the workload make new ones.
 
-   Losing grimhilde instead (without needing this runbook) loses Home Assistant's two volumes and the CNPG standbys
-   there. Once a new grimhilde has joined with the same zone label and taint, restore Home Assistant's from their
-   backups the same way (their PVs have node affinity for `gs`, so they wait for it), and rebuild the standbys.
+   Losing grimhilde instead (without needing this runbook) loses the volumes there, including one instance of each CNPG
+   database. CNPG fails over to strix if that was the primary. Once a new grimhilde has joined with the same zone label
+   and taint, restore the volumes that have Longhorn backups the same way (their PVs have node affinity for `gs`, so
+   they wait for it), and rebuild the CNPG instances.
 7. **Unseal Vault** if you didn't in step 6.
-8. **Run the normal deploy** by re-running the "Configure Coven hosts" and "Deploy cluster configuration" GitHub
-   Actions workflows (the second applies the three Terraform stacks in order), so that everything, including the
-   cluster's services and the normal backup credentials, is put back as it should be. If you used temporary WireGuard
-   keys in step 4, run `sudo systemctl restart wg-quick@wg0` on strix between the two workflows, as Ansible doesn't
-   restart `wg0` when its keys change, and check that grimhilde becomes `Ready`. Then delete the service account key
-   you created in step 3.
+
+   If Vault had to be rebuilt without its backup, Terraform won't generate its secrets again by itself, as it remembers
+   having written them. Increase the `revision` of each [generated secret](../tfmodules/generated-secret/README.md),
+   except any that encrypt data you still have, which can't be read with a new one.
+8. **Run the normal deploy** by running the "Deploy cluster configuration" GitHub Actions workflow by hand, so that
+   everything, including the cluster's services and the normal backup credentials, is put back as it should be. It
+   applies the three Terraform stacks in order, then configures the hosts, even if a stack failed.
+
+   If you used temporary WireGuard keys in step 4, grimhilde is still `NotReady` while the stacks are applied, so some
+   may fail. Once the workflow has finished, run `sudo systemctl restart wg-quick@wg0` on strix, as Ansible doesn't
+   restart `wg0` when its keys change. Check that grimhilde becomes `Ready`, then run the workflow again.
+
+   Then delete the service account key you created in step 3.
 9. **Expect things to be out of date.** Anything that changed in the cluster after the snapshot was taken (up to about
    6.5 hours) is lost. Ansible, Terraform and app deploys put back most of it, so re-run the Terraform workflow and any
    app deploys from that window. CNPG and MariaDB can be restored from their own backups if their data doesn't
@@ -620,7 +636,8 @@ Then carry on from step 4. The restore task will see that `state.db` exists and 
 
 ### Backup credentials going stale
 
-The backup service account key on strix is written by Ansible, so it only changes when the "Configure Coven hosts"
-workflow runs (on merges to `main`). Terraform replaces the key every 30 days and deletes the old one, so if nothing
-has been merged since the key was rotated, uploads fail with an authentication error and `K3sDatastoreBackupStale`
-fires. Re-running the "Configure Coven hosts" workflow fixes it.
+The backup service account key on strix is written by Ansible. Terraform replaces the key every 30 days, when it's next
+applied, and deletes the old one. The "Deploy cluster configuration" workflow configures the hosts after applying
+Terraform, so strix normally gets the new key in the same run. If that part failed or was cancelled, or someone applied
+Terraform by hand, uploads fail with an authentication error and `K3sDatastoreBackupStale` fires. Running the workflow
+again fixes it.
