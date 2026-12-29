@@ -57,6 +57,41 @@ tests:
                 The weekly test that restores grist's PostgreSQL backup hasn't succeeded in the last 8 days, or ever. Its
                 backups may not be restorable.
 
+  # MariaDB's
+  - interval: 1h
+    input_series:
+      # Succeeds every week: must not fire
+      - series: 'kube_cronjob_created{namespace="mariadb-restore-test", cronjob="chrisn-xyz"}'
+        values: '0+0x400'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="mariadb-restore-test", cronjob="chrisn-xyz"}'
+        values: '_x24 86400+0x167 691200+0x167 1296000+0x40'
+      # Succeeded once, then stopped
+      - series: 'kube_cronjob_created{namespace="mariadb-restore-test", cronjob="whereisthenorthreally"}'
+        values: '0+0x400'
+      - series: 'kube_cronjob_status_last_successful_time{namespace="mariadb-restore-test", cronjob="whereisthenorthreally"}'
+        values: '_x24 86400+0x376'
+    alert_rule_test:
+      - eval_time: 215h
+        alertname: MariaDBRestoreTestOverdue
+        exp_alerts: []
+      - eval_time: 218h
+        alertname: MariaDBRestoreTestOverdue
+        exp_alerts:
+          - exp_labels:
+              severity: error
+              namespace: mariadb-restore-test
+              cronjob: whereisthenorthreally
+            exp_annotations:
+              runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#mariadbrestoretestoverdue
+              summary: Restoring whereisthenorthreally's database hasn't been tested successfully for over 8 days
+              description: >-
+                The weekly test that restores whereisthenorthreally's MariaDB backup hasn't succeeded in the last 8 days, or
+                ever. Its backups may not be restorable.
+      # Not picked up by the PostgreSQL alert
+      - eval_time: 218h
+        alertname: PostgresRestoreTestOverdue
+        exp_alerts: []
+
   # The volumes, over 75 days
   - interval: 1h
     input_series:

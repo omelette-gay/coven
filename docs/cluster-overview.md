@@ -89,7 +89,8 @@ Between them, they manage:
   RustFS object store) and Alloy; Longhorn's backup credentials, its nightly backup job
   and its weekly trim job;
   external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
-  records; the MariaDB operator (`mariadb-system`)
+  records; the MariaDB operator (`mariadb-system`) and the namespace MariaDB restore tests run in
+  (`mariadb-restore-test`)
 
 - GCP project resources: APIs, the `coven-tfstate` bucket (which keeps old versions of each stack's state for 30 days,
   as state holds secrets), the `coven-backups` bucket (with a 14-day expiry on objects under `k3s/` only), the roles
@@ -522,6 +523,9 @@ These are worth knowing about as they can explain alerts and restarts:
 - **PostgreSQL restore tests** run at 01:00 UTC in `postgres-restore-test`, on grimhilde, for a different database each
   night. Each makes a scratch CNPG cluster for a few minutes (see [backups and
   recovery](./backups-and-recovery.md#testing-restores)).
+- **MariaDB restore tests** run at 02:00 UTC in `mariadb-restore-test`, on grimhilde, on Tuesdays (`chrisn-xyz`) and
+  Thursdays (`whereisthenorthreally`). Each makes a scratch MariaDB for a few minutes (see [backups and
+  recovery](./backups-and-recovery.md#testing-mariadb-restores)).
 - **Volume restore tests** run at 05:00 UTC in `volume-restore-test`, on grimhilde, once a month for each volume (see
   [backups and recovery](./backups-and-recovery.md#testing-volume-restores)).
 - **PostgreSQL image updates** arrive in the weekly Platform Renovate PR as a new commit of the CNPG image catalog

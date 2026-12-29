@@ -31,12 +31,12 @@ variable "credential_type" {
 }
 
 variable "test_restore" {
-  description = "Also make read-only credentials for object_prefix, for the postgres-restore-test module to test restoring the backups with"
+  description = "Also make read-only credentials for object_prefix, for the postgres-restore-test (sa-key) or mariadb-restore-test (hmac) module to test restoring the backups with"
   type        = bool
   default     = false
   validation {
-    condition     = !var.test_restore || (var.credential_type == "sa-key" && length(var.service_name) <= 16)
-    error_message = "test_restore needs sa-key credentials, and a service_name of at most 16 characters so that its service account's ID is within Google's 30."
+    condition     = !var.test_restore || length(var.service_name) <= 16
+    error_message = "test_restore needs a service_name of at most 16 characters, so that its service account's ID is within Google's 30."
   }
 }
 
