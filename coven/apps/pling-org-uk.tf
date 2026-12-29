@@ -47,4 +47,19 @@ module "whereisthenorthreally_gcp_backup_credentials" {
   credential_type = "hmac"
   k8s_namespace   = module.pling_org_uk_namespace.name
   k8s_secret_name = "whereisthenorthreally-gcp-backups"
+  test_restore    = true
+}
+
+# The app's chart makes its database, so the names have to match the chart's
+module "whereisthenorthreally_restore_test" {
+  source = "../../tfmodules/mariadb-restore-test"
+
+  name               = "whereisthenorthreally"
+  live_namespace     = module.pling_org_uk_namespace.name
+  live_mariadb_name  = "whereisthenorthreally-mariadb-cluster"
+  backup_bucket      = local.backup_bucket
+  backup_prefix      = "mariadb/whereisthenorthreally/"
+  credentials_secret = module.whereisthenorthreally_gcp_backup_credentials.restore_test_secret_name
+  schedule           = "0 2 * * 4"
+  zone               = local.restore_test_zone
 }

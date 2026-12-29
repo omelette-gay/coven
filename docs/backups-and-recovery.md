@@ -20,9 +20,10 @@ days, and syncs them into the service's namespace as a Secret. Call it where you
 [README](../tfmodules/backup-credentials/README.md). The folder in the module's `object_prefix` has to be the one the
 service writes to, or its backups fail with a 403.
 
-Each backed-up PostgreSQL database has a second account for [testing restores](#testing-restores),
-`coven-restore-<name>`, which can read the database's backups, but can't change or delete them. Its key is in Vault at
-`backups/<name>/restore-test-service-account-key`.
+Each backed-up database has a second account for testing restores ([PostgreSQL](#testing-restores),
+[MariaDB](#testing-mariadb-restores)), `coven-restore-<name>`, which can read the database's backups, but can't change or
+delete them. Its key is in Vault at `backups/<name>/restore-test-service-account-key`, or
+`backups/<name>/restore-test-service-account-creds` for MariaDB.
 
 ## Recovering deleted backups
 
@@ -440,6 +441,16 @@ recreate it specifying the backup to restore in the Helm values:
 
 Once this is done, you can then revert the values change to remove the bootstrapFrom block and back to the previous
 values.
+
+### Testing MariaDB restores
+
+Every week, a CronJob in the `mariadb-restore-test` namespace restores each MariaDB database's newest backup into a scratch
+database on grimhilde, checks that it's recent and undamaged, reads all of it, and deletes it. `MariaDBRestoreTestOverdue`
+fires if that hasn't worked for 8 days. Every MariaDB that's backed up needs one, which has to be added by hand, as
+`chrisn-xyz`'s is in `coven/apps/chrisn-xyz.tf`.
+
+To try a restore yourself, including from an older backup, see
+[running one by hand](../tfmodules/mariadb-restore-test/README.md#running-one-by-hand). It doesn't touch the live database.
 
 ## K3s control plane & SQLite state
 

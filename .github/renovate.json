@@ -142,13 +142,14 @@
       ]
     },
     {
-      "description": "Platform: python runs CNPG's switch-to-preferred-zone job and the PostgreSQL and volume restore tests, which are scripts using only the standard library. postgres is the client the PostgreSQL restore tests read databases with. They're pinned by digest to pick up rebuilds of the same tag, so those are bundled too",
+      "description": "Platform: python runs CNPG's switch-to-preferred-zone job and the restore tests, which are scripts using only the standard library. postgres and mariadb are the clients the restore tests read databases with. They're pinned by digest to pick up rebuilds of the same tag, so those are bundled too",
       "matchDatasources": [
         "docker"
       ],
       "matchPackageNames": [
         "python",
-        "postgres"
+        "postgres",
+        "mariadb"
       ],
       "matchUpdateTypes": [
         "minor",

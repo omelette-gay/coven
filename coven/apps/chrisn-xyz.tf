@@ -31,6 +31,21 @@ module "chrisn_xyz_gcp_backup_credentials" {
   credential_type = "hmac"
   k8s_namespace   = module.chrisn_xyz_namespace.name
   k8s_secret_name = "gcp-backups"
+  test_restore    = true
+}
+
+# The app's chart makes its database, so the names have to match the chart's
+module "chrisn_xyz_restore_test" {
+  source = "../../tfmodules/mariadb-restore-test"
+
+  name               = "chrisn-xyz"
+  live_namespace     = module.chrisn_xyz_namespace.name
+  live_mariadb_name  = "chrisn-xyz-mariadb-cluster"
+  backup_bucket      = local.backup_bucket
+  backup_prefix      = "mariadb/chrisn-xyz/"
+  credentials_secret = module.chrisn_xyz_gcp_backup_credentials.restore_test_secret_name
+  schedule           = "0 2 * * 2"
+  zone               = local.restore_test_zone
 }
 
 # Media uploads, in S3 rather than on a volume mounted into WordPress, so more than one pod can run at once and deploys

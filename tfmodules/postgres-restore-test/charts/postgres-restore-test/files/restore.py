@@ -49,25 +49,34 @@ def call(method, path, body=None):
         return json.load(response)
 
 
-def get_cluster():
+def wait_for(what, timeout, check):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        try:
+            if result := check():
+                return result
+        except OSError as error:
+            # The WireGuard tunnel to the API drops now and then
+            if isinstance(error, urllib.error.HTTPError) and error.code < 500:
+                raise
+            print(f"Trying again after: {error}")
+        time.sleep(5)
+    sys.exit(f"Gave up waiting for {what} after {timeout}s")
+
+
+def deleted():
     try:
-        return call("GET", f"{CLUSTERS}/{JOB_NAME}")
+        call("DELETE", f"{CLUSTERS}/{JOB_NAME}", {"kind": "DeleteOptions", "propagationPolicy": "Foreground"})
     except urllib.error.HTTPError as error:
         if error.code == 404:
-            return None
+            return True
         raise
+    return False
 
 
 def delete_cluster():
-    if get_cluster() is None:
-        return
-    print(f"Deleting {JOB_NAME}")
-    call("DELETE", f"{CLUSTERS}/{JOB_NAME}", {"kind": "DeleteOptions", "propagationPolicy": "Foreground"})
-    deadline = time.monotonic() + DELETE_TIMEOUT
-    while get_cluster() is not None:
-        if time.monotonic() > deadline:
-            sys.exit(f"{JOB_NAME} still exists {DELETE_TIMEOUT}s after deleting it")
-        time.sleep(5)
+    print(f"Deleting any {JOB_NAME} cluster")
+    wait_for(f"{JOB_NAME} to be deleted", DELETE_TIMEOUT, deleted)
 
 
 def query_prometheus(query):
@@ -138,25 +147,25 @@ def restore():
 
     last_phase = None
     unrecoverable_since = None
-    while True:
-        status = (get_cluster() or {}).get("status", {})
+
+    def restored():
+        nonlocal last_phase, unrecoverable_since
+        status = call("GET", f"{CLUSTERS}/{JOB_NAME}").get("status", {})
         phase = status.get("phase")
         elapsed = int(time.monotonic() - started)
         if phase != last_phase:
             print(f"{elapsed}s: {phase}")
             last_phase = phase
-        if phase == HEALTHY and status.get("readyInstances") == 1:
-            print(f"Restored in {elapsed}s")
-            return
         if phase != UNRECOVERABLE:
             unrecoverable_since = None
         elif unrecoverable_since is None:
             unrecoverable_since = elapsed
         elif elapsed - unrecoverable_since > UNRECOVERABLE_TIMEOUT:
             sys.exit(f"The restore keeps failing. Look at the logs of {JOB_NAME}'s pods")
-        if elapsed > RESTORE_TIMEOUT:
-            sys.exit(f"Not restored after {RESTORE_TIMEOUT}s. Look at the logs of {JOB_NAME}'s pods")
-        time.sleep(5)
+        return phase == HEALTHY and status.get("readyInstances") == 1
+
+    wait_for(f"{JOB_NAME} to be restored", RESTORE_TIMEOUT, restored)
+    print(f"Restored in {int(time.monotonic() - started)}s")
 
 
 if __name__ == "__main__":
