@@ -79,6 +79,38 @@ this if you run `terraform` without doing so).
 
 In the event you are setting up new things from scratch, then read [the bootstrapping doc](./docs/bootstrapping.md).
 
+## If something doesn't work
+
+### Ansible crashes on a Mac
+
+When trying to read secrets from Vault, Python will regularly crash. You can avoid this by running `export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`
+before running Ansible.
+
+### File permissions are wrong in WSL
+
+You will need to edit WSL's config to let permissions to be read correctly. Edit /etc/wsl.conf and add:
+
+    [automount]
+    options = "metadata,umask=022,fmask=111"
+
+This however will stop us executing `powershell.exe`, which `./testlab.sh` needs, to fix this, in your WSL
+environment, create a file `/etc/systemd/system/mnt-c-WINDOWS.mount`:
+
+    [Unit]
+    Description=remount Windows allowing exec bits
+    After=mnt-c.mount
+
+    [Mount]
+    What=C:/WINDOWS
+    Where=/mnt/c/WINDOWS
+    Type=drvfs
+    Options=
+
+    [Install]
+    WantedBy=multi-user.target
+
+Now `systemctl daemon-reload` and `systemctl enable mnt-c-WINDOWS.mount`, and in a Windows terminal, run `wsl --shutdown`. Next time you load your WSL instance it will now have file permissions correctly configured.
+
 # Running on real infrastructure
 
 You will first need to log in to Vault to access the secrets needed for deployment (unless you are bootstrapping!).
@@ -109,44 +141,3 @@ it from Vault.
 
 We try new features on the testlab, a Hyper-V VM on Windows, before they go to coven. See [the testlab](./docs/testlab.md)
 for how to set it up and use it.
-
-# Local setup problems
-
-## Stop crashes on Mac
-
-When trying to read secrets from Vault, Python will regularly crash. You can avoid this by running `export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`
-before running Ansible.
-
-## Fix file permissions in WSL
-
-You will need to edit WSL's config to let permissions to be read correctly. Edit /etc/wsl.conf and add:
-
-    [automount]
-    options = "metadata,umask=022,fmask=111"
-
-This however will stop us executing `powershell.exe`, which `./testlab.sh` needs, to fix this, in your WSL
-environment, create a file `/etc/systemd/system/mnt-c-WINDOWS.mount`:
-
-    [Unit]
-    Description=remount Windows allowing exec bits
-    After=mnt-c.mount
-
-    [Mount]
-    What=C:/WINDOWS
-    Where=/mnt/c/WINDOWS
-    Type=drvfs
-    Options=
-
-    [Install]
-    WantedBy=multi-user.target
-
-Now `systemctl daemon-reload` and `systemctl enable mnt-c-WINDOWS.mount`, and in a Windows terminal, run `wsl --shutdown`. Next time you load your WSL instance it will now have file permissions correctly configured.
-
-## Linux tab completion for kubectl objects
-
-First make sure that Bash-Completion is installed: `sudo apt install bash-completion`
-
-Once Base-Completion is installed you'll need to run the following to enable kubectl autocompletion in bash for the entire system:
-
-    kubectl completion bash | sudo tee /etc/bash_completion.d/kubectl > /dev/null
-    sudo chmod a+r /etc/bash_completion.d/kubectl
