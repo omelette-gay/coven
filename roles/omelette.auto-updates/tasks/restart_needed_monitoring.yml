@@ -1,42 +1,44 @@
 ---
-- name: install needs-restarting
-  dnf:
+- name: Install needs-restarting
+  ansible.builtin.dnf:
     name: yum-utils
 
-- name: install needs-restarting-exporter script
-  copy:
+- name: Install needs-restarting-exporter script
+  ansible.builtin.copy:
     src: needs-restarting-exporter.sh
     dest: /usr/local/bin/needs-restarting-exporter
     owner: root
     group: root
     mode: '0755'
 
-- name: install pending-security-fixes script
-  copy:
+- name: Install pending-security-fixes script
+  ansible.builtin.copy:
     src: pending-security-fixes.sh
     dest: /usr/local/bin/pending-security-fixes
     owner: root
     group: root
     mode: '0755'
 
-- name: install needs-restarting-exporter systemd timer
-  copy:
+- name: Install needs-restarting-exporter systemd timer
+  ansible.builtin.copy:
     src: needs-restarting-exporter.timer
     dest: /etc/systemd/system/needs-restarting-exporter.timer
     owner: root
     group: root
+    mode: '0644'
   register: install_needs_restarting_timer
 
-- name: install needs-restarting-exporter systemd unit
-  copy:
+- name: Install needs-restarting-exporter systemd unit
+  ansible.builtin.copy:
     src: needs-restarting-exporter.service
     dest: /etc/systemd/system/needs-restarting-exporter.service
     owner: root
     group: root
+    mode: '0644'
   register: install_needs_restarting_unit
 
-- name: enable needs-restarting systemd unit
-  systemd_service:
+- name: Enable needs-restarting systemd unit
+  ansible.builtin.systemd_service:
     name: needs-restarting-exporter.timer
     state: started
     enabled: true
