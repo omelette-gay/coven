@@ -1,0 +1,45 @@
+# Find which of the Helm release's revisions have the settings for restoring from the copy, in attempts
+- name: Look up Helm's history
+  ansible.builtin.command:
+    argv: "{{ helm + ['history', release.name, '--max', '10', '--output', 'json'] }}"
+  register: helm_history
+  changed_when: false
+
+- name: Look up each revision's values
+  ansible.builtin.command:
+    argv: "{{ helm + ['get', 'values', release.name, '--revision', item | string, '--output', 'json'] }}"
+  loop: "{{ helm_history.stdout | from_json | map(attribute='revision') }}"
+  register: revision_values
+  changed_when: false
+
+- name: Find the ones that restore from the copy
+  ansible.builtin.set_fact:
+    attempts: "{{ (attempts if index > 0 else []) + ([item.item] if chart_values.recovery.clusterName | default('') == copy_name else []) }}"
+  loop: "{{ revision_values.results }}"
+  loop_control:
+    index_var: index
+    label: "{{ item.item }}"
+  vars:
+    all_values: "{{ item.stdout | from_json or {} }}"
+    chart_values: "{{ all_values.cluster | default({}) if is_app_chart else all_values }}"
+
+- name: Find the current one, and the newest one that worked and isn't one of those
+  ansible.builtin.set_fact:
+    current_revision: "{{ history[-1].revision }}"
+    # Putting the original values back was interrupted
+    is_rollback_unfinished: "{{ history[-1].status != 'deployed' and history[-1].description is match('Rollback') }}"
+    original_revision: >-
+      {{ history | rejectattr('revision', 'in', attempts) | selectattr('status', 'in', ['deployed', 'superseded'])
+      | map(attribute='revision') | max }}
+  vars:
+    history: "{{ helm_history.stdout | from_json | sort(attribute='revision') }}"
+
+- name: Check that it isn't a deploy that's under way, or failed
+  ansible.builtin.assert:
+    that: history[-1].status == 'deployed' or is_rollback_unfinished or current_revision | int in attempts
+    fail_msg: >-
+      {{ release.name }}'s last deploy is {{ history[-1].status }}. If it's still running, wait until it has finished. If it
+      failed, deploy it again. If it was interrupted, roll it back with helm rollback
+    quiet: true
+  vars:
+    history: "{{ helm_history.stdout | from_json | sort(attribute='revision') }}"

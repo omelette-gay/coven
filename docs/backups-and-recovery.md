@@ -275,58 +275,70 @@ bucket, in `coven/bootstrap/backups.tf`, deletes anything in `cnpg/` after 90 da
 writes to any more: those from before a major upgrade or a restore, or from an app we've removed. If a database's backups
 stop, it would delete the last of them too, so don't leave `CNPGNoRecentBackups` firing.
 
-To restore a backup, the best way to do this is to uninstall the Helm chart and recreate the database from scratch.
-Before deleting anything:
+### Restoring a PostgreSQL database
 
-1. Stop the app (`kubectl -n <namespace> scale deployment/<name> --replicas=0`, or the StatefulSet).
-2. Run the database's restore test for the time you want to go back to, or for the newest backup (see
-   [running one by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand)). If it fails, stop there:
-   the live database hasn't been touched.
-3. Keep the old volumes, which are otherwise deleted with the database. Note down the names this prints, one for each
-   instance, to delete them at the end:
-
-   ```shell
-   for PV in $(kubectl -n <namespace> get pvc -l cnpg.io/cluster=<cluster> -o jsonpath='{.items[*].spec.volumeName}'); do
-     kubectl patch pv $PV --type=merge -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
-   done
-   ```
-
-Then uninstall the chart, and rename the folder the backup is in (the one defined in `backups.google.path`) to
-`<db-name>-old` (or similar) so the new database's backups don't overwrite the old ones. Then alter the values in the
-cluster Helm chart to tell it to restore from the backup on create:
-
-```yaml
-      mode: recovery
-      recovery:
-        method: plugin
-        pluginConfiguration:
-          name: barman-cloud.cloudnative-pg.io
-        pitrTarget:
-          time: <recovery in ISO 8601 format e.g,. 2026-08-13T04:00:00Z>
-        database: <name of database in the cluster (probably specified in the previous initdb block)>
-
-        provider: google
-        google:
-          bucket: coven-backups
-          path: "/cnpg/<db-name>-old/" # or whatever you renamed the old backup folder to
-        secret:
-          create: false
-          name: <gcp-backup-creds-secret-name>
-```
-
-You will then want to tidy this up by reverting the values file to the previous version, and once you are confident
-that the restore has completed, you can delete the old backup folder, or leave the bucket to delete it after 90 days.
-
-Start the app again, and check its data. Once you're sure you don't need the old volumes, delete each of them:
+`plays/restore.yml` replaces a live database with one restored from its backups, either to the end of its archive or to
+a point in time. It works for every database with a [restore test](#testing-restores), including the self-deploying
+apps'. Log in with `./login.sh --coven` and `gcloud auth login`, as someone with access to the `coven-omelette-gay`
+project, then run it from the repo root:
 
 ```shell
-kubectl delete pv <pv>
-kubectl -n longhorn-system delete volumes.longhorn.io <pv>
+uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres \
+  -e namespace=<namespace> -e name=<cluster> -e workloads=deployment/<app>[,statefulset/<other>] \
+  [-e chart=<folder>] [-e time=<UTC, e.g. 2026-08-13T04:00:00Z>]
 ```
 
-If the database's archive isn't in a folder named after the cluster (Keycloak's, Grafana's, GlitchTip's, Vikunja's, Grist's and
-Outline's are named after their major version, see below), also set `recovery.clusterName` to the folder's name inside
-the path, e.g. `db-cluster-pg18` (`grafana-db-cluster-pg18` for Grafana).
+- `workloads` is everything that connects to the database. If you miss one, the play stops before changing the database,
+  and says what's still connected.
+- `chart` is only for the self-deploying apps, whose database is part of their own chart. It's the chart's folder in a
+  checkout of the app's repo (e.g. `~/Code/wedding/charts/wedding`), which has to be at the commit that's deployed. The
+  play says how to get it there if it isn't.
+
+It asks for confirmation, then:
+
+1. Stops the workloads, and archives the database's newest changes
+2. Copies the database's archive to `<archive>-before-restore-<date>`, in the same folder, and runs the restore test on
+   the copy, for the time you gave
+3. Deletes the database, keeping its volumes, and clears the original archive, as a new database can't archive to one
+   that isn't empty
+4. Runs `helm upgrade` with the chart's settings for restoring from the copy, which creates the database again
+5. Once it's restored, runs `helm rollback` to put the original values back
+6. Takes a backup, and starts any workloads Helm hasn't already
+
+Don't deploy the app until it has finished, or merge anything to `main` here, as that deploys every database made by our
+Terraform. It won't start unless every node is ready, as the restore test only runs on grimhilde.
+
+If it fails before deleting the database, it starts the workloads again, and nothing has changed. If it's killed before
+then, they're still stopped, so run it again with the same settings. **If it stops after that, fix the problem and run it
+again with `-e copy=<name>` added.** It prints the whole command. It carries on from step 3. Only delete the new
+`Cluster` if its primary can't be restored (see `kubectl cnpg status`), as the app may already be using it.
+
+**To restore to a different time afterwards**, use the copy, as the new archive only starts from the restored database.
+This loses everything written since the first restore:
+
+1. Scale the workloads down, and delete the `Cluster`
+2. Replace the archive with the copy:
+
+   ```shell
+   gcloud storage rm --recursive gs://coven-backups/cnpg/<folder>/<archive>/
+   gcloud storage rsync --recursive gs://coven-backups/cnpg/<folder>/<copy> gs://coven-backups/cnpg/<folder>/<archive>
+   ```
+3. Scale the workloads back up, though they won't work yet, and run the play again with the new time and without `copy`
+
+To restore Keycloak itself, get access with `./bootstrap-auth.sh --coven`, as you can't log in through Keycloak.
+
+After restoring a self-deploying app's database to a point in time, run the app's deploy workflow. The play doesn't run
+the app's database migrations, so any since then are missing.
+
+CNPG leaves 5 minutes between restarting databases, so the restore test can take that much longer if another has just been
+restarted.
+
+Check the app's data afterwards. The play finishes by printing how to delete the old volumes, once you're sure you don't
+need them. The bucket deletes the copy after 90 days.
+
+If the database is down, or its archiving is failing, the play says so when it asks for confirmation. It can still restore
+what's in the archive, even if the `Cluster` has been deleted, as long as its Helm release is there. Changes that hadn't
+been archived yet are lost, which is normally the last 5 minutes at most.
 
 Grafana keeps everything it has in its database (`grafana-db-cluster` in `monitoring`), on no volume of its own. The
 dashboards, datasources and alert rules we provision are rebuilt from files and ConfigMaps whenever it starts, so what

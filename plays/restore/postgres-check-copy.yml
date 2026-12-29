@@ -1,0 +1,27 @@
+# Check that copy is one this made and tested, as the original archive is cleared before restoring from it
+- name: Check its name
+  ansible.builtin.assert:
+    that: copy_name is match('^' ~ (server_name | regex_escape) ~ '-before-restore-\\d{8}t\\d{6}z$')
+    fail_msg: "{{ copy_name }} isn't the name of a copy this has made of {{ server_name }}"
+    quiet: true
+
+- name: Look up which time it was tested for
+  ansible.builtin.command:
+    argv: ["gcloud", "storage", "cat", "{{ archive_folder }}/{{ copy_name }}.tested"]
+  register: tested
+  changed_when: false
+  failed_when: false
+
+- name: Check that it was tested
+  ansible.builtin.assert:
+    that: tested.rc == 0
+    fail_msg: >-
+      {{ archive_folder }}/{{ copy_name }} isn't from a restore that's under way, or couldn't be read: {{ tested.stderr }}. If
+      the restore hadn't got as far as deleting the database, run this without copy
+    quiet: true
+
+- name: Check that it was for the same time
+  ansible.builtin.assert:
+    that: tested.stdout | trim == (target_time or 'newest')
+    fail_msg: "That restore was to {{ tested.stdout | trim }}, so {{ 'leave out time' if tested.stdout | trim == 'newest' else 'set time to that' }}"
+    quiet: true

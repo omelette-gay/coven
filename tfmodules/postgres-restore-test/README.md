@@ -70,3 +70,6 @@ kubectl create job -n postgres-restore-test --from=cronjob/<name> <name>-pitr --
 
 The database must have written something after the target time, or Postgres stops with "recovery ended before configured
 recovery target was reached". For a database that's quiet, choose a time just before its last write.
+
+To restore a different archive in the database's folder, such as the copy a real restore makes, set `SERVER_NAME` to its
+name in the same way. `SKIP_RECENT_CHECK` skips the check that the data is recent, for when the live database is down.

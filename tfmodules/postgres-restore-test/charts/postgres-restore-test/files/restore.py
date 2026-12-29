@@ -2,7 +2,8 @@
 
 `restore` looks up how much WAL the live database has archived, creates a cluster from its newest backup, and waits for
 it to be ready. check.sh then checks it, and `delete` removes it. Set TARGET_TIME (ISO 8601) to restore to a point in
-time instead.
+time instead, SERVER_NAME to restore a different archive in the database's folder, or SKIP_RECENT_CHECK if the live
+database can't say what it has archived.
 
 The cluster has the same name as the Job, so a retry replaces the one the last attempt left. It also belongs to the Job,
 so Kubernetes deletes it with the Job if every attempt fails.
@@ -115,9 +116,15 @@ def restore():
     with open("/scripts/cluster.json") as manifest_file:
         cluster = json.load(manifest_file)
 
+    if server_name := os.environ.get("SERVER_NAME"):
+        cluster["spec"]["externalClusters"][0]["plugin"]["parameters"]["serverName"] = server_name
+        print(f"Using the archive {server_name}")
+
     if target_time:
         cluster["spec"]["bootstrap"]["recovery"]["recoveryTarget"] = {"targetTime": target_time}
         print(f"Restoring {database} to {target_time}")
+    elif os.environ.get("SKIP_RECENT_CHECK"):
+        print(f"Restoring {database}, without checking how recent it is")
     else:
         archived = last_archived_segment()
         with open("/shared/archived-lsn", "w") as archived_file:

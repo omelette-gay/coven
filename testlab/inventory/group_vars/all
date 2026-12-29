@@ -11,6 +11,9 @@ kubeconfig_require_secure: false
 
 cluster_domain: testlab.omelette.gay
 
+# the kubectl context plays/restore.yml uses, so that it can only change this cluster
+kubectl_context: local
+
 # for the secrets host configuration reads from Vault
 vault_url: "https://vault.{{ cluster_domain }}"
 vault_kv_mountpoint: secret

@@ -1,0 +1,36 @@
+# The primary can have changed since it was last looked up
+- name: Look up the primary
+  kubernetes.core.k8s_info:
+    api_version: postgresql.cnpg.io/v1
+    kind: Cluster
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: primary
+  failed_when: primary.resources | default([]) | length != 1
+  when: is_up
+
+# Local connections are CNPG's own
+- name: Wait until nothing is connected to the database
+  kubernetes.core.k8s_exec:
+    namespace: "{{ namespace }}"
+    pod: "{{ primary.resources[0].status.currentPrimary }}"
+    container: postgres
+    command: >-
+      psql --no-psqlrc -Atqc "SELECT DISTINCT usename || ' from ' || client_addr FROM pg_stat_activity
+      WHERE backend_type = 'client backend' AND client_addr IS NOT NULL"
+  register: connections
+  until: connections.rc | default(1) == 0 and connections.stdout == ""
+  retries: 24
+  delay: 5
+  changed_when: false
+  failed_when: false
+  when: is_up
+
+- name: Check that nothing is
+  ansible.builtin.assert:
+    that: connections.rc | default(1) == 0 and connections.stdout == ""
+    fail_msg: >-
+      Still connected: {{ connections.stdout_lines | default([]) | join(', ') or connections.stderr | default(connections.msg | default(''), true) }}.
+      Everything that uses the database has to be in workloads
+    quiet: true
+  when: is_up

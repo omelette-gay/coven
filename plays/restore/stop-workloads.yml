@@ -1,0 +1,36 @@
+- name: Look up the workloads
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item.split('/')[0] }}"
+    namespace: "{{ namespace }}"
+    name: "{{ item.split('/')[1] }}"
+  loop: "{{ workloads.split(',') }}"
+  register: found_workloads
+
+- name: Check that they're running, or were stopped by this
+  ansible.builtin.assert:
+    that:
+      - item.resources | length == 1
+      - item.resources[0].spec.replicas > 0 or replicas_annotation in item.resources[0].metadata.annotations | default({})
+    fail_msg: "{{ item.item }} doesn't exist, or is scaled to 0, so there's no telling how many replicas to start afterwards"
+    quiet: true
+  loop: "{{ found_workloads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Stop the workloads
+  kubernetes.core.k8s:
+    state: patched
+    api_version: apps/v1
+    kind: "{{ item.item.split('/')[0] }}"
+    namespace: "{{ namespace }}"
+    name: "{{ item.item.split('/')[1] }}"
+    definition:
+      metadata:
+        annotations: "{{ {replicas_annotation: item.resources[0].spec.replicas | string} }}"
+      spec:
+        replicas: 0
+  loop: "{{ found_workloads.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.resources[0].spec.replicas > 0
