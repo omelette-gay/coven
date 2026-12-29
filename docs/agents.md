@@ -28,7 +28,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 - `coven/` - production: the Ansible inventory (`coven/inventory/`) and three Terraform stacks, applied in order:
   `coven/bootstrap/`, `coven/platform/` and `coven/apps/` (see
   [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md)).
-- `testlab/` - the local Vagrant VM: same shape as `coven/`, with local Terraform state.
+- `testlab/` - the local Hyper-V VM, run with `./testlab.sh`: same shape as `coven/`, with local Terraform state.
 - `tfmodules/` - Terraform modules used by `coven/` and `testlab/`. `stack-bootstrap/` and `stack-platform/` hold the
   content of those stacks, shared by both environments; apps differ between environments, so each environment's
   `apps/` defines them directly.
@@ -55,8 +55,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 ## Environment
 
 We work on macOS or Windows. **On Windows, everything in this repo runs under WSL** (Ansible doesn't run on
-Windows). The only exception there is Vagrant, which runs on the Windows side and is driven from WSL with
-`./vagrant.ps1` (see the README).
+Windows). The testlab only runs on Windows, as a Hyper-V VM which `./testlab.sh` controls from WSL (see the README).
 
 Check where you're running before running anything:
 
@@ -93,7 +92,7 @@ problem.
   are already in place with `kubectl config current-context` and `kubectl auth can-i get pods -A`.
 - **`./bootstrap-auth.sh` gives break-glass cluster-admin credentials.** Only use it with explicit permission when
   Vault or Keycloak is down.
-- **Never print, log or commit secrets.** Don't read Terraform state files or `.vagrant/` private keys.
+- **Never print, log or commit secrets.** Don't read Terraform state files or private keys.
 - If you make a temporary manual change as a mitigation, say clearly that the next CI run may revert it.
 
 ## Checks

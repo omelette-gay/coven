@@ -30,6 +30,19 @@ This is our primary (and currently only) k8s cluster.
 - _strix_: hosted in external datacentre [Hetzner FSN1-DC15](https://docs.hetzner.com/general/others/data-centers-and-connection/)
 - _grimhilde_: Chris's old Mac Mini at home
 
+### Testlab
+
+This is the local VM we test changes on, which each of us runs our own copy of (see the [README](../README.md#testlab)).
+
+- **Subdomain**: testlab.omelette.gay.
+
+#### Hosts
+
+Coven's hosts are witches, so the testlab's are younger witches still in training.
+
+- _tiffany_: the testlab VM
+- _sabrina_: reserved for a second node, if we ever add one
+
 ## Networks
 
 The network hardware is named either after gatekeepers for routers, or TV transmitters for wi-fi access points.

@@ -13,4 +13,5 @@ dependencies = [
 [dependency-groups]
 dev = [
     "ansible-lint>=26.11.1,<27",
+    "pycdlib>=1.14,<2",
 ]

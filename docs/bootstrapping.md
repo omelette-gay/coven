@@ -11,7 +11,8 @@ This is how the testlab is built, and how coven would be rebuilt without restori
 the testlab; use `--coven` instead of `--local` for coven. If the stacks still have `imports.tf` files from a
 migration, delete them locally first, as there's nothing to import on a fresh cluster.
 
-1. Run the host playbook, so k3s is installed:
+1. On the testlab, create the VM with `./testlab.sh up`. If this replaces an old one, delete the old one's Terraform
+   state (`testlab/*/terraform.tfstate*`) first. Then run the host playbook, so k3s is installed:
 
        uv run ansible-playbook -i testlab/inventory plays/configure-hosts.yml
 
