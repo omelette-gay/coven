@@ -85,17 +85,17 @@ This will also log you in to allow you to use kubectl locally.
 
     ./login.sh --coven
 
-Now you can run the host playbook:
-
-    uv run ansible-playbook -i coven/inventory plays/configure-hosts.yml
-
-If you want to run Terraform locally, you will also need to log in to GCP.
+You will also need to log in to GCP, which both the host playbook and Terraform use.
 
     gcloud auth application-default login
 
-CI applies Terraform on every merge to `main`, so only apply to coven by hand as break-glass. `./terraform.sh` plans or
-applies one stack, or all three in order, and stops if one fails. It checks your kubectl context is coven's, and reads
-the Hetzner API token the bootstrap stack needs from Vault:
+CI runs the host playbook on every merge to `main`, so only run it by hand as break-glass:
+
+    uv run ansible-playbook -i coven/inventory plays/configure-hosts.yml
+
+CI also applies Terraform on every merge to `main`, so only apply to coven by hand as break-glass. `./terraform.sh`
+plans or applies one stack, or all three in order, and stops if one fails. It checks your kubectl context is coven's,
+and reads the Hetzner API token the bootstrap stack needs from Vault:
 
     ./terraform.sh --coven plan all
     ./terraform.sh --coven apply platform

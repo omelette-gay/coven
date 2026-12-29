@@ -35,9 +35,8 @@ Limits are deliberately left off:
   code that users supply (Grist's formulas), with the request as the floor.
 
 **Check capacity per node, not for the cluster as a whole.** grimhilde has 32 GB of memory and strix 64 GB, and many
-pods can only run on one of them: anything pinned to `xdc` (Traefik, outbound mail, the game servers), each CNPG
-database's primary and replica (kept in different locations), and apps that run in the same location as their
-database's primary. A pod that doesn't fit stays `Pending`.
+pods can only run on one of them: anything pinned to strix (Traefik, monitoring, outbound mail, the game servers),
+and each CNPG database's primary and replica (kept in different locations). A pod that doesn't fit stays `Pending`.
 
 Not everything fits on grimhilde, and most pods don't tolerate its taint anyway, so while strix is rebooting they wait
 for it. That's accepted: public sites and game servers are down then anyway, as Traefik and the load balancer only run

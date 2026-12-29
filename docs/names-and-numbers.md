@@ -52,9 +52,9 @@ The network hardware is named either after gatekeepers for routers, or TV transm
 - **Subdomain**: gs.omelette.gay
 - **Public IPv4**: 51.148.152.196/32
 - **Private IPv4**: 192.168.178.0/24
-- **IPv6**: 2a02:8012:e08f::/48
+- **IPv6**: 2a02:8012:e08f::/48. janus's own public address, 2a02:8011:d017:dba5::1, is outside it.
 
-Currently, there is no DNS configured, and janus is configured on the root as it predates the subdomain policy.
+janus and grimhilde have DNS records under the subdomain, in [coven/platform/dns.tf](../coven/platform/dns.tf).
 
 #### Named bits of hardware
 

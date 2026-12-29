@@ -26,7 +26,7 @@ For the practical "how do I start investigating" guide, see [diagnosing issues](
 
 ## Ansible vs Terraform
 
-Ansible configures the hosts, and Terraform everything on the cluster (see
+Ansible configures the hosts, and Terraform everything on the cluster except CoreDNS (see
 [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md)):
 
 | Layer                                  | Tool          | Where                                                                  |
@@ -36,7 +36,7 @@ Ansible configures the hosts, and Terraform everything on the cluster (see
 | Operators and base services (Longhorn, monitoring, cert-manager, CNPG, Vault, ESO, Keycloak) | Terraform | `coven/bootstrap/`, using [tfmodules/stack-bootstrap/](../tfmodules/stack-bootstrap/) |
 | Vault and Keycloak configuration, and services apps depend on | Terraform | `coven/platform/`, using [tfmodules/stack-platform/](../tfmodules/stack-platform/) |
 | Apps                                   | Terraform     | `coven/apps/`, using modules in [tfmodules/](../tfmodules/)            |
-| GCP project, DNS zones, cloud resources | Terraform    | Mostly `coven/bootstrap/`; DNS records for apps in `coven/apps/`        |
+| GCP project, DNS zones, cloud resources | Terraform    | Mostly `coven/bootstrap/`, with the `omelette.gay` zone. The other zones and apps' records are in `coven/apps/`, and the machines', testlab's and mail's records in `coven/platform/` |
 | Self-deploying apps                    | The app's own repo, and Terraform | GitHub Actions in each app repo, deploying with Helm into its own namespace. Its namespace, Vault access, secrets and SSO client are in `coven/apps/` |
 
 When working out how to fix something, first find out which of these owns it, as that tells you where the change
@@ -54,6 +54,9 @@ Everything runs against the nodes themselves, as root:
   textfile exporter for handshake metrics
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
+- `omelette.k3s-audit-log` - the API server's audit policy and log directory (controller only)
+- `omelette.coredns` - the CoreDNS chart that k3s installs (controller only, see
+  [Things k3s provides itself](#things-k3s-provides-itself))
 - `omelette.k3s-node-shutdown` - has the kubelet stop pods in priority order when the node shuts down, Longhorn's
   after the pods using its volumes (see [ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md))
 - `xanmanning.k3s` - installs and configures k3s, at the version pinned in `plays/configure-hosts.yml`
@@ -147,6 +150,8 @@ namespace, and [tfmodules/pod-security](../tfmodules/pod-security/) labels the n
 
 - **`baseline`** is the default. Trivy's `k8s-pss-restricted` compliance report shows how far each workload is from
   `restricted`.
+- **`restricted`** is for the namespaces restore tests run in (`postgres-restore-test`, `mariadb-restore-test` and
+  `volume-restore-test`).
 - **`privileged`** is for software that needs access to the host, with a comment by the label saying why:
   `kube-system` (ServiceLB), `longhorn-system`, `monitoring` (node-exporter and Alloy), `trivy-system` (node-collector)
   and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these.
@@ -199,12 +204,12 @@ that only affect one node, or that started after an OS update on one node.
   nowhere to run, so public sites are down until strix is back.
 - Outbound mail, which must use the datacentre IP, is pinned to `coven.omelette.gay/location=xdc`. The game servers
   are pinned to `svccontroller.k3s.cattle.io/enablelb=true`, next to the load balancer they're reached through.
-- **Monitoring is pinned to the control plane, strix**: Prometheus, Alertmanager, Loki (with its gateway, caches and
-  RustFS store), through `observability_node_labels` (`node-role.kubernetes.io/control-plane=true`) in both stacks. With
-  only two sites, nothing can tell whether the other node or just the WireGuard link died, so when the link breaks
-  strix's side wins: the cluster is down without strix anyway. Monitoring then keeps running and alerting from strix,
-  and grimhilde's logs and metrics are missing until the link is back. It's a requirement rather than a preference, so
-  monitoring is down while strix is rebooting, as public sites already are.
+- **Monitoring is pinned to the control plane, strix**: Prometheus, Alertmanager, helm-exporter, Loki (with its gateway,
+  caches and RustFS store), through `observability_node_labels` (`node-role.kubernetes.io/control-plane=true`) in both
+  stacks. With only two sites, nothing can tell whether the other node or just the WireGuard link died, so when the link
+  breaks strix's side wins: the cluster is down without strix anyway. Monitoring then keeps running and alerting from
+  strix, and grimhilde's logs and metrics are missing until the link is back. It's a requirement rather than a
+  preference, so monitoring is down while strix is rebooting, as public sites already are.
 - Each node also has the standard `topology.kubernetes.io/zone` label, set to the same value as its location. Each
   database's preferred zone refers to it, and Longhorn and the scheduler read it too.
 - See [names and numbers](./names-and-numbers.md) for naming conventions and IP ranges.
@@ -234,8 +239,10 @@ the rule for each kind of workload).
   `location_taint` in each stack, and restore tests tolerate it if they're given a zone; the self-deploying apps set
   their own.
 - **A volume stays in the zone it was created in.** The default StorageClass makes one replica, in the zone of the node
-  its first pod is scheduled to, and gives the PV node affinity for that zone. Moving a volume means cloning
-  it (see [moving a volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
+  its first pod is scheduled to, and gives the PV node affinity for that zone. Most volumes on strix are older than that
+  and have no node affinity (Vault's and Prometheus's, for example), so only the taint keeps their pods there: don't let
+  one of those pods tolerate it without moving to a zonal volume first. Moving a volume means cloning it (see [moving a
+  volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
 - **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
   Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
   (`node-taint` in its `host_vars`). k3s adds a new `node-label` to an existing node when it restarts, but doesn't
@@ -251,10 +258,10 @@ the rule for each kind of workload).
   internet connection.
 - The tunnel uses an MTU of 1392 and TCP MSS clamping (to 1220) on strix's public interface, which were added to fix
   connectivity problems in the cluster.
-- If the tunnel, the home internet connection or janus goes down, grimhilde will become `NotReady`, and anything
-  running there will be unreachable. Expect `WireguardPeerDown`, `LonghornNodeDown` and failing HTTP probes to fire
-  together in that case. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix
-  loses its storage; Home Assistant's database fails over to its standby on strix.
+- If the tunnel, the home internet connection or janus goes down, grimhilde will become `NotReady`, and anything running
+  there will be unreachable. Expect `LocationUnreachable` first, then `WireguardPeerDown`, `LonghornNodeDown` and
+  failing HTTP probes. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix loses
+  its storage; Home Assistant's database fails over to its standby on strix.
 
 ### How people and automation reach the nodes
 
@@ -277,7 +284,7 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 | Concern              | What we use                                                                                     |
 |----------------------|--------------------------------------------------------------------------------------------------|
 | Ingress / reverse proxy | Traefik (k3s built-in). See [HTTPS](./https.md)                                              |
-| TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab                  |
+| TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab and the MariaDB operator's webhook |
 | DNS                  | Hetzner DNS; zones in Terraform, records from Ingresses created by external-dns                 |
 | Block storage        | Longhorn, one replica per volume in the zone of the node it was created on ([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), best-effort data locality, otherwise Longhorn's default settings |
 | Object storage       | RustFS (S3-compatible), for Loki, GlitchTip, Vikunja, Grist, Outline and chrisn.xyz. Each store sends metrics to Prometheus over OTLP |

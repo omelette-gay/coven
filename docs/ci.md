@@ -10,8 +10,8 @@ which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-enviro
 | Reusable workflow | Environment | Vault roles | Called by |
 |---|---|---|---|
 | [tfplan-stack.yml](../.github/workflows/tfplan-stack.yml) | `coven-plan` or `coven-plan-review` | `coven-tfplan`, `github-coven-tfplan` | `tfplan.yml`, on pull requests |
-| [tfapply-stack.yml](../.github/workflows/tfapply-stack.yml) | `coven` | `coven-tfapply`, `github-coven-tfapply` | `tfapply.yml`, on push to `main` |
-| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `tfapply.yml`, after the stacks, on push to `main` |
+| [tfapply-stack.yml](../.github/workflows/tfapply-stack.yml) | `coven` | `coven-tfapply`, `github-coven-tfapply` | `tfapply.yml`, on push to `main` or run by hand |
+| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `tfapply.yml`, after the stacks |
 
 - **The Vault roles and GCP principals are bound on three claims** that GitHub puts in the job's OIDC token, which no
   workflow can change: `repository_id` (coven's ID, so a new repository with the same name gets nothing),
@@ -28,10 +28,11 @@ which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-enviro
   does the Terraform code. So pull requests test the composite actions, but changes to the reusable workflows
   themselves only run once they're merged.
 - **GCP:** the plan and apply principals get `roles/editor`, the k3s token, read-only access to the workload identity
-  pools and the roles in apps' own projects. The apply principal can also change the IAM policy of the `coven-backups`
-  bucket, and nothing else in it, so that each service's backup access can be set up with the service. The host playbook
-  only gets the k3s token. CI can't change either pool, so it can't loosen its own conditions: both pools are applied by
-  a project owner from their own machine, and CI's apply then finds nothing to change.
+  pools, `roles/billing.costsManager` on the billing account and the roles in apps' own projects. The apply principal
+  can also change the IAM policy of the `coven-backups` bucket, and nothing else in it, so that each service's backup
+  access can be set up with the service. The host playbook only gets the k3s token. CI can't change either pool, so it
+  can't loosen its own conditions: both pools are applied by a project owner from their own machine, and CI's apply then
+  finds nothing to change.
 
 ## The environments
 
@@ -69,8 +70,8 @@ made before a merge doesn't include it until the pull request is updated.
 
 Plans are public, as they're posted on pull requests. The plan job writes the plan to a file rather than the log, and
 scans it with a pinned gitleaks and the rules in
-[gitleaks.toml](../.github/actions/terraform-plan/gitleaks.toml), which are gitleaks's own plus a few exceptions for
-lines that can't hold a secret, such as the algorithm of a new service account key. If gitleaks finds anything, only
+[gitleaks.toml](../.github/actions/terraform-plan/gitleaks.toml), which are gitleaks's own plus an exception for
+the algorithm of a new service account key, which can't hold a secret. If gitleaks finds anything, only
 the changed resource addresses and actions are posted, and the job fails: look at the plan locally
 (`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
 with no cloud credentials posts the comment and the job summary, treating the plan as untrusted text.

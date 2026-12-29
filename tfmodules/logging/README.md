@@ -18,8 +18,8 @@ shows changes by user and denied requests.
 Alerts on logs are LogQL rules in [values/rules/](./values/rules/), one file per rule group. Loki's ruler evaluates them
 and sends them to the same Alertmanager as Prometheus's. To add one, add a file: Loki's sidecar picks it up from a
 ConfigMap without a restart. Prometheus's alert relabelling doesn't apply to them, so they have no `location`, `part_of`
-or `chain` labels. Alerts about Loki itself are Prometheus rules, in
-[kube-prometheus-stack](../kube-prometheus-stack/).
+or `chain` labels. Our own alerts about Loki itself are Prometheus rules, in
+[kube-prometheus-stack](../kube-prometheus-stack/), and the Loki chart brings the rest.
 
 Logs are kept for 12 weeks. Loki's volume isn't backed up, as losing logs is acceptable.
 

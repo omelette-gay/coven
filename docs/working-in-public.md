@@ -109,7 +109,7 @@ afterwards. Each of these must **fail to log in** to Vault and GCP:
 And these must work:
 
 - a normal pull request from Chris or Meg runs on `coven-plan`, and the plan gets posted
-- a run that isn't one of our pull requests (e.g. `workflow_dispatch`, or Renovate's) waits on `coven-plan-review`
+- a run that isn't one of our pull requests (e.g. Renovate's) waits on `coven-plan-review`
   for approval
 - a pull request from a fork by an account that isn't a collaborator waits for approval, and even once approved can't
   get credentials

@@ -17,7 +17,7 @@ private repos that Chris has access to), and create a Keycloak client with its c
 ## Adding an app
 
 Each app has a file in [coven/apps/](../coven/apps/) that composes the modules it needs. Copy a similar app's file, such as
-[wedding.tf](../coven/apps/wedding.tf) (which uses all of them) or [moretobooks.tf](../coven/apps/moretobooks.tf) (the
+[wedding.tf](../coven/apps/wedding.tf) (which uses most of them) or [moretobooks.tf](../coven/apps/moretobooks.tf) (the
 smallest). The modules are in [tfmodules/](../tfmodules/):
 
 | Module | Use it for |
@@ -44,7 +44,7 @@ module "example_deployment" {
   source = "../../tfmodules/github-deployment-role"
 
   github_repo   = "omelette-gay/example-app"      # the GitHub repo that's allowed to deploy
-  role_name     = "example-app"                   # logged in to as github-example-app, so set vault-k8s-role: github-example-app in the action
+  role_name     = "example-app"                   # the action logs in as github-example-app (see below)
   k8s_namespace = module.example_namespace.name   # the repo gets the admin role in this namespace
 }
 
@@ -71,6 +71,10 @@ module "example_sso" {                            # optional
   k8s_secret_name     = "sso-secrets"
 }
 ```
+
+In the app's deploy workflow, set these inputs of
+[vault-k8s-login-action](https://github.com/omelette-gay/vault-k8s-login-action/): `vault-github-role` and
+`vault-k8s-role` to `github-<role_name>` (`github-example-app` here), and `vault-k8s-namespace` to the namespace.
 
 The values in Vault aren't in the repo: write them with the Vault UI or CLI before the app uses them.
 

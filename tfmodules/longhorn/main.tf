@@ -24,7 +24,7 @@ resource "kubernetes_namespace_v1" "longhorn" {
 }
 
 # The host packages Longhorn needs (iSCSI) are installed by Ansible. The backup target's credentials and the recurring
-# backup and snapshot jobs are made by platform, as the credentials come from Vault and the jobs are Longhorn custom
+# backup and trim jobs are made by platform, as the credentials come from Vault and the jobs are Longhorn custom
 # resources.
 resource "helm_release" "longhorn" {
   name        = "longhorn"

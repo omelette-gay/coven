@@ -1,7 +1,7 @@
 # GCP workload identity
 
 Lets pods running as a Kubernetes service account act as a GCP service account, without a key, through the cluster's
-workload identity pool (in the platform stack).
+workload identity pool (in the bootstrap stack).
 
 Creates the Kubernetes service account, lets it act as the GCP service account, and creates a ConfigMap holding a
 credentials file for Google's client libraries, with nothing secret in it. The app's pods need to:

@@ -14,7 +14,7 @@ under there, and does not permit access to other secrets.
 
 There are multiple ways to authenticate to Vault. Humans can use Keycloak SSO to log in, but machine users will need
 to use alternative ways to log in. Vault will be set up to trust both GitHub and our Kubernetes cluster, as well as
-Keycloak, as trusted identity stores. This means that a GitHub access token (for GitHub Actions jobs) can be used
+Keycloak, as trusted identity stores. This means that a GitHub Actions job's OIDC token can be used
 to authenticate to Vault, and k8s service accounts can also be used to connect to Vault to read secrets from it.
 This repository's own CI is admin, so only some of its workflows can log in: see
 [CI and its credentials](./ci.md).
@@ -46,7 +46,9 @@ it as possible**. Anyone who can read the state can read what's in it, and the b
 - **Don't write secrets into a `kubernetes_secret_v1`**, even with `data_wo`. Write-only arguments only keep the value
   in our configuration out of state: the provider still reads the Secret's `data` back into it.
 
-**The exception is Keycloak client secrets**, which can't be kept out of state. The `keycloak_openid_client` resource
+**There are two exceptions**, which can't be kept out of state. One is the keys the
+[backup-credentials](../tfmodules/backup-credentials/) module makes for each service's backups and restore tests, which
+are replaced every 30 days. The other is Keycloak client secrets. The `keycloak_openid_client` resource
 reads the client's secret back into state even when it was set with `client_secret_wo`, so the same value is in state
 whatever we do with the Kubernetes copy. The [keycloak-client](../tfmodules/keycloak-client/) module writes its Secret
 with `kubernetes_secret_v1` for that reason: moving it to Vault wouldn't remove the secret from state.
@@ -67,8 +69,8 @@ workload identity federation instead, so there's no key to store, leak or rotate
   weight tracker in [coven/apps/weight-tracker.tf](../coven/apps/weight-tracker.tf).
 
 This needs software that uses Google's client libraries. Some software signs its own tokens with a key's private key
-(Home Assistant's Google Assistant integration does), and Longhorn needs HMAC keys for the S3 API, so those still need
-keys.
+(Home Assistant's Google Assistant integration does), and Longhorn and MariaDB's backups need HMAC keys for the S3 API.
+The PostgreSQL and k3s datastore backups use service account keys too.
 
 Apps that need their own GCP project (for an OAuth client, say) have it managed in the apps stack. CI is given access
 to each one in the bootstrap stack ([coven/bootstrap/githubactions.tf](../coven/bootstrap/githubactions.tf)): add the

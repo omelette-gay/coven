@@ -26,8 +26,8 @@ Each app has its own **client** in the `omelette.gay` realm. A client can have *
 users or groups. Each client has a protocol mapper that puts that client's roles into the token, usually in a claim
 called `roles`.
 
-The mapper only includes roles from its own client, so one app's roles never appear in another app's token. This
-matters because role names are reused: Home Assistant has an `admin` role, and so do other apps. Vault also checks the
+The mapper only includes roles from its own client, so one app's roles never appear in another app's token. This matters
+because role names are reused: Home Assistant has an `admin` role, and another app could too. Vault also checks the
 token's audience, so a token issued to another client can't be used to log in to Vault.
 
 ### Keycloak authenticates, the app authorises

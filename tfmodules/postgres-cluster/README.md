@@ -15,7 +15,7 @@ It sets what every database here has in common:
   [backups and recovery](../../docs/backups-and-recovery.md) first.
 - **Alerts**: the chart's rules, apart from `CNPGClusterHighReplicationLag` (a duplicate of
   `CNPGClusterPhysicalReplicationLagWarning`), the logical replication rules (we have no subscriptions) and, with fewer
-  than 3 instances, `CNPGClusterHAWarning`, which would never stop firing.
+  than 3 instances, `CNPGClusterHAWarning` (and with one, `CNPGClusterHACritical`), which would never stop firing.
 - **Backups**, with a `backup_bucket`: WAL goes to `backup_path` in it (`/cnpg/<namespace>/` by default) through the
   Barman Cloud plugin, and base backups on `backup_schedule` (every database here backs up twice a day: stagger it from
   the others'). Each major archives under its own `serverName` (`<name>-cluster-pg<major>`), as a new major's WAL would

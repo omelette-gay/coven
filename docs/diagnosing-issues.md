@@ -94,7 +94,7 @@ port-forward.
 ### 1. Understand the alert
 
 Get the full set of labels for what's firing, as `namespace`, `pod`, `instance`, `node` etc. tell you where to look.
-`location`, `chain` and `chain_role` are added by alert relabelling (`alert_relabelling` in
+`location`, `part_of`, `family`, `chain` and `chain_role` are added by alert relabelling (`alert_relabelling` in
 [the kube-prometheus-stack module](../tfmodules/kube-prometheus-stack/main.tf)) as alerts are sent to Alertmanager, so they show there and in Grafana's Alertmanager view but not in Prometheus's view of the alert:
 
 ```shell
@@ -111,9 +111,9 @@ kubectl get prometheusrules -A
 curl -s http://localhost:9090/api/v1/rules | jq '.data.groups[].rules[] | select(.name=="<AlertName>")'
 ```
 
-Discord notifications link to the alert in Grafana, and to the rule's `runbook_url` and `dashboard_url` annotations if it
-has them. Our own rules point `runbook_url` at the matching section below, and upstream kube-prometheus-stack alerts
-have their own, which is worth reading. A new alert with a section here should get a `runbook_url` to it.
+Discord notifications link to the alert in Grafana, and to the rule's `runbook_url` and `dashboard_url` annotations if
+it has them. Most of our own rules point `runbook_url` at the matching section below, and upstream kube-prometheus-stack
+alerts have their own, which is worth reading. A new alert with a section here should get a `runbook_url` to it.
 
 Then run the alert's expression yourself in Prometheus to see the current value and which series are involved.
 
@@ -283,25 +283,23 @@ Which causes are firing tells you where to look:
 reboots for longer than a minute, though a planned reboot holds it back (see [`NodeCordoned`](#nodecordoned)).
 
 While a cause is firing, the node and Kubelet alerts for that location (`KubeNodeNotReady`, `KubeNodeUnreachable`,
-`KubeNodeReadinessFlapping`, `KubeletInstanceUnreachable`) are
-[inhibited](#inhibited-alerts), as are the alerts that fire whenever either node is lost: `TargetDown`,
-`KubeDaemonSetRolloutStuck`, the Longhorn volume and CNPG HA, lag and placement alerts, and `ThisIsFineDown` and
-Alertmanager failing to send to it (this-is-fine runs on grimhilde). These are held back for the whole cluster, not
-just grimhilde, until the site is back. HTTP probe failures and pod alerts for anything on grimhilde are not inhibited
-or grouped, so they still arrive separately.
+`KubeNodeReadinessFlapping`, `KubeletInstanceUnreachable`) are [inhibited](#inhibited-alerts), as are the alerts that
+fire whenever either node is lost: `TargetDown`, `KubeDaemonSetRolloutStuck`, `LonghornVolumeNotAttached`, the CNPG HA,
+lag and placement alerts, and `ThisIsFineDown` and Alertmanager failing to send to it (this-is-fine runs on grimhilde).
+These are held back for the whole cluster, not just grimhilde, until the site is back. HTTP probe failures and pod
+alerts for anything on grimhilde are not inhibited or grouped, so they still arrive separately.
 
 Check:
 
 - `sudo wg show` on strix - when was the last handshake?
 - `systemctl status wg-quick@wg0` on strix
-- Whether the `janus.gs.omelette.gay` DNS record still points at the home IP (it is managed by external-dns from
-  `external_dns_extra_records`)
+- Whether the `janus.gs.omelette.gay` DNS record still points at the home IP (it's in `machine_records` in
+  [coven/platform/dns.tf](../coven/platform/dns.tf))
 - Whether grimhilde is up and reachable from the home network (ping or SSH to 192.168.178.36). If it can be reached
   from home but not from strix, the problem is the tunnel or janus, not grimhilde.
 
-If this happens during a deploy, the "Configure Coven hosts" GitHub Actions workflow, and the "Configure Coven
-cluster" job at the end of the "Deploy cluster configuration" workflow, will also fail, because they need their own
-WireGuard tunnel to janus to reach grimhilde.
+If this happens during a deploy, the `hosts` job at the end of the "Deploy cluster configuration" GitHub Actions
+workflow will also fail, because it needs its own WireGuard tunnel to janus to reach grimhilde.
 
 Expect HTTP probes for anything running on grimhilde to fail at the same time, and Home Assistant's database to fail
 over to its standby on strix. Volumes on strix aren't affected: each volume's only replica is on the node it runs on.
@@ -409,7 +407,7 @@ If it was backed up, delete its backups too, from Longhorn's backup page: nothin
 
 Disk usage is over 70%. Longhorn is configured to allow over-provisioning, so volumes may have been created that
 together exceed the available space. Find which volumes are using the space in the Longhorn UI, and check host disk
-usage with `df -h`. Loki (`loki_storage_size`) and Prometheus (20Gi) are common large consumers.
+usage with `df -h`. Loki (`loki_storage_size`) and Prometheus (30Gi) are common large consumers.
 
 ### `KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod
 
@@ -563,8 +561,8 @@ cat /run/node-exporter/k3s-datastore-backup.prom
 Common causes:
 
 - **Authentication errors from rclone.** Terraform rotates the backup service account key every 30 days and deletes the
-  old one, but strix only gets the new key when Ansible runs. Re-run the "Configure Coven hosts" GitHub Actions
-  workflow.
+  old one, but strix only gets the new key when Ansible runs, at the end of the same deploy. If that `hosts` job
+  failed, re-run it, or run the "Deploy cluster configuration" GitHub Actions workflow again.
 - **"not enough free space".** The backup won't run unless there's at least twice the size of the datastore free in
   `/var/tmp`, so that it can never fill the disk the datastore is on. Check `df -h /var`.
 - **Integrity check failures.** The snapshot is checked with `PRAGMA integrity_check` before it's uploaded. A failure
@@ -656,7 +654,7 @@ Traefik dashboard). Watch for `CertManagerHittingRateLimits` - repeatedly retryi
 ### `ExternalDnsErrors`
 
 ```shell
-kubectl -n external-dns logs deploy/external-dns
+kubectl -n external-dns logs deploy/hetzner-external-dns --all-containers
 ```
 
 Usually a Hetzner API problem or a bad/expired API token (`gitops/hetzner` in Vault).
@@ -728,12 +726,12 @@ A release left in a `pending-*` state blocks future upgrades, so the next Terraf
 GitHub Actions run that did the deploy for the error. Recovery is usually `helm rollback`, but confirm with a human
 first, and check whether the release is owned by Terraform, an app repo or k3s.
 
-Releases in `kube-system` (`traefik`, `traefik-crd`, `gateway-api-crd`) are installed by k3s's helm-controller from
-its packaged manifests, and re-run from a `helm-install-<release>` job whenever helm-controller thinks they need it.
-`HelmReleaseUpgradeLoop` means something is upgrading a release over and over: look at the timestamps and
-descriptions in `helm history`, and for k3s's releases, the job's logs (`kubectl -n kube-system logs
-job/helm-install-<release>`). A k3s upgrade that ships a broken chart or job image can cause this; see the
-[2026-12-08 incident](./incidents/2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md).
+Releases in `kube-system` (`traefik`, `traefik-crd`, `gateway-api-crd`) are installed by k3s's helm-controller from its
+packaged manifests, and `coredns` from ours (`roles/omelette.coredns`). They're re-run from a `helm-install-<release>`
+job whenever helm-controller thinks they need it. `HelmReleaseUpgradeLoop` means something is upgrading a release over
+and over: look at the timestamps and descriptions in `helm history`, and for k3s's releases, the job's logs (`kubectl -n
+kube-system logs job/helm-install-<release>`). A k3s upgrade that ships a broken chart or job image can cause this; see
+the [2026-12-08 incident](./incidents/2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md).
 
 ### `NodeNeedsRestarting`
 
@@ -771,8 +769,9 @@ sees it Ready again after the reboot. While it fires, the `node-maintenance` cha
 
 - that node's own alerts, such as `KubeNodeNotReady` and `LocationUnreachable`
 - alerts that repeat the cause without saying which node they're about: lost redundancy (`LonghornNodeDown`,
-  Longhorn volumes, CNPG, `TargetDown`), DaemonSets, and Alertmanager failing to reach this-is-fine on grimhilde. These
-  are held back for the whole cluster while any node is cordoned
+  `LonghornVolumeNotAttached`, CNPG, `CoreDNSMissingFromLocation`, `TargetDown`), DaemonSets, `ThisIsFineDown`, and
+  Alertmanager failing to reach this-is-fine on grimhilde. These are held back for the whole cluster while any node is
+  cordoned
 
 Alerts that something is down for users, such as `HttpProbeFailed`, `KubePodNotReady` or `MySQLDown`, aren't
 inhibited: public workloads shouldn't depend on one node. Nor is `VaultIsSealed`, as Vault has to be unsealed by hand
@@ -863,10 +862,11 @@ file every 5 minutes), and Postgres stops when the volume is full. See the
 
 ### `LokiDown`
 
-Prometheus can't scrape Loki (`loki-0` in `monitoring`), so logs aren't being stored. Alloy keeps retrying, and
-`AlloyDroppingLogs` fires if it gives up. These, Loki's RustFS drive timeouts, `LokiFlushFailing` and Loki's own
-request alerts are grouped as the `logging-pipeline` chain, causes first. Nothing in it is inhibited, as each says
-something is broken.
+Prometheus can't scrape Loki (`loki-0` in `monitoring`), so logs aren't being stored. Alloy keeps retrying until it's
+back, but loses what it hasn't sent if it restarts in the meantime (see the [logging
+module](../tfmodules/logging/README.md#when-loki-cant-be-reached)). `AlloyDroppingLogs` only fires for logs that Loki
+refuses. These, Loki's RustFS drive timeouts, `LokiFlushFailing` and Loki's own request alerts are grouped as the
+`logging-pipeline` chain, causes first. Nothing in it is inhibited, as each says something is broken.
 
 ```shell
 kubectl get pods -n monitoring -l app.kubernetes.io/name=loki -o wide
@@ -954,11 +954,10 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
   RustFS's flash values; if the budget is still the main wait, check those environment variables are on the pod.
 - **Drive timeouts, often with Loki's flush failures:** the volume is too slow to answer. Both happened after strix
   reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. A reboot empties the page cache,
-  and RustFS 1.0.7's delete-recovery then walks all of `loki-chunks` from disk, half of it over the tunnel to
-  grimhilde's replica ([#270](https://github.com/omelette-gay/coven/issues/270)). After a reboot, wait for it to
-  finish. At any other time, check the volume's health in Longhorn (see
-  [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical)) and the node's disk I/O
-  in Grafana.
+  and RustFS 1.0.7 very likely then walked all of `loki-chunks` from disk, half of it over the tunnel to the replica
+  grimhilde had at the time ([#270](https://github.com/omelette-gay/coven/issues/270)). RustFS 1.1.0 has fixes for this,
+  and the volume's only replica is now on strix, so don't assume a reboot explains it. Check the volume's health in
+  Longhorn (see [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical)) and the node's disk I/O in Grafana.
 
 ### Routing problems
 
@@ -1062,6 +1061,8 @@ Some alerts are held back while another one is firing, so one problem doesn't se
 - **Severity ladder**: critical > error > warning > info. While an alert fires at one severity, the same alert (equal
   `namespace` and `family`) at a lower severity is inhibited. `family` is the alert's name, without `Warning` or
   `Critical` for CNPG's pairs, so `CNPGClusterLowDiskSpaceCritical` holds back `CNPGClusterLowDiskSpaceWarning`.
+- **`InfoInhibitor`**: from kube-prometheus-stack. It holds back `info` alerts in a namespace where nothing more severe
+  is firing, apart from `NodeCordoned`.
 - **Chains**: a chain is a cause and its knock-ons, such as `site-unreachable`. Alerts that belong to exactly one chain
   have a `chain` label and are grouped by `chain`: the first alert goes out on its own, and updates about five minutes
   apart list the whole chain, with `chain_role: cause` alerts first. Alerts that are knock-ons in several chains don't
