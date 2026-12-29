@@ -11,11 +11,13 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 | [docs/diagnosing-issues.md](./diagnosing-issues.md) | Investigating an alert or error on the cluster. Has ground rules, tools, port-forwards and per-alert guides |
 | [docs/backups-and-recovery.md](./backups-and-recovery.md) | Anything touching Longhorn, CNPG, MariaDB or k3s datastore backups and restores |
 | [docs/deploying-apps.md](./deploying-apps.md) | Adding or changing a self-deploying app (`coven/apps/`) |
+| [docs/resource-requests.md](./resource-requests.md) | Setting or changing CPU and memory requests, or checking a node has room |
 | [docs/secrets.md](./secrets.md) | How Vault, External Secrets and auth fit together |
 | [docs/sso.md](./sso.md) | Adding or changing a Keycloak client, putting an app behind SSO, or giving someone a Keycloak account |
 | [docs/https.md](./https.md) | Exposing a service: Traefik, cert-manager, external-dns |
 | [docs/network-policies.md](./network-policies.md) | Adding or changing a NetworkPolicy, or removing one that broke something |
 | [docs/working-in-public.md](./working-in-public.md) | Before committing anything that might be sensitive, or changing GitHub settings or CI. What never goes in, and the settings the credential gate relies on |
+| [docs/ci.md](./ci.md) | Changing anything in `.github/`, approving a Terraform plan, or working out why CI can't log in |
 | [docs/names-and-numbers.md](./names-and-numbers.md) | Naming hosts/domains, IP ranges |
 | [docs/bootstrapping.md](./bootstrapping.md) | Building something from scratch |
 | [docs/adr/](./adr/README.md) | Before reversing a deliberate choice; when making a hard-to-undo decision |
@@ -41,7 +43,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
   then runs `plays/configure-hosts.yml`. `tfplan.yml` posts a Terraform plan on every PR. A change isn't
   done until it's in code and merged; manual changes on the cluster get reverted or cause drift. Only `main`'s copy of
   the reusable workflows they call can log in to Vault and GCP: read
-  [CI and its credentials](./cluster-overview.md#ci-and-its-credentials) before changing anything in `.github/`.
+  [CI and its credentials](./ci.md) before changing anything in `.github/`.
 - **Ansible configures the hosts; Terraform configures everything on the cluster except CoreDNS**, in three stacks (see
   [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md) and the cluster overview). Ansible gives k3s
   the CoreDNS chart to install, so that DNS works before Terraform runs (see
@@ -121,7 +123,7 @@ The only automated tests are for the alert rules. Before proposing a change:
   `atomic = true`.
 - Give every container CPU and memory requests sized from observed usage, with no CPU limit and normally no memory
   limit, and check the node it runs on has room (see
-  [resource requests](./cluster-overview.md#resource-requests)).
+  [resource requests](./resource-requests.md)).
 - Renovate bundles updates using explicit lists in `.github/renovate.json`. When adding an app, add its charts and
   images to the Apps rules, and follow [ADR 004](./adr/004-bundle-renovate-updates-weekly.md) to decide whether a new
   chart or image belongs in a bundle or needs its own pull request.

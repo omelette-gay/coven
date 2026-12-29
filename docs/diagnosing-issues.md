@@ -414,7 +414,7 @@ usage with `df -h`. Loki (`loki_storage_size`) and Prometheus (20Gi) are common 
 ### `KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod
 
 Both usually mean a node is short of memory, or a container's requests no longer match what it uses. See
-[resource requests](./cluster-overview.md#resource-requests).
+[resource requests](./resource-requests.md).
 
 - **OOM-killed**: if the container has a memory limit, it hit it. Otherwise its node ran out of memory and the kernel
   killed whatever was furthest over its request. Compare the container's p95 usage with its request, and check
@@ -1008,7 +1008,7 @@ If the datastore is lost, it can be restored from the snapshots in GCS - see
 ### CI can't log in, or a plan is waiting for approval
 
 Only `main`'s copy of three reusable workflows, in the right environment, can log in (see
-[CI and its credentials](./cluster-overview.md#ci-and-its-credentials)). Refusals look like:
+[CI and its credentials](./ci.md)). Refusals look like:
 
 - **Vault** (the `login to Vault` or `log in to k8s` step): `error validating claims: claim "job_workflow_ref" does not
   match any associated bound claim values`, or the same for `environment` or `repository_id`, or
@@ -1032,7 +1032,7 @@ Work out which claim didn't match:
    [coven/bootstrap/githubactions.tf](../coven/bootstrap/githubactions.tf), and need changing in the same pull request.
    GCP's side is applied by a project owner, as CI can't change the pools, so apply bootstrap locally before merging.
 5. **Has someone changed the environments or rulesets?** Check them as in
-   [Checking the gate](./cluster-overview.md#checking-the-gate).
+   [Checking the gate](./ci.md#checking-the-gate).
 
 Don't loosen a binding to get a run through, for example by adding a branch's ref or allowing no environment. That's
 the gate. Fix the workflow instead, and if a deploy is urgent, apply from your own machine as break-glass (see the
@@ -1040,7 +1040,7 @@ README).
 
 **A plan waiting with `Waiting for review: coven-plan-review needs approval`** isn't a failure. Renovate's plans, and
 any plan not opened and triggered by Chris or Meg, need one of them to approve it, after
-[checking the change](./cluster-overview.md#approving-plans). A plan that **fails with a gitleaks error** found
+[checking the change](./ci.md#approving-plans). A plan that **fails with a gitleaks error** found
 something that looks like a secret in the plan, so the comment only lists the changed addresses. Run the plan locally
 to see what it was.
 

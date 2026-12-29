@@ -8,8 +8,8 @@ infrastructure at work.
 It's public so others can see how it fits together, and the decisions and mistakes along the way. Good places to
 start:
 
-- [The cluster overview](./docs/cluster-overview.md): the machines, the network, which tool owns what, and how CI gets
-  its credentials
+- [The cluster overview](./docs/cluster-overview.md): the machines, the network, and which tool owns what
+- [CI and its credentials](./docs/ci.md): how CI deploys from a public repository without giving its credentials away
 - [Architecture decision records](./docs/adr/README.md): why things are the way they are
 - [Incident write-ups](./docs/incidents/README.md): what broke, and what we changed afterwards
 - [The agent instructions](./docs/agents.md): the map of the docs we and our AI agents work from

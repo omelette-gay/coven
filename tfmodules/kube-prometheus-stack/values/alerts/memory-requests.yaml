@@ -30,7 +30,7 @@ groups:
           description: >-
             {{ $labels.container }} in {{ $labels.namespace }}/{{ $labels.pod }} has used
             {{ $value | humanize1024 }}B at p95 over the last week (not counting page cache), well above its memory
-            request. Resize the request (see docs/cluster-overview.md#resource-requests), and check its node still has
+            request. Resize the request (see docs/resource-requests.md), and check its node still has
             room.
         labels:
           severity: warning

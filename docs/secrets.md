@@ -17,7 +17,7 @@ to use alternative ways to log in. Vault will be set up to trust both GitHub and
 Keycloak, as trusted identity stores. This means that a GitHub access token (for GitHub Actions jobs) can be used
 to authenticate to Vault, and k8s service accounts can also be used to connect to Vault to read secrets from it.
 This repository's own CI is admin, so only some of its workflows can log in: see
-[CI and its credentials](./cluster-overview.md#ci-and-its-credentials).
+[CI and its credentials](./ci.md).
 
 To follow the principle of least responsibility, each machine user should be created with a policy that limits it to
 only the secrets it needs.

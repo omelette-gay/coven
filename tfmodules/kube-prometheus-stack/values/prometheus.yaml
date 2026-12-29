@@ -49,7 +49,7 @@ defaultRules:
     kubeApiserverSlos: false
   disabled:
     # Fires whenever everything's requests wouldn't fit after losing the biggest node, which on coven is always: strix
-    # has twice grimhilde's memory. See docs/cluster-overview.md#resource-requests.
+    # has twice grimhilde's memory. See docs/resource-requests.md.
     KubeMemoryOvercommit: true
     # k3s doesn't expose the kubelet's certificate metrics, and rotates its certificates itself
     KubeletClientCertificateExpiration: true

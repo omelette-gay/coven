@@ -143,7 +143,7 @@ Set CPU and memory requests on every container the app deploys and, if it define
 CNPG `cluster` chart's `cluster.resources`). Nothing in this repo sets defaults for the app's namespace, so a
 container without requests looks free to the scheduler and can end up on a node that's already full. Size them the
 same way as everything else on the cluster: from the container's p95 usage in Prometheus, with no CPU limit and
-normally no memory limit. See [resource requests](./cluster-overview.md#resource-requests) for the method and the
+normally no memory limit. See [resource requests](./resource-requests.md) for the method and the
 queries, and check the node the app runs on has room before raising them.
 
 ## PostgreSQL databases

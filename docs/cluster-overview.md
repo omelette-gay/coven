@@ -13,7 +13,7 @@ For the practical "how do I start investigating" guide, see [diagnosing issues](
 - **Changes are deployed by GitHub Actions on merge to `main`.** The host playbook and `terraform apply` run
   automatically on every push to `main` (see [.github/workflows/](../.github/workflows/)). Terraform also runs a plan on
   every pull request. So "what changed recently?" can usually be answered with `git log` on this repo. Only `main`'s
-  workflows get credentials, and some plans wait for approval: see [CI and its credentials](#ci-and-its-credentials).
+  workflows get credentials, and some plans wait for approval: see [CI and its credentials](./ci.md).
 - **Dependency versions are bumped automatically by Renovate.** Helm chart versions are pinned in the `helm_release`
   resources in the `.tf` files, and Terraform provider versions in the lock files. Renovate PRs are merged frequently, so
   a recent chart upgrade is a common cause of new alerts.
@@ -161,68 +161,8 @@ Jobs and Helm hooks that come and go.
 
 ### Resource requests
 
-Every container should set CPU and memory requests. The scheduler places pods by what they request, not what they
-use, so with only two nodes a pod with no requests can land on a node that's already full and starve everything else
-on it. Set them with the chart's own `resources` value, sized from what the container has actually used rather than
-guessed:
-
-- **Memory request**: the p95 working set without active page cache, plus about 20% headroom. The working set includes
-  files the container has read more than once, which the kernel can reclaim, so it overstates what a container that
-  reads a lot of files needs.
-- **CPU request**: the p95 usage, and at least `10m`.
-
-Almost everything runs on strix ([placement](#placement)), so strix is where room runs out. In December 2026, after
-moving everything there, its pods requested 35 GiB of its 64 GiB allocatable memory (54%) and 4.8 of 12 CPUs. The
-memory that isn't requested is also strix's page cache, which keeps the volumes (all local now) fast. If it gets
-tight, let more stateless workloads tolerate grimhilde's taint rather than squeezing requests.
-
-Prometheus keeps 10 days of metrics, so use all of it, and make sure it covers the busy times (backups and Renovate
-updates). Query it in Grafana Explore, or through the port-forward in
-[diagnosing issues](./diagnosing-issues.md#port-forwards):
-
-| Question                                         | PromQL                                                                                                                                         |
-|--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| p95 memory working set of each container without active page cache, in MiB | `max by (pod, container) (quantile_over_time(0.95, (container_memory_working_set_bytes{namespace="<namespace>", container!=""} - container_memory_total_active_file_bytes{namespace="<namespace>", container!=""})[10d:5m])) / 2^20` |
-| p95 CPU of each container, in millicores         | `max by (pod, container) (quantile_over_time(0.95, rate(container_cpu_usage_seconds_total{namespace="<namespace>", container!=""}[5m])[10d:5m])) * 1000` |
-
-Limits are deliberately left off:
-
-- **No CPU limits.** A CPU limit throttles the container even when the node has CPU to spare, which shows up as slow
-  responses and failing probes rather than anything obvious. Requests already share CPU fairly when a node is busy.
-- **No memory limits by default.** A limit protects the node from a runaway container, but the container is OOM-killed
-  as soon as it reaches it, and a limit sized from today's usage is easy to outgrow. Without one, a container can use
-  memory the node has free, and when the node runs short, the containers furthest over their requests go first. Set a
-  limit only where the software sizes itself to it (the size of Loki's memcached caches, for example), or where it runs
-  code that users supply (Grist's formulas), with the request as the floor.
-
-**Check capacity per node, not for the cluster as a whole.** grimhilde has 32 GB of memory and strix 64 GB, and many
-pods can only run on one of them: anything pinned to `xdc` (Traefik, outbound mail, the game servers), each CNPG
-database's primary and replica (kept in different locations), and apps that run in the same location as their
-database's primary. A pod that doesn't fit stays `Pending`.
-
-Not everything fits on grimhilde, and most pods don't tolerate its taint anyway, so while strix is rebooting they wait
-for it. That's accepted: public sites and game servers are down then anyway, as Traefik and the load balancer only run
-on strix. For the same reason, `KubeMemoryOvercommit` is turned off. It fires whenever everything's requests wouldn't fit after losing the
-biggest node, which on coven is always. `KubePodNotReady` still warns about a pod left `Pending` for 15 minutes.
-
-To see what each node has left:
-
-```shell
-kubectl describe nodes | grep -A 8 'Allocated resources'
-```
-
-or, as a fraction of each node's allocatable memory (use `pod_cpu` and `resource="cpu"` for CPU):
-
-```promql
-sum by (node) (cluster:namespace:pod_memory:active:kube_pod_container_resource_requests)
-  / on (node) kube_node_status_allocatable{resource="memory"}
-```
-
-When adding a workload, start from the chart's suggested resources or what it used on the testlab, check the node it
-will run on has room, and resize from Prometheus once it has run on coven for a week. `ContainerMemoryAboveRequest`
-fires when a container's weekly p95 is well above its request, as a prompt to resize it. Containers with no requests
-at all show up in Trivy's reports instead. Self-deploying apps set their own requests in their own repos (see
-[deploying apps](./deploying-apps.md#resource-requests)); their namespaces have no default requests.
+Every container should set CPU and memory requests sized from observed usage, with no CPU limit and normally no memory
+limit. See [resource requests](./resource-requests.md) for how to size them, and how to check a node has room.
 
 ## Nodes
 
@@ -376,99 +316,8 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 
 ## CI and its credentials
 
-CI is admin over the cluster, Vault and GCP: a Terraform plan has to read secrets that lead back to admin, so even a
-plan is effectively admin, and so is approving one. So credentials are gated on which workflow is running, not just
-which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-environment.md)).
-
-**Only `main`'s copy of three reusable workflows gets credentials.** The workflows that run on events call them at
-`@main`:
-
-| Reusable workflow | Environment | Vault roles | Called by |
-|---|---|---|---|
-| [tfplan-stack.yml](../.github/workflows/tfplan-stack.yml) | `coven-plan` or `coven-plan-review` | `coven-tfplan`, `github-coven-tfplan` | `tfplan.yml`, on pull requests |
-| [tfapply-stack.yml](../.github/workflows/tfapply-stack.yml) | `coven` | `coven-tfapply`, `github-coven-tfapply` | `tfapply.yml`, on push to `main` |
-| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `tfapply.yml`, after the stacks, on push to `main` |
-
-- **The Vault roles and GCP principals are bound on three claims** that GitHub puts in the job's OIDC token, which no
-  workflow can change: `repository_id` (coven's ID, so a new repository with the same name gets nothing),
-  `job_workflow_ref` (`omelette-gay/coven/.github/workflows/<file>@refs/heads/main`) and `environment`. The Vault roles
-  are in [tfmodules/stack-platform/vault.tf](../tfmodules/stack-platform/vault.tf) and
-  [coven/platform/githubactions.tf](../coven/platform/githubactions.tf). The GCP principals use their own provider,
-  `coven-github-actions`, in [coven/bootstrap/githubactions.tf](../coven/bootstrap/githubactions.tf).
-- **A pull request can't get credentials by editing the workflows.** Calling its own copy of a reusable workflow, a
-  branch's or a tag's, copying the steps into the caller, or adding a new workflow that asks for an environment all
-  give a different `job_workflow_ref` or no `environment`, so Vault and GCP refuse them. The ruleset on `main` makes
-  sure code only gets there through a merged pull request.
-- **A pull request can change what runs with the credentials.** The reusable workflows only check out the code and
-  call a composite action in [.github/actions/](../.github/actions/), which runs from the pull request's checkout, as
-  does the Terraform code. So pull requests test the composite actions, but changes to the reusable workflows
-  themselves only run once they're merged.
-- **GCP:** the plan and apply principals get `roles/editor`, the k3s token, read-only access to the workload identity
-  pools and the roles in apps' own projects. The apply principal can also change the IAM policy of the `coven-backups`
-  bucket, and nothing else in it, so that each service's backup access can be set up with the service. The host playbook
-  only gets the k3s token. CI can't change either pool, so it can't loosen its own conditions: both pools are applied by
-  a project owner from their own machine, and CI's apply then finds nothing to change.
-
-### The environments
-
-The environments and rulesets are configured in GitHub, not in code.
-[working-in-public.md](./working-in-public.md#repository-settings) has the exact settings and how to check them.
-
-| Environment | Rules | Used by |
-|---|---|---|
-| `coven` | Only `main`. Holds the WireGuard and SSH secrets | apply and the host playbook |
-| `coven-plan` | No reviewers | plans of pull requests from this repository, opened and triggered by Chris or Meg |
-| `coven-plan-review` | Chris or Meg must approve, and admins can't bypass it | every other plan, including Renovate's |
-
-`tfplan-stack.yml` chooses between the plan environments from the event, never from inputs: it's `coven-plan` only for
-a `pull_request` event whose head repository is this one, and where both the pull request's author and the user who
-triggered the run (`github.actor_id`) are Chris (462992) or Meg (116823812). Anything else, such as a Renovate pull
-request, a push to someone else's pull request, or a re-run of a Renovate run, waits for approval.
-
-### Approving plans
-
-**Approving a plan gives admin to the code in that pull request**, and admin can make itself permanent (new Vault
-tokens, Kubernetes service account tokens, GCP service account keys). A bad approval means rotating Vault,
-Kubernetes, GCP, Hetzner and Keycloak credentials. Most of these are Renovate's: about one per weekly bundle, plus
-separate updates and rebases. Before approving, from the run's page (**Review deployments**):
-
-- Read the whole diff, not just the description. For a rebase, check what changed since the last plan you approved.
-- Look hardest at anything that runs code in CI: provider and module versions and lock files, chart versions,
-  action versions and anything in `.github/`, `data "external"` and other scripts.
-- If anything's unexpected, reject it. A rejected plan changes nothing.
-
-### Plan output
-
-Plans run on the pull request merged with `main`, so `tfplan.yml` first waits for any deploy of `main` to finish.
-Otherwise a merge that's still deploying shows up in every plan. After an hour it plans anyway, with a warning. A plan
-made before a merge doesn't include it until the pull request is updated.
-
-Plans are public, as they're posted on pull requests. The plan job writes the plan to a file rather than the log, and
-scans it with a pinned gitleaks and the rules in
-[gitleaks.toml](../.github/actions/terraform-plan/gitleaks.toml), which are gitleaks's own plus a few exceptions for
-lines that can't hold a secret, such as the algorithm of a new service account key. If gitleaks finds anything, only
-the changed resource addresses and actions are posted, and the job fails: look at the plan locally
-(`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
-with no cloud credentials posts the comment and the job summary, treating the plan as untrusted text.
-
-After the scan, the plan is trimmed to make it quicker to review: the changed resources are listed first, and the
-`metadata` of each updated `helm_release` is hidden, as Terraform prints all of the release's old notes and values
-there on any update. Run the plan locally to see it untrimmed.
-
-### Checking the gate
-
-The rulesets and environments are repository settings, not code, so if one is changed the gate quietly goes. Check
-them after changing settings, and now and then:
-
-```bash
-gh api repos/omelette-gay/coven/rulesets --jq '.[] | {name, target, enforcement}'
-gh api repos/omelette-gay/coven/environments --jq '.environments[] | {name, protection_rules, deployment_branch_policy, can_admins_bypass}'
-gh api repos/omelette-gay/coven/environments/coven/deployment-branch-policies --jq '.branch_policies[].name'
-```
-
-Expect: a `main` branch ruleset with pull requests only and no bypass actors, and a tag ruleset blocking `main`; `coven`
-limited to `main`; `coven-plan-review` with Chris and Meg as required reviewers and `can_admins_bypass` false. Fork pull
-requests from outside contributors must also need approval to run (Settings → Actions → General).
+CI is admin over the cluster, Vault and GCP, even when it's only planning, so only `main`'s copy of three reusable
+workflows gets credentials, and some plans wait for approval. See [CI and its credentials](./ci.md).
 
 ## Alerting
 
