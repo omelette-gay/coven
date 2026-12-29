@@ -16,7 +16,7 @@ locals {
 
   # Only for its client programs. The restored database uses the live one's image
   # renovate: datasource=docker depName=mariadb
-  mariadb_image_tag = "12.3.4@sha256:b34e1f2b9d369e43e98f3345357ad009bbbe05ccba97c83f1ee616b6f614d021"
+  mariadb_image_tag = "13.1.2@sha256:396c449ce655b679f6abca2ecbcf7c2dfe1df233b3f22d83f2db17d5fcd1006c"
 
   # Made by the mariadb-operator module, along with what the tests share
   namespace            = "mariadb-restore-test"
