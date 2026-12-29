@@ -458,8 +458,8 @@ The k3s API datastore is a SQLite database (`/var/lib/rancher/k3s/server/db/stat
 The `omelette.k3s-backup` Ansible role installs a systemd timer (`k3s-datastore-backup.timer`) which takes a snapshot of
 it every 6 hours (`k3s_backup_interval_hours`). If strix was down when a backup was due, it runs as soon as strix boots.
 
-Snapshots are deleted after 14 days by a lifecycle rule on the bucket in [coven/backups.tf](../coven/backups.tf), which
-only applies to objects under `k3s/`.
+Snapshots are deleted after 14 days by a lifecycle rule on the bucket in
+[coven/bootstrap/backups.tf](../coven/bootstrap/backups.tf), which only applies to objects under `k3s/`.
 
 This means we can lose up to about 6.5 hours of cluster state. That's fine, because almost everything in the datastore
 is recreated by Ansible, Terraform and app deploys, and the data that matters is backed up separately by Longhorn,
