@@ -972,6 +972,26 @@ A typical cause is an Ingress referencing a middleware (e.g. `kube-system-redire
 that doesn't exist. Traefik is configured through a `HelmChartConfig` in
 [tfmodules/stack-bootstrap/traefik.tf](../tfmodules/stack-bootstrap/traefik.tf).
 
+### Connections refused by a network policy
+
+A connection that a NetworkPolicy doesn't allow fails straight away with "connection refused", as if nothing were
+listening. Suspect a policy if one changed recently, or if the pod works from its own namespace but not from another. It
+can show up long after the change, when a connection reopens or a pod moves to the other node.
+
+k3s doesn't log what it refuses, but it counts it. While the connection is being retried, run this on the node of the
+pod being connected to, and on the other pod's node if that has an egress policy:
+
+```shell
+sudo sh -c 'PATH=$PATH:/var/lib/rancher/k3s/data/current/bin/aux iptables -vnL' | grep log-drop | awk '$1 != "0"'
+```
+
+Each line names a pod that had packets refused, in either direction. The counts start again whenever a pod or policy
+changes, and stop at about 10 packets a minute for each pod. Ignore rules labelled `DROP by policy`: they also count
+packets that another policy goes on to allow.
+
+The fix is an allow in code. If it can't wait, see
+[removing a bad policy](./network-policies.md#removing-a-bad-policy).
+
 ### The Kubernetes API is unreachable
 
 strix is the only controller, so:
