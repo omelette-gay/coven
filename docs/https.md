@@ -13,6 +13,14 @@ object in k8s and alter its configuration accordingly. [The list of annotations 
 One annotation we can add is `traefik.ingress.kubernetes.io/router.middlewares: kube-system-redirect-https@kubernetescrd`
 which will redirect all http traffic to https.
 
+## Which hostnames a namespace can serve
+
+Each namespace can only serve the hostnames in its `omelette.gay/allowed-hostnames` annotation, which Terraform sets
+where it creates the namespace. [Admission policies](../tfmodules/hostname-policies/) refuse an `Ingress`,
+`IngressRoute` or external-dns annotation with any other hostname. In this repo, a service's module fills the annotation
+in from the service's hostname. A self-deploying app's hostnames are listed in `coven/apps/` (see [deploying
+apps](./deploying-apps.md#hostnames)).
+
 ## Access logs
 
 Traefik writes its logs and an access log for every request as JSON on stdout, and Alloy sends them to Loki. Query the

@@ -143,6 +143,13 @@ it, run `kubectl label --dry-run=server --overwrite ns <namespace> pod-security.
 changes nothing and lists the running pods that would be refused. It only sees pods that exist now, so think about
 Jobs and Helm hooks that come and go.
 
+### Hostnames
+
+A namespace can only serve the hostnames in its `omelette.gay/allowed-hostnames` annotation, which Terraform sets where
+it creates the namespace. The policies in [tfmodules/hostname-policies](../tfmodules/hostname-policies/) refuse routes
+and DNS names that aren't on the list, so a compromised app can't serve another's hostname. A namespace without the
+annotation can't serve any. See [HTTPS](./https.md#which-hostnames-a-namespace-can-serve).
+
 ### Resource requests
 
 Every container should set CPU and memory requests sized from observed usage, with no CPU limit and normally no memory
