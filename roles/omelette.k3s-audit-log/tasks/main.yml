@@ -25,4 +25,4 @@
     owner: root
     group: root
     mode: "0600"
-  notify: Restart k3s systemd
+  notify: Restart k3s if it's installed
