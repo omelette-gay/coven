@@ -1,4 +1,4 @@
-# How to let apps from outside of the repo deploy to the cluster
+# Deploying apps
 
 We want to let apps deploy to this repo in addition to the 3rd party ones that are deployed within this repo. Rather than
 define it in this repo, and have to run an entire cluster upgrade to do it, we generally want each app to deploy itself

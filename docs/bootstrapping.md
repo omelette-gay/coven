@@ -138,7 +138,7 @@ its own. Once platform is applied and external-dns is running, delete the rest: 
 didn't make, and recreates them as its own. (Rebuilding the cluster on its own doesn't need this, as the records are
 kept in Hetzner.)
 
-# GitHub actions
+## GitHub Actions
 
 GitHub's SSH keys are deployed onto the servers via Ansible, however GitHub needs also to be configured to trust
 the SSH keys of the hosts. This is done by configuring the SSH_KNOWN_HOSTS secret in the GitHub environment. You can

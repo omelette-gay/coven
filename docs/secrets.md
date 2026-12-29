@@ -1,4 +1,4 @@
-# Architectural approach for managing secrets
+# Secrets
 
 Kubernetes has a Secret object type for containing secrets that are then either loaded into environment variables,
 or otherwise read by other k8s services. We also have a need to store other secrets which might be needed within

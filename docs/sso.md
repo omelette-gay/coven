@@ -87,6 +87,9 @@ Things to know about these:
   `grafana-admin`, so they work on a fresh cluster before the apps stack is applied. Nobody has Home Assistant's
   `resident` role, as nobody but Chris and Meg lives there.
 
+To connect Claude to an app, see the READMEs for [Vikunja](../tfmodules/vikunja/README.md#letting-claude-use-vikunja),
+[Grist](../tfmodules/grist/README.md#mcp) and [Outline](../tfmodules/outline/README.md#mcp).
+
 ### Realm settings that affect everyone
 
 - **Default roles** (Realm settings → User registration → Default roles) are given to every user. They should only be
@@ -98,55 +101,6 @@ Things to know about these:
 - **The user profile is managed by Terraform** (`tfmodules/stack-platform/keycloak-user-profile.tf`), to add the
   `vikunja_mcp_token` attribute. The resource replaces the whole profile, so it repeats Keycloak's default attributes:
   change them there, not in the admin console.
-
-## Letting Claude use Vikunja
-
-Claude reaches Vikunja through its MCP server at `https://tasks.omelette.gay/api/v2/mcp`, as you, through the
-`vikunja-mcp` client. This is for claude.ai: the client only allows claude.ai's callback addresses, so other MCP
-clients, such as Claude Code, can't log in. Vikunja's MCP server only takes Vikunja's own API tokens, so each person
-keeps one in their Keycloak account, and a gateway swaps it in for their Keycloak login. This is unusual: it's the
-only place we keep a secret in Keycloak rather than Vault. See
-[ADR 008](./adr/008-put-an-oauth-gateway-in-front-of-vikunjas-mcp-server.md) for why.
-
-### 1. Create a Vikunja API token
-
-In Vikunja, open **Settings → API Tokens** and create a token:
-
-- **Title:** something like `Claude`, so you know what it's for.
-- **Expiry:** when it expires, Claude stops working until you create a new one and repeat step 2. Pick a date you'll
-  remember, or no expiry.
-- **Permissions:** tick **mcp → access**, and the read, create and update permissions for whatever Claude should work
-  with (projects, tasks, labels, comments and so on). **Leave every delete permission unticked.** Vikunja has no
-  trash or undo, and the token's permissions are the only thing stopping Claude deleting things.
-
-Copy the token. Vikunja only shows it once.
-
-### 2. Add it to your Keycloak account
-
-Go to your account page (`https://auth.coven.omelette.gay/auth/realms/omelette.gay/account`), open **Personal info**,
-paste the token into **Vikunja MCP token**, and save.
-
-An admin can also set it for someone in the admin console: `omelette.gay` realm → **Users** → the user → **Details**.
-
-### 3. Connect claude.ai
-
-In claude.ai, go to **Settings → Connectors → Add custom connector**:
-
-- **URL:** `https://tasks.omelette.gay/api/v2/mcp`
-- **Advanced settings:** the OAuth client ID and secret, from the `vikunja-mcp-oidc` Secret. An admin can read them
-  with `kubectl get secret vikunja-mcp-oidc -n vikunja -o jsonpath='{.data.client_id}' | base64 -d` (and the same
-  for `client_secret`).
-
-claude.ai sends you to Keycloak to log in, and then Claude can use Vikunja as you.
-
-### Changing or revoking it
-
-- **To replace the token**, paste the new one on your account page. Claude picks it up when its access token is next
-  refreshed, within a few minutes.
-- **To revoke Claude's access**, delete the token in Vikunja's settings. That takes effect straight away. Clearing the
-  attribute in Keycloak also works, once Claude's current access token expires (5 minutes).
-- If a token might have leaked, delete it in Vikunja, not just in Keycloak: it works against Vikunja's API on its
-  own.
 
 ## Integrating a new app
 
