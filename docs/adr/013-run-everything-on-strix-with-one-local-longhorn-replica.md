@@ -83,6 +83,7 @@ Workloads say where they need to be in terms of what a node provides, using labe
 | Monitoring | `required` affinity for `control-plane`. It talks to the API constantly, and has to stay on strix's side when the tunnel breaks so strix keeps alerting |
 | CNPG instances | Tolerate the taint, with `podAntiAffinityType: required` on the node, so no two instances share a node and there's one in each location while there are two nodes |
 | PostgreSQL restore tests (#225) | Tolerate the taint, `required` affinity for `location=gs`, to keep their load off strix. They hold a restored copy of one database for a few minutes each night, or up to a day if a test fails |
+| MariaDB restore tests (#225) | Tolerate the taint, and only run at `location=gs`, to keep their load off strix. They hold a restored copy of one database for a few minutes twice a week, or up to a day if a test fails |
 | Volume restore tests (#225) | Tolerate the taint, and only run at `location=gs`, to keep their load off strix. They hold a restored copy of one volume for a few minutes a month |
 | CoreDNS | One replica per location, tolerating the taint (#274) |
 | Stateless workloads that can run anywhere (operators, controllers, Trivy's scans) | Tolerate the taint |
