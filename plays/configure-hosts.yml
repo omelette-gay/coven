@@ -1,6 +1,7 @@
 ---
 # this block defines roles which get run against the host machines which form part of our k8s cluster
-- hosts: all
+- name: Configure the k3s hosts
+  hosts: all
   roles:
     - omelette.hostbase
     - omelette.auto-updates

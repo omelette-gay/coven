@@ -1,12 +1,12 @@
 ---
-- name: add admin user
-  user:
+- name: Add admin user
+  ansible.builtin.user:
     name: "{{ user.key }}"
     state: present
     groups: "wheel"
 
-- name: configure SSH keys
-  authorized_key:
+- name: Configure SSH keys
+  ansible.posix.authorized_key:
     user: "{{ user.key }}"
     key: "{{ item }}"
   loop: "{{ user.value }}"

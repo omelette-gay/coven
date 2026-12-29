@@ -1,0 +1,9 @@
+# Run from the repo root: uv run ansible-lint
+exclude_paths:
+  # YAML that isn't Ansible's: Helm charts and values, alert rules and workflows
+  - .github/
+  - tfmodules/
+
+skip_list:
+  # Our roles are named omelette.<name>, and this rule doesn't allow dots or hyphens
+  - role-name

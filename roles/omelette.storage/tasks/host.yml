@@ -1,9 +1,9 @@
-- name: ensure iscsiadm is available on the host
-  dnf:
+- name: Ensure iscsiadm is available on the host
+  ansible.builtin.dnf:
     name: iscsi-initiator-utils
 
-- name: enable iscisd
-  systemd:
+- name: Enable iscsid
+  ansible.builtin.systemd:
     name: iscsid.service
-    enabled: yes
+    enabled: true
     state: started

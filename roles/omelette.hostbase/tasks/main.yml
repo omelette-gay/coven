@@ -1,21 +1,21 @@
 ---
-- name: configure hostname
-  hostname:
+- name: Configure hostname
+  ansible.builtin.hostname:
     name: "{{ hostname }}"
 
-- name: set timezone
+- name: Set timezone
   community.general.timezone:
     name: "{{ host_timezone }}"
 
-- name: enable EPEL
+- name: Enable EPEL
   ansible.builtin.dnf:
     name: epel-release
 
-- name: trust the EPEL signing key
+- name: Trust the EPEL signing key
   ansible.builtin.rpm_key:
     key: "/etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-{{ ansible_facts['distribution_major_version'] }}"
 
-- name: raise inotify limits for container workloads
+- name: Raise inotify limits for container workloads
   ansible.posix.sysctl:
     name: "{{ item.name }}"
     value: "{{ item.value }}"
@@ -23,11 +23,11 @@
     reload: true
   loop:
     - { name: fs.inotify.max_user_instances, value: "8192" }
-    - { name: fs.inotify.max_user_watches,   value: "524288" }
+    - { name: fs.inotify.max_user_watches, value: "524288" }
 
 # k3s and our own scripts are in /usr/local/bin, which Rocky 9 leaves out. It goes last so that nothing in it can
 # shadow a system command.
-- name: let sudo find commands in /usr/local/bin
+- name: Let sudo find commands in /usr/local/bin
   ansible.builtin.copy:
     content: |
       Defaults secure_path = /sbin:/bin:/usr/sbin:/usr/bin:/usr/local/bin

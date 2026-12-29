@@ -1,11 +1,11 @@
-- name: install wireguard
-  dnf:
+- name: Install wireguard
+  ansible.builtin.dnf:
     name: wireguard-tools
 
-- name: create wg0 interface
-  include_tasks: create_wg0_interface.yml
+- name: Create wg0 interface
+  ansible.builtin.include_tasks: create_wg0_interface.yml
   when: wireguard_private_key | default('', true) | length > 0
 
-- name: monitor wireguard
-  include_tasks: monitor_wireguard.yml
+- name: Monitor wireguard
+  ansible.builtin.include_tasks: monitor_wireguard.yml
   when: wireguard_private_key | default('', true) | length > 0

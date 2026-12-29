@@ -4,7 +4,7 @@
 # so nothing has to move first, apart from the CNPG primaries. Cordoning makes CNPG switch the node's primaries over, if
 # its operator is running and their standbys are ready, and the switch-to-preferred-zone job moves them back once the node
 # is uncordoned. Neither is immediate, so the play waits for both.
-- name: reboot k3s nodes if there are pending upgrades
+- name: Reboot k3s nodes if there are pending upgrades
   hosts: all
   serial: 1
   become: true

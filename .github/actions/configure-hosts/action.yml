@@ -32,7 +32,7 @@ runs:
 
     - name: run Ansible
       shell: bash
-      run: uv run ansible-playbook -u github -i coven/inventory plays/configure-hosts.yml
+      run: uv run --no-dev ansible-playbook -u github -i coven/inventory plays/configure-hosts.yml
 
     - name: close down WireGuard connection
       if: always()
