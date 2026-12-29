@@ -26,5 +26,24 @@
         # renovate: datasource=custom.k3s-stable depName=k3s
         k3s_release_version: v1.37.4+k3s1
     - omelette.storage
+  handlers:
+    # For roles that configure k3s before xanmanning.k3s runs. Its own restart handler fails on a new machine, as it
+    # runs handlers before it installs k3s.
+    - name: Check whether k3s is installed
+      ansible.builtin.stat:
+        path: /etc/systemd/system/k3s.service
+      register: k3s_unit
+      listen: Restart k3s if it's installed
+
+    - name: Restart k3s
+      ansible.builtin.systemd:
+        name: k3s
+        state: restarted
+      register: k3s_restart
+      until: k3s_restart is success
+      retries: 3
+      delay: 3
+      when: k3s_unit.stat.exists
+      listen: Restart k3s if it's installed
   become: true
   any_errors_fatal: true

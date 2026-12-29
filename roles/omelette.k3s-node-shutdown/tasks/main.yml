@@ -1,7 +1,7 @@
 ---
 # Graceful node shutdown for the kubelet. k3s passes kubelet.conf.d to the kubelet as --config-dir, so a
-# KubeletConfiguration file there sets options that have no flag. It has to run before xanmanning.k3s, whose handler
-# restarts k3s to pick it up.
+# KubeletConfiguration file there sets options that have no flag. It has to run before xanmanning.k3s, so that it's in
+# place before k3s first starts.
 - name: Create the kubelet's config directory, which doesn't exist before k3s's first start
   ansible.builtin.file:
     path: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d
@@ -17,4 +17,4 @@
     owner: root
     group: root
     mode: "0600"
-  notify: Restart k3s systemd
+  notify: Restart k3s if it's installed
