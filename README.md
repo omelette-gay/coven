@@ -53,7 +53,6 @@ this repo (see [the agent instructions](./docs/agents.md)) do more without needi
   `tflint --recursive --config "$PWD/.tflint.hcl"` from the repo root. On macOS it's no longer in Homebrew's core
   formulae, so install it from its own tap: `brew install terraform-linters/tap/tflint`. Run
   `tflint --init --config "$PWD/.tflint.hcl"` once to download its plugins
-- [ansible-lint](https://docs.ansible.com/projects/lint/installing/): `uv tool install ansible-lint`
 - [ShellCheck](https://github.com/koalaman/shellcheck#installing)
 - [actionlint](https://github.com/rhysd/actionlint) for checking GitHub Actions workflows: `uv tool install actionlint-py`.
   [zizmor](https://docs.zizmor.sh/) checks them for security problems, and runs without installing with

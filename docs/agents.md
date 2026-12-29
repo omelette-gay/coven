@@ -104,7 +104,8 @@ The only automated tests are for the alert rules. Before proposing a change:
   `tflint --recursive --config "$PWD/.tflint.hcl"` (CI runs all of these, plus `plan` on each stack).
 - Alert rules: `promtool test rules tfmodules/kube-prometheus-stack/tests/*.test.yaml` from the repo root (CI runs this
   too). Not every rule has a test.
-- Ansible: `uv run ansible-playbook --syntax-check -i testlab/inventory plays/configure-hosts.yml`.
+- Ansible: `uv run ansible-lint` from the repo root (CI runs this too). It includes `ansible-playbook --syntax-check`,
+  but not the inventory: check that with `uv run ansible-inventory -i coven/inventory --list > /dev/null` (CI does).
 - To actually exercise a change, use the testlab (see the README). Confirm with a human before running it.
 
 ## Conventions

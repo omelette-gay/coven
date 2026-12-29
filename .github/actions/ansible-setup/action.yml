@@ -77,9 +77,10 @@ runs:
     - name: Install uv
       uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
+    # No dev dependencies, so the linters don't run alongside the credentials
     - name: install dependencies
       shell: bash
       run: |
-        uv sync --locked --all-extras --dev
-        uv run ansible-galaxy install -r requirements.yml
+        uv sync --locked --no-dev
+        uv run --no-dev ansible-galaxy install -r requirements.yml
 
