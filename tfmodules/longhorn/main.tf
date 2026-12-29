@@ -80,6 +80,22 @@ resource "helm_release" "longhorn" {
   })]
 }
 
+# Longhorn's UI has no login, and the chart only makes a policy for it when it has an Ingress. We only use it through
+# `kubectl port-forward`, which a policy doesn't affect, so refuse everything else
+resource "kubernetes_network_policy_v1" "longhorn_ui" {
+  metadata {
+    name      = "longhorn-ui"
+    namespace = kubernetes_namespace_v1.longhorn.metadata[0].name
+  }
+
+  spec {
+    pod_selector {
+      match_labels = { app = "longhorn-ui" }
+    }
+    policy_types = ["Ingress"]
+  }
+}
+
 # The default StorageClass, which Terraform owns as the chart's can't set volumeTopology (ADR 013). One replica, in the
 # zone of the node the volume's first pod is scheduled to, which is permanent: the PV gets node affinity for that zone.
 # It depends on the chart, which must have stopped managing `longhorn` first, or Longhorn would recreate its own

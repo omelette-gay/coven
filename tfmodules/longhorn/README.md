@@ -10,6 +10,11 @@ bucket, so it only takes local snapshots.
 k3s's own local-path storage class is disabled in the Ansible inventory (`disable: [local-storage]`), so Longhorn's is
 the only one.
 
+## The UI
+
+Longhorn's UI has no login, so a network policy refuses connections from other pods. Reach it with
+`kubectl port-forward` (see [diagnosing issues](../../docs/diagnosing-issues.md#port-forwards)).
+
 ## Tolerations
 
 `tolerations` lets Longhorn run on tainted nodes (see
