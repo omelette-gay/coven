@@ -1,7 +1,8 @@
 module "chrisn_xyz_namespace" {
   source = "../../tfmodules/app-namespace"
 
-  name = "chrisn-xyz"
+  name              = "chrisn-xyz"
+  allowed_hostnames = ["chrisn.xyz", "media.chrisn.xyz"]
 }
 
 module "chrisn_xyz_deployment" {

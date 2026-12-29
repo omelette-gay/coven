@@ -7,6 +7,16 @@ variable "name" {
   }
 }
 
+variable "allowed_hostnames" {
+  description = "Every hostname the namespace is allowed to serve, including any this repo serves from it. This only permits them: the routes are made separately"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for h in var.allowed_hostnames : can(regex("^([a-z0-9]([-a-z0-9]*[a-z0-9])?\\.)+[a-z0-9]([-a-z0-9]*[a-z0-9])?$", h))])
+    error_message = "allowed_hostnames must be bare lowercase hostnames, without https://, wildcards or a trailing slash."
+  }
+}
+
 variable "ghcr_secret_name" {
   description = "Name of a Secret to create in the namespace holding the GitHub Container Registry credentials, in the format imagePullSecrets expects. If null, the namespace can't pull private images"
   type        = string

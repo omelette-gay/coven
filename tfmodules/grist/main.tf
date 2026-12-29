@@ -71,6 +71,9 @@ resource "kubernetes_namespace_v1" "grist" {
       # Grist's sandbox (gVisor) needs SYS_PTRACE, which `baseline` doesn't allow
       "pod-security.kubernetes.io/enforce" = "privileged"
     }
+    annotations = {
+      "omelette.gay/allowed-hostnames" = var.host
+    }
   }
 }
 
