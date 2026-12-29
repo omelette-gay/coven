@@ -78,44 +78,19 @@ so both environments run the same platform. Each service in them is its own modu
 `tfmodules/keycloak/`, `tfmodules/logging/`); see each stack's README. Apps differ between environments, so each environment's `apps/` defines
 them directly.
 
-Between them, they manage:
+The [bootstrap](../tfmodules/stack-bootstrap/README.md) and [platform](../tfmodules/stack-platform/README.md) READMEs
+list what each installs. [coven/apps/](../coven/apps/) has a file for each app, including the game servers, Trivy and the
+[self-deploying apps](#self-deploying-apps), and the DNS zones other than `omelette.gay`.
 
-- Bootstrap: Longhorn (`longhorn-system`, the default storage class) and the namespace volume restore tests run in
-  (`volume-restore-test`), the Prometheus Operator CRDs, kube-prometheus-stack with its alert rules and Grafana's
-  Postgres cluster, the blackbox exporter and helm-exporter (`monitoring`), Traefik's metrics config, cert-manager and
-  the Let's Encrypt issuer, the HTTPS redirect middleware, the CloudNativePG operator, barman-cloud plugin and
-  PostgreSQL image catalog (`cnpg-system`), the namespace PostgreSQL restore tests run in (`postgres-restore-test`),
-  Vault (`vault`), External Secrets Operator (`external-secrets`), and Keycloak and its Postgres cluster (`keycloak`)
-- Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
-  realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
-  this-is-fine, the dead man's switch for alerting; Loki (with a
-  RustFS object store) and Alloy; Longhorn's backup credentials, its nightly backup job
-  and its weekly trim job;
-  external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
-  records; the MariaDB operator (`mariadb-system`) and the namespace MariaDB restore tests run in
-  (`mariadb-restore-test`)
+On coven, bootstrap also has the cloud resources:
 
-- GCP project resources: APIs, the `coven-tfstate` bucket (which keeps old versions of each stack's state for 30 days,
-  as state holds secrets), the `coven-backups` bucket (with a 14-day expiry on objects under `k3s/` only), the roles
-  that let services and CI use it (each service's own backup service account, limited to its folder, is made alongside
-  the service, see [backups and recovery](./backups-and-recovery.md#who-can-reach-which-backups)), the
-  `k3s-cluster-token` secret, the workload identity pools for GitHub Actions and for the
-  cluster's service accounts (applied by a project owner, as CI can only read them), billing budget alerts
-- Hetzner DNS zones and static records (Fastmail, Bluesky and GitHub verification, GitHub Pages CNAMEs)
-- `glitchtip` namespace - GlitchTip error tracking (errors.omelette.gay)
-- `vikunja` namespace - Vikunja task lists and kanban boards (tasks.omelette.gay), with its Postgres cluster, a
-  RustFS object store for attachments, and agentgateway in front of its MCP server for OAuth (see ADR 008)
-- `outline` namespace - Outline wiki (docs.omelette.gay), with its Postgres cluster, Valkey, and a RustFS object store
-  for attachments, served to browsers at docs-files.omelette.gay
-- `minecraft-<server_id>` namespaces - Minecraft servers
-- `factorio-<server_id>` namespaces - Factorio servers
-- A namespace per self-deploying app, with Vault access for its GitHub repo, and any secrets, Keycloak client or object
-  store it needs
-- `luna-multiplayer` namespace - Luna Multiplayer (Kerbal Space Program) servers, installed from the Helm chart published
-  by [luna-multiplayer-helm-chart](https://github.com/omelette-gay/luna-multiplayer-helm-chart). Renovate bumps the
-  chart version in `tfmodules/luna-multiplayer/main.tf`
-- `trivy-system` namespace - Trivy Operator vulnerability scanning
-- A namespace per retired domain (e.g. `cjn-me-uk`) - redirects to the domain that replaced it
+- the `coven-tfstate` bucket, which keeps old versions of each stack's state for 30 days, as state holds secrets
+- the `coven-backups` bucket, with a 14-day expiry on objects under `k3s/` only. Each service's own backup service
+  account, limited to its folder, is made alongside the service (see [backups and
+  recovery](./backups-and-recovery.md#who-can-reach-which-backups))
+- the roles that let services and CI use them, the `k3s-cluster-token` secret and billing budget alerts
+- the workload identity pools for GitHub Actions and for the cluster's service accounts, applied by a project owner, as
+  CI can only read them
 
 ### Self-deploying apps
 
