@@ -476,7 +476,7 @@ kubectl logs -n postgres-restore-test job/<job> --all-containers --ignore-errors
 - **"It didn't reach the live database's newest archived WAL segment":** part of the archive is missing, or the test is
   restoring an old one. For a self-deploying app that has had a major upgrade, check that the test's `postgresql_major`
   and `backup_server_name` were changed here too.
-- **"The restore keeps failing" or "Not restored after":** look at the logs of the restored cluster's pods. Common causes
+- **"The restore keeps failing" or "Gave up waiting":** look at the logs of the restored cluster's pods. Common causes
   are the read-only credentials (`kubectl get externalsecret -n postgres-restore-test`), a volume smaller than the live
   database's, or the WireGuard tunnel dropping.
 - **"Prometheus doesn't know what WAL the live database has archived":** the live database isn't being scraped, or was
