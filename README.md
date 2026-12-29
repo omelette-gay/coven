@@ -222,28 +222,6 @@ set mount path to "keycloak".
 When trying to read secrets from Vault, Python will regularly crash. You can avoid this by running `export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`
 before running Ansible.
 
-## Debug Traefik
-
-One of the best ways to look at Traefik issues is to interrogate the state via the Traefik dashboard. This is
-enabled in "insecure" mode on our cluster, but this is okay as it's not directly exposed anywhere. To see it,
-we'll need to be logged into the cluster and then create a port forward to our local machine to look at it.
-
-    kubectl -n kube-system port-forward deployments/traefik 8080:8080
-
-We can now visit http://localhost:8080/dashboard/ to view the dashboard.
-
-## Access the Longhorn console
-
-     kubectl -n longhorn-system port-forward svc/longhorn-frontend 8080:80
-
-You can now visit http://localhost:8080/ to view the Longhorn dashboard.
-
-## Configure users for SSH
-
-There is a group var called `ssh_users` which consists of usernames and SSH keys which can sudo. You can configure this group var
-to add a new user and the SSH keys that user can connect from. An existing SSH user will first need to run the
-Ansible playbook to then add your account to it!
-
 ## Fix file permissions in WSL
 
 You will need to edit WSL's config to let permissions to be read correctly. Edit /etc/wsl.conf and add:

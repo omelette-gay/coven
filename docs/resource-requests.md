@@ -17,7 +17,7 @@ tight, let more stateless workloads tolerate grimhilde's taint rather than squee
 
 Prometheus keeps 10 days of metrics, so use all of it, and make sure it covers the busy times (backups and Renovate
 updates). Query it in Grafana Explore, or through the port-forward in
-[diagnosing issues](./diagnosing-issues.md#port-forwards):
+[getting access](./access.md#port-forwards):
 
 | Question                                         | PromQL                                                                                                                                         |
 |--------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------|

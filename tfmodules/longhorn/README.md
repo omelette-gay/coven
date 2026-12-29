@@ -13,7 +13,7 @@ the only one.
 ## The UI
 
 Longhorn's UI has no login, so a network policy refuses connections from other pods. Reach it with
-`kubectl port-forward` (see [diagnosing issues](../../docs/diagnosing-issues.md#port-forwards)).
+`kubectl port-forward` (see [getting access](../../docs/access.md#port-forwards)).
 
 ## Tolerations
 

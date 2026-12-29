@@ -23,71 +23,19 @@ is put together.
 
 | Tool                 | What it's good for                                                     | How to get to it                                       |
 |----------------------|------------------------------------------------------------------------|--------------------------------------------------------|
-| `kubectl`            | Current state of workloads, events, pod logs                           | `./login.sh --coven`; if Vault/Keycloak is down, `./bootstrap-auth.sh --coven` (see below) |
+| `kubectl`            | Current state of workloads, events, pod logs                           | `./login.sh --coven`, which a human has to run (see [getting access](./access.md#cluster-credentials)) |
 | `helm`               | Release status and history for anything deployed with Helm              | Uses the same kubeconfig as kubectl                    |
 | `kubectl cnpg`       | Status of CloudNativePG Postgres clusters                               | kubectl plugin                                         |
-| Prometheus           | Metrics, alert rule definitions, what is currently firing               | port-forward (below)                                   |
-| Alertmanager         | Active alerts with all their labels, silences                           | port-forward (below)                                   |
+| Prometheus           | Metrics, alert rule definitions, what is currently firing               | [port-forward](./access.md#port-forwards)                                   |
+| Alertmanager         | Active alerts with all their labels, silences                           | [port-forward](./access.md#port-forwards)                                   |
 | Grafana              | Dashboards, and Explore for both Prometheus and Loki                    | https://monitoring.coven.omelette.gay (SSO)            |
 | Loki                 | Pod logs, host systemd journals, Kubernetes events (kept for 12 weeks)  | Grafana Explore, or port-forward and `logcli`          |
-| SSH                  | Host-level issues: k3s itself, WireGuard, disks, OS updates, k3s datastore backups | `ssh strix.xdc.omelette.gay`; grimhilde at 192.168.178.36 from the home network (see below) |
-| Traefik dashboard    | Routing problems: which routers/services/middlewares exist and their errors | port-forward (below)                                |
-| Longhorn UI          | Volume, replica, node and backup health                                 | port-forward (below)                                   |
+| SSH                  | Host-level issues: k3s itself, WireGuard, disks, OS updates, k3s datastore backups | `ssh strix.xdc.omelette.gay`; grimhilde at 192.168.178.36 from the home network (see [reaching the hosts](./access.md#reaching-the-hosts)) |
+| Traefik dashboard    | Routing problems: which routers/services/middlewares exist and their errors | [port-forward](./access.md#port-forwards)                                |
+| Longhorn UI          | Volume, replica, node and backup health                                 | [port-forward](./access.md#port-forwards)                                   |
 | GlitchTip            | Application exceptions from apps that report to it                      | https://errors.omelette.gay                            |
 | `git log` on this repo | What changed recently (including Renovate upgrades)                   | Local checkout, or GitHub                              |
 | GitHub Actions       | Whether the last Ansible/Terraform deploy succeeded                     | The repo's Actions tab                                 |
-
-### Getting cluster credentials
-
-Use `./login.sh --coven` normally. It gets a short-lived token from Vault after you log in with Keycloak SSO.
-
-The SSO login is interactive. The script opens a browser for a human to sign in to Keycloak, and blocks until they
-have. **If you are an AI agent, don't run `login.sh` yourself**; it will hang waiting for a browser login you can't
-complete. Check whether credentials are already in place with `kubectl config current-context` (it should be
-`coven`) and `kubectl auth can-i get pods -A`. If they aren't, or if commands start failing with `Unauthorized`
-because the token has expired, ask a human to run `./login.sh --coven`, then carry on.
-
-If Vault is sealed or Keycloak is down, `login.sh` will fail. In that case use `./bootstrap-auth.sh --coven`
-instead. It isn't interactive, but because it gives break-glass credentials, an agent should check with a human
-before running it. It SSHes to
-strix and copies the k3s admin client certificate into your kubeconfig, so it only needs SSH access to strix. These
-credentials are full cluster-admin and don't expire quickly, so treat them as break-glass: use them for the
-investigation and go back to `login.sh` once Vault is available. A failing `login.sh` is itself a clue, as it
-usually means Vault is sealed (see [`VaultIsSealed`](#vaultissealed)) or Keycloak has a problem, not that the API
-server is down. If both are up but Vault rejects the login, see
-[Get into Vault when logging in with Keycloak is broken](../README.md#get-into-vault-when-logging-in-with-keycloak-is-broken).
-
-### Reaching the hosts
-
-We normally work from the home network, which can reach both nodes: strix at `strix.xdc.omelette.gay` and
-grimhilde directly on the LAN at 192.168.178.36. From anywhere else, grimhilde can only be reached by jumping
-through strix (`ssh -J strix.xdc.omelette.gay 192.168.178.36`), and that only works while strix's WireGuard tunnel
-is up. GitHub Actions reaches grimhilde through its own WireGuard tunnel to janus. See the
-[cluster overview](./cluster-overview.md#how-people-and-automation-reach-the-nodes).
-
-### Port-forwards
-
-None of these are exposed to the internet. Each command blocks while the forward is open.
-
-```shell
-# Prometheus - http://localhost:9090
-kubectl -n monitoring port-forward svc/kube-prometheus-kube-prome-prometheus 9090:9090
-
-# Alertmanager - http://localhost:9093
-kubectl -n monitoring port-forward svc/kube-prometheus-kube-prome-alertmanager 9093:9093
-
-# Loki - http://localhost:3100
-kubectl -n monitoring port-forward svc/loki-gateway 3100:80
-
-# Traefik dashboard - http://localhost:8080/dashboard/
-kubectl -n kube-system port-forward deployments/traefik 8080:8080
-
-# Longhorn UI - http://localhost:8000/
-kubectl -n longhorn-system port-forward svc/longhorn-frontend 8000:80
-```
-
-The Traefik dashboard is enabled in "insecure" mode, which is fine as it isn't exposed anywhere other than through a
-port-forward.
 
 ## A general approach
 
@@ -175,8 +123,8 @@ Some useful starting queries:
 
 ### 5. Search logs
 
-Logs are collected by Alloy and stored in Loki. Use Grafana Explore with the Loki data source, or `logcli` with the
-port-forward above (`logcli --addr=http://localhost:3100 query '<LogQL>'`). The labels available are:
+Logs are collected by Alloy and stored in Loki. Use Grafana Explore with the Loki data source, or `logcli` with a
+[port-forward](./access.md#port-forwards) (`logcli --addr=http://localhost:3100 query '<LogQL>'`). The labels available are:
 
 | Source               | Labels                                                                           |
 |----------------------|----------------------------------------------------------------------------------|
@@ -315,7 +263,7 @@ over to its standby on strix. Volumes on strix aren't affected: each volume's on
 - **The WireGuard link**: from home, check strix and the tunnel as for `WireguardPeerDown` above. Alertmanager on
   strix reaches this-is-fine over it.
 - **Prometheus and Alertmanager**: `kubectl get pods -n monitoring`. `Watchdog` should be firing in Prometheus
-  (`ALERTS{alertname="Watchdog"}`), and in Alertmanager (port-forward above) without a silence. A silence on `Watchdog`
+  (`ALERTS{alertname="Watchdog"}`), and in Alertmanager (through a [port-forward](./access.md#port-forwards)) without a silence. A silence on `Watchdog`
   stops the heartbeats too, so expire any.
 - **The route**: Alertmanager's logs (`kubectl logs -n monitoring alertmanager-kube-prometheus-kube-prome-alertmanager-0`)
   say if it can't send to the `this-is-fine` receiver. A `401` means the token Alertmanager sends doesn't match
@@ -1080,7 +1028,7 @@ that went down a minute earlier, may already have been sent. An inhibited alert 
 reboot, `NodeCordoned` holds back `LocationUnreachable`, which still holds back the site chain's alerts.
 
 To see what's inhibited, use Grafana's Alerting → Alert groups, choosing the Alertmanager data source: inhibited alerts
-show as suppressed. Or use the Alertmanager API through a [port-forward](#port-forwards):
+show as suppressed. Or use the Alertmanager API through a [port-forward](./access.md#port-forwards):
 
 ```shell
 curl -s http://localhost:9093/api/v2/alerts | jq '.[] | select(.status.inhibitedBy | length > 0) | {alert: .labels.alertname, labels, inhibitedBy: .status.inhibitedBy}'

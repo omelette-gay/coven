@@ -263,22 +263,6 @@ the rule for each kind of workload).
   failing HTTP probes. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix loses
   its storage; Home Assistant's database fails over to its standby on strix.
 
-### How people and automation reach the nodes
-
-grimhilde has no public address, so how you reach it depends on where you are:
-
-| From                      | strix                                   | grimhilde                                                       |
-|---------------------------|-----------------------------------------|-----------------------------------------------------------------|
-| The home network (where we normally work from) | `strix.xdc.omelette.gay` over the internet | Directly on the LAN at 192.168.178.36 (`grimhilde.gs.omelette.gay`) |
-| GitHub Actions            | Over the internet                       | Through a WireGuard tunnel to janus, which the workflow brings up |
-| Anywhere else             | Over the internet                       | Not directly reachable; jump through strix, which is on the home LAN via its own tunnel |
-
-The Ansible job (in [.github/workflows/configure-hosts.yml](../.github/workflows/configure-hosts.yml)) brings up its own
-WireGuard peer (192.168.178.204) to janus before running the playbook, so it can reach grimhilde, and takes it down
-again afterwards. A concurrency group stops two runs using the peer at once. If that tunnel can't be established (for
-example because janus or the home internet connection is down), it will fail. The Terraform jobs
-only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't need the tunnel.
-
 ## Platform services
 
 | Concern              | What we use                                                                                     |
@@ -302,24 +286,10 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 
 ## Access and authentication
 
-- **kubectl, normally**: run `./login.sh --coven`. This logs in to Vault via Keycloak SSO and gets a short-lived
-  Kubernetes service account token from Vault. **It only works while Vault is unsealed and Keycloak is up.**
-  The login is **interactive**: `vault login -method=oidc` opens a browser window where a human signs in to Keycloak,
-  and the script waits until they have. An AI agent can't complete this itself, so a human has to run `login.sh`.
-  Once they have, the token is saved in the `coven` kubeconfig context and the agent can use `kubectl` and `helm`
-  as normal. When the token expires, `kubectl` fails with `Unauthorized`. The agent should then ask a human to run
-  `login.sh` again, and not switch to `bootstrap-auth.sh`.
-- **kubectl, when Vault or Keycloak is down**: run `./bootstrap-auth.sh --coven`. It SSHes to strix and copies the
-  k3s admin client certificate from `/etc/rancher/k3s/k3s.yaml` into your local kubeconfig, so it doesn't need Vault.
-  These credentials are full cluster-admin and long-lived, so only use them when `login.sh` won't work, and switch
-  back to `login.sh` once Vault is available, which replaces them. You can also SSH to strix and run `sudo k3s kubectl ...` there.
-- **SSH**: users in the `ssh_users` group var can SSH to the hosts and have passwordless sudo. See
-  [How people and automation reach the nodes](#how-people-and-automation-reach-the-nodes) for which host is
-  reachable from where.
-- **Grafana**: https://monitoring.coven.omelette.gay, SSO-only (the login form is disabled).
-- **Vault UI**: https://vault.coven.omelette.gay (see the README for how to log in).
-- **Prometheus, Alertmanager, Loki, the Traefik dashboard and the Longhorn UI are not exposed to the internet** -
-  use `kubectl port-forward` to reach them.
+People log in to the cluster, Vault, Grafana and most apps through Keycloak. `kubectl` uses short-lived tokens from
+Vault, so it needs both Vault and Keycloak to be up, with a break-glass alternative that only needs SSH to strix. See
+[getting access](./access.md) for credentials, reaching the hosts and port-forwards, and [single sign-on](./sso.md) for
+how apps use Keycloak.
 
 ## CI and its credentials
 
