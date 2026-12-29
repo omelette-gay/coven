@@ -32,7 +32,7 @@ This is our primary (and currently only) k8s cluster.
 
 ### Testlab
 
-This is the local VM we test changes on, which each of us runs our own copy of (see the [README](../README.md#testlab)).
+This is the local VM we test changes on, which each of us runs our own copy of (see the [testlab doc](./testlab.md)).
 
 - **Subdomain**: testlab.omelette.gay.
 

@@ -205,13 +205,11 @@ and `./login.sh` won't work. The `vault-sealed` chain holds back `ExternalSecret
 probe and not-ready alerts, until it's unsealed. Any still firing then are sent: External Secrets only retries on its
 own schedule, so some may arrive after Vault is unsealed and clear by themselves.
 
-**This needs a human.** For reference, the procedure is: if Vault's config was changed, restart it first with
-`kubectl -n vault delete pod vault-0` (otherwise it'll break itself in the middle of a run), then unseal with
-`kubectl -n vault exec -it vault-0 -- vault operator unseal` (or SSH to the host and run it as root there if you
-can't get k8s credentials). The UI won't be available until it is unsealed.
+**This needs a human**, who can follow [restarting and unsealing Vault](./vault.md#restarting-and-unsealing). If Vault's
+config was changed, restart it before unsealing it, otherwise it'll break itself in the middle of a run.
 
-While Vault is sealed, `./login.sh` won't work, so get credentials with `./bootstrap-auth.sh --coven` to
-investigate. To check the state without changing anything: `kubectl -n vault exec vault-0 -- vault status`.
+While Vault is sealed, `./login.sh` won't work, so get [break-glass credentials](./access.md#cluster-credentials) to
+investigate.
 
 ### `LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`
 

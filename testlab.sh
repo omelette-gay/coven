@@ -143,7 +143,7 @@ up() {
   vm_ssh cloud-init status --wait >/dev/null || die "cloud-init failed. See: $0 ssh cloud-init status --long"
 
   if vm_ssh test -e /etc/systemd/system/k3s.service; then
-    echo "The testlab is up. Vault will need unsealing (see the README)"
+    echo "The testlab is up. Vault will need unsealing (see docs/vault.md)"
   else
     echo "The testlab is up, and needs setting up. See docs/bootstrapping.md"
   fi
@@ -178,7 +178,7 @@ reboot() {
   for _ in $(seq 240); do
     sleep 1
     if ssh_is_up && after=$(vm_ssh cat /proc/sys/kernel/random/boot_id 2>/dev/null) && [ "$after" != "$before" ]; then
-      echo "The testlab is up. Vault will need unsealing (see the README)"
+      echo "The testlab is up. Vault will need unsealing (see docs/vault.md)"
       return
     fi
   done

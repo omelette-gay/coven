@@ -380,4 +380,4 @@ Alerts come from production (coven) unless stated otherwise.
 new services, new Terraform modules and changes to Ansible roles. Bug fixes for
 problems on coven don't need to go through the testlab first. When suggesting a fix while diagnosing an issue,
 treat it as a bug fix; if the fix needs something new to be built, say that it should be tried in the testlab first.
-See the [README](../README.md#testlab) for how to set up the testlab.
+See the [testlab doc](./testlab.md) for how to set up the testlab.
