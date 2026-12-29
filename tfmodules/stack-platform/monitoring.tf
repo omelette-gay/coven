@@ -159,7 +159,7 @@ resource "kubernetes_manifest" "alertmanager_discord" {
             key  = "webhook_url"
           }
           # Go templates, kept in files so they can be tested with `amtool template render` (see
-          # docs/cluster-overview.md#alerting). A broken one can stop notifications altogether
+          # this module's README). A broken one can stop notifications altogether
           title   = file("${path.module}/templates/discord-title.tmpl")
           message = templatefile("${path.module}/templates/discord-message.tmpl", { grafana_host = var.grafana_host })
         }]

@@ -298,39 +298,8 @@ workflows gets credentials, and some plans wait for approval. See [CI and its cr
 
 ## Alerting
 
-- Alert rules are Prometheus rules. Our own rules are defined in `additionalPrometheusRulesMap` in
-  [tfmodules/kube-prometheus-stack/values/alerts/](../tfmodules/kube-prometheus-stack/values/alerts/) (one file per group);
-  others come with the kube-prometheus-stack defaults and with charts that ship their own `PrometheusRule`s (e.g.
-  Loki). Prometheus picks up `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule` resources from every
-  namespace.
-- Alerts on logs are LogQL rules in [tfmodules/logging/values/rules/](../tfmodules/logging/values/rules/), which Loki
-  evaluates and sends to the same Alertmanager.
-- Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
-  Alerts that belong to a chain (a cause and its knock-ons, such as `site-unreachable`) are grouped by `chain` instead.
-  Prometheus adds the `location`, `chain` and `chain_role` labels as it sends alerts, from the chain files in
-  [values/chains/](../tfmodules/kube-prometheus-stack/values/chains/). A severity ladder
-  (critical > error > warning > info) and the chains inhibit knock-on alerts; see
-  [inhibited alerts](./diagnosing-issues.md#inhibited-alerts). Grafana-managed alerts also go to the same Discord
-  channel.
-- The Discord messages use our own templates in
-  [tfmodules/stack-platform/templates/](../tfmodules/stack-platform/templates/), as the title and message of the
-  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's name (chain
-  groups are titled after the chain and the cause, with causes listed first), and the
-  message is its `summary`, `description`, the labels that identify the affected thing, and links to Grafana's view of
-  the alert, the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
-  altogether, so test a change with `amtool template render` (`--template.data` takes the
-  [webhook data layout](https://pkg.go.dev/github.com/prometheus/alertmanager/template#Data) as JSON) before merging.
-  Rules should have a `summary` and `description`, and a `runbook_url` (a section of
-  [diagnosing-issues.md](./diagnosing-issues.md)) and `dashboard_url` where they help.
-- We acknowledge alerts with silences made in Grafana, as
-  [diagnosing-issues.md](./diagnosing-issues.md#acknowledging-an-alert-silences) describes.
-- The exception is the always-firing `Watchdog` alert, which Alertmanager sends every minute to
-  [this-is-fine](../tfmodules/this-is-fine/) on grimhilde instead, as a heartbeat. If the heartbeats stop for 5
-  minutes, this-is-fine posts to Discord itself, so we hear when strix, Prometheus, Alertmanager or the WireGuard link
-  stops, which nothing else would tell us. **Never silence `Watchdog`**: that stops the heartbeats too.
-- Host-level metrics that aren't available from a normal exporter are written by systemd timers into
-  `/run/node-exporter/*.prom` on each host and read by node-exporter's textfile collector (`node_reboot_required`,
-  `wireguard_*`, `k3s_datastore_backup_*`).
+Prometheus and Loki evaluate alert rules, and Alertmanager sends them to Discord, grouping and holding back the ones
+that share a cause. this-is-fine, on grimhilde, tells us if alerting itself stops. See [alerting](./alerting.md).
 
 ## Maintenance that happens automatically
 

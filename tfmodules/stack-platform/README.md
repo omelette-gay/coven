@@ -23,6 +23,17 @@ services that apps depend on. Vault must be unsealed and Keycloak running before
 Everything that uses a Vault mount refers to the mount resource (through `local.vault`), so on a fresh cluster it's made
 after the mount. The modules take the mount paths as inputs for this. Root modules get the paths from the outputs.
 
+## Discord messages
+
+The Discord messages use our own templates in
+[templates/](./templates/), as the title and message of the
+`AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's name (chain
+groups are titled after the chain and the cause, with causes listed first), and the
+message is its `summary`, `description`, the labels that identify the affected thing, and links to Grafana's view of
+the alert, the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
+altogether, so test a change with `amtool template render` (`--template.data` takes the
+[webhook data layout](https://pkg.go.dev/github.com/prometheus/alertmanager/template#Data) as JSON) before merging.
+
 ## Conventions
 
 As in bootstrap, every `helm_release` sets `atomic = true`, and names both stacks need are passed in by the root modules. Secrets are kept out of state where the providers allow it (see [secrets](../../docs/secrets.md)): generated
