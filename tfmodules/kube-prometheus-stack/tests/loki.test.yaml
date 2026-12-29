@@ -69,8 +69,8 @@ tests:
             exp_annotations:
               summary: Loki is down
               description: >-
-                Prometheus can't scrape Loki, so it isn't storing logs. Alloy keeps retrying, and drops logs if it
-                can't send them for long enough.
+                Prometheus can't scrape Loki, so it isn't storing logs. Alloy keeps retrying until it's back, but
+                loses what it hasn't sent if it restarts.
               runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#lokidown
       - eval_time: 15m
         alertname: LokiDown

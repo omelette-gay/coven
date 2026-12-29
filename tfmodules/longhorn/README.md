@@ -5,7 +5,7 @@ Installs [Longhorn](https://longhorn.io/), our default storage class. Called by 
 The iSCSI packages Longhorn needs on each node are installed by the `omelette.storage` Ansible role. With `backup_bucket`
 set, backups go to that GCS bucket, with credentials and a recurring backup job that the platform stack makes, as they
 need Vault and Longhorn's CRDs (see [backups and recovery](../../docs/backups-and-recovery.md)). The testlab sets no
-bucket, so it only takes local snapshots.
+bucket, so its volumes have no backups or scheduled snapshots.
 
 k3s's own local-path storage class is disabled in the Ansible inventory (`disable: [local-storage]`), so Longhorn's is
 the only one.
@@ -13,7 +13,7 @@ the only one.
 ## The UI
 
 Longhorn's UI has no login, so a network policy refuses connections from other pods. Reach it with
-`kubectl port-forward` (see [diagnosing issues](../../docs/diagnosing-issues.md#port-forwards)).
+`kubectl port-forward` (see [getting access](../../docs/access.md#port-forwards)).
 
 ## Tolerations
 

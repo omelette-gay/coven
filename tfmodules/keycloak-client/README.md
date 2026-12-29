@@ -27,7 +27,7 @@ increase `secret_revision` (by one) to:
 - **Rotate the client secret**, for example if it may have leaked, or if someone who could read it has left. The new
   secret is written to Keycloak and the Kubernetes Secret in the same apply.
 - **Give a client the standard keys.** A client created before the endpoints were added keeps its old Secret (just
-  `client_id` and `client_secret`) until the revision is increased. GlitchTip is one of these.
+  `client_id` and `client_secret`) until the revision is increased.
 - **Put the Secret back as Terraform would write it**, if its contents were changed by hand. (If the Secret is deleted,
   Terraform recreates it on the next apply without a change to the revision.)
 

@@ -4,6 +4,21 @@ This is a guide to investigating alerts and errors on the coven cluster. It is w
 it, but humans should find it useful too. Read the [cluster overview](./cluster-overview.md) first for how the cluster
 is put together.
 
+If you already know the alert, go straight to its section. Otherwise, start with [a general
+approach](#a-general-approach).
+
+| Area | Alerts and problems |
+|---|---|
+| Nodes and the network | [`LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`](#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready), [`NodeNeedsRestarting`](#nodeneedsrestarting), [`NodeCordoned`](#nodecordoned), [`KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod](#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod), [The Kubernetes API is unreachable](#the-kubernetes-api-is-unreachable), [Leader-election controllers restarting on both nodes, `Slow SQL` in the k3s logs](#leader-election-controllers-restarting-on-both-nodes-slow-sql-in-the-k3s-logs), [`K3sAdminCertificateUsed`](#k3sadmincertificateused), [CoreDNS alerts](#coredns-alerts), [Connections refused by a network policy](#connections-refused-by-a-network-policy) |
+| Vault, secrets and certificates | [`VaultIsSealed`](#vaultissealed), [`ExternalSecretSyncError`](#externalsecretsyncerror), [`CertManagerCertNotReady` / `CertManagerCertRenewalOverdue` / `TraefikTLSCertificatesExpiring`](#certmanagercertnotready--certmanagercertrenewaloverdue--traefiktlscertificatesexpiring) |
+| Websites and routing | [`HttpProbeFailed`](#httpprobefailed), [`TraefikDown`](#traefikdown), [Routing problems](#routing-problems), [`ExternalDnsErrors`](#externaldnserrors) |
+| Storage | [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical), [`LonghornVolumeExtraReplicas`](#longhornvolumeextrareplicas), [`LonghornVolumeNotAttached`](#longhornvolumenotattached), [`PersistentVolumeReleased`](#persistentvolumereleased), [`LonghornNodeStorageWarning` / `LonghornDiskStorageWarning`](#longhornnodestoragewarning--longhorndiskstoragewarning) |
+| Databases | [Postgres alerts](#postgres-alerts) |
+| Backups and restore tests | [Backup alerts (`LonghornNoRecentBackups`, `CNPGNoRecentBackups`, `MariaDBBackupFailed`, `MariaDBBackupStale`, `LastFailedArchiveTime`)](#backup-alerts-longhornnorecentbackups-cnpgnorecentbackups-mariadbbackupfailed-mariadbbackupstale-lastfailedarchivetime), [`PostgresRestoreTestOverdue`](#postgresrestoretestoverdue), [`MariaDBRestoreTestOverdue`](#mariadbrestoretestoverdue), [`VolumeRestoreTestOverdue`](#volumerestoretestoverdue), [`K3sDatastoreBackupStale` / `K3sDatastoreBackupMissing`](#k3sdatastorebackupstale--k3sdatastorebackupmissing), [`K3sDatastoreBackupVerifyOverdue`](#k3sdatastorebackupverifyoverdue) |
+| Logging and object storage | [`LokiDown`](#lokidown), [RustFS and Loki storage alerts](#rustfs-and-loki-storage-alerts) |
+| Deploys and images | [`HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`](#helmdeployfailed--helmdeploystuck--helmdeployunknown--helmreleaseupgradeloop), [`PodSecurityAdmissionDenied` / `AdmissionPolicyDenied`](#podsecurityadmissiondenied--admissionpolicydenied), [CI can't log in, or a plan is waiting for approval](#ci-cant-log-in-or-a-plan-is-waiting-for-approval), [Vulnerability reports](#vulnerability-reports) |
+| Alerting itself | ["🔥 No Watchdog heartbeat from coven" in Discord](#-no-watchdog-heartbeat-from-coven-in-discord), [`ThisIsFineDown`](#thisisfinedown), [`ThisIsFineNotificationFailed`](#thisisfinenotificationfailed) |
+
 ## Ground rules
 
 - **Investigate read-only first.** `get`, `describe`, `logs`, `top`, PromQL and LogQL queries are always safe.
@@ -23,78 +38,26 @@ is put together.
 
 | Tool                 | What it's good for                                                     | How to get to it                                       |
 |----------------------|------------------------------------------------------------------------|--------------------------------------------------------|
-| `kubectl`            | Current state of workloads, events, pod logs                           | `./login.sh --coven`; if Vault/Keycloak is down, `./bootstrap-auth.sh --coven` (see below) |
+| `kubectl`            | Current state of workloads, events, pod logs                           | `./login.sh --coven`, which a human has to run (see [getting access](./access.md#cluster-credentials)) |
 | `helm`               | Release status and history for anything deployed with Helm              | Uses the same kubeconfig as kubectl                    |
 | `kubectl cnpg`       | Status of CloudNativePG Postgres clusters                               | kubectl plugin                                         |
-| Prometheus           | Metrics, alert rule definitions, what is currently firing               | port-forward (below)                                   |
-| Alertmanager         | Active alerts with all their labels, silences                           | port-forward (below)                                   |
+| Prometheus           | Metrics, alert rule definitions, what is currently firing               | [port-forward](./access.md#port-forwards)                                   |
+| Alertmanager         | Active alerts with all their labels, silences                           | [port-forward](./access.md#port-forwards)                                   |
 | Grafana              | Dashboards, and Explore for both Prometheus and Loki                    | https://monitoring.coven.omelette.gay (SSO)            |
 | Loki                 | Pod logs, host systemd journals, Kubernetes events (kept for 12 weeks)  | Grafana Explore, or port-forward and `logcli`          |
-| SSH                  | Host-level issues: k3s itself, WireGuard, disks, OS updates, k3s datastore backups | `ssh strix.xdc.omelette.gay`; grimhilde at 192.168.178.36 from the home network (see below) |
-| Traefik dashboard    | Routing problems: which routers/services/middlewares exist and their errors | port-forward (below)                                |
-| Longhorn UI          | Volume, replica, node and backup health                                 | port-forward (below)                                   |
+| SSH                  | Host-level issues: k3s itself, WireGuard, disks, OS updates, k3s datastore backups | `ssh strix.xdc.omelette.gay`; grimhilde at 192.168.178.36 from the home network (see [reaching the hosts](./access.md#reaching-the-hosts)) |
+| Traefik dashboard    | Routing problems: which routers/services/middlewares exist and their errors | [port-forward](./access.md#port-forwards)                                |
+| Longhorn UI          | Volume, replica, node and backup health                                 | [port-forward](./access.md#port-forwards)                                   |
 | GlitchTip            | Application exceptions from apps that report to it                      | https://errors.omelette.gay                            |
 | `git log` on this repo | What changed recently (including Renovate upgrades)                   | Local checkout, or GitHub                              |
 | GitHub Actions       | Whether the last Ansible/Terraform deploy succeeded                     | The repo's Actions tab                                 |
-
-### Getting cluster credentials
-
-Use `./login.sh --coven` normally. It gets a short-lived token from Vault after you log in with Keycloak SSO.
-
-The SSO login is interactive. The script opens a browser for a human to sign in to Keycloak, and blocks until they
-have. **If you are an AI agent, don't run `login.sh` yourself**; it will hang waiting for a browser login you can't
-complete. Check whether credentials are already in place with `kubectl config current-context` (it should be
-`coven`) and `kubectl auth can-i get pods -A`. If they aren't, or if commands start failing with `Unauthorized`
-because the token has expired, ask a human to run `./login.sh --coven`, then carry on.
-
-If Vault is sealed or Keycloak is down, `login.sh` will fail. In that case use `./bootstrap-auth.sh --coven`
-instead. It isn't interactive, but because it gives break-glass credentials, an agent should check with a human
-before running it. It SSHes to
-strix and copies the k3s admin client certificate into your kubeconfig, so it only needs SSH access to strix. These
-credentials are full cluster-admin and don't expire quickly, so treat them as break-glass: use them for the
-investigation and go back to `login.sh` once Vault is available. A failing `login.sh` is itself a clue, as it
-usually means Vault is sealed (see [`VaultIsSealed`](#vaultissealed)) or Keycloak has a problem, not that the API
-server is down. If both are up but Vault rejects the login, see
-[Get into Vault when logging in with Keycloak is broken](../README.md#get-into-vault-when-logging-in-with-keycloak-is-broken).
-
-### Reaching the hosts
-
-We normally work from the home network, which can reach both nodes: strix at `strix.xdc.omelette.gay` and
-grimhilde directly on the LAN at 192.168.178.36. From anywhere else, grimhilde can only be reached by jumping
-through strix (`ssh -J strix.xdc.omelette.gay 192.168.178.36`), and that only works while strix's WireGuard tunnel
-is up. GitHub Actions reaches grimhilde through its own WireGuard tunnel to janus. See the
-[cluster overview](./cluster-overview.md#how-people-and-automation-reach-the-nodes).
-
-### Port-forwards
-
-None of these are exposed to the internet. Each command blocks while the forward is open.
-
-```shell
-# Prometheus - http://localhost:9090
-kubectl -n monitoring port-forward svc/kube-prometheus-kube-prome-prometheus 9090:9090
-
-# Alertmanager - http://localhost:9093
-kubectl -n monitoring port-forward svc/kube-prometheus-kube-prome-alertmanager 9093:9093
-
-# Loki - http://localhost:3100
-kubectl -n monitoring port-forward svc/loki-gateway 3100:80
-
-# Traefik dashboard - http://localhost:8080/dashboard/
-kubectl -n kube-system port-forward deployments/traefik 8080:8080
-
-# Longhorn UI - http://localhost:8000/
-kubectl -n longhorn-system port-forward svc/longhorn-frontend 8000:80
-```
-
-The Traefik dashboard is enabled in "insecure" mode, which is fine as it isn't exposed anywhere other than through a
-port-forward.
 
 ## A general approach
 
 ### 1. Understand the alert
 
 Get the full set of labels for what's firing, as `namespace`, `pod`, `instance`, `node` etc. tell you where to look.
-`location`, `chain` and `chain_role` are added by alert relabelling (`alert_relabelling` in
+`location`, `part_of`, `family`, `chain` and `chain_role` are added by alert relabelling (`alert_relabelling` in
 [the kube-prometheus-stack module](../tfmodules/kube-prometheus-stack/main.tf)) as alerts are sent to Alertmanager, so they show there and in Grafana's Alertmanager view but not in Prometheus's view of the alert:
 
 ```shell
@@ -111,9 +74,9 @@ kubectl get prometheusrules -A
 curl -s http://localhost:9090/api/v1/rules | jq '.data.groups[].rules[] | select(.name=="<AlertName>")'
 ```
 
-Discord notifications link to the alert in Grafana, and to the rule's `runbook_url` and `dashboard_url` annotations if it
-has them. Our own rules point `runbook_url` at the matching section below, and upstream kube-prometheus-stack alerts
-have their own, which is worth reading. A new alert with a section here should get a `runbook_url` to it.
+Discord notifications link to the alert in Grafana, and to the rule's `runbook_url` and `dashboard_url` annotations if
+it has them. Most of our own rules point `runbook_url` at the matching section below, and upstream kube-prometheus-stack
+alerts have their own, which is worth reading. A new alert with a section here should get a `runbook_url` to it.
 
 Then run the alert's expression yourself in Prometheus to see the current value and which series are involved.
 
@@ -149,6 +112,10 @@ helm list -A --failed --pending
 Use `-o wide` so you can see which node things are on; problems that only affect one node usually point at that
 node or the network between them.
 
+Read the README of the module that installs it, in [tfmodules/](../tfmodules/), too. Some explain known quirks, such as
+[Grist's misleading log lines](../tfmodules/grist/README.md#misleading-log-lines) or [what's lost when Loki can't be
+reached](../tfmodules/logging/README.md#when-loki-cant-be-reached).
+
 ### 4. Query metrics
 
 Use Grafana's dashboards for an overview, or query Prometheus directly:
@@ -175,8 +142,8 @@ Some useful starting queries:
 
 ### 5. Search logs
 
-Logs are collected by Alloy and stored in Loki. Use Grafana Explore with the Loki data source, or `logcli` with the
-port-forward above (`logcli --addr=http://localhost:3100 query '<LogQL>'`). The labels available are:
+Logs are collected by Alloy and stored in Loki. Use Grafana Explore with the Loki data source, or `logcli` with a
+[port-forward](./access.md#port-forwards) (`logcli --addr=http://localhost:3100 query '<LogQL>'`). The labels available are:
 
 | Source               | Labels                                                                           |
 |----------------------|----------------------------------------------------------------------------------|
@@ -247,23 +214,7 @@ journalctl -u k3s-datastore-backup-verify  # strix only - output of the daily ch
 From strix, you can check the tunnel to the home network with `ping 192.168.178.36` (grimhilde) and
 `ping 192.168.178.1`.
 
-## Specific alerts and problems
-
-### `VaultIsSealed`
-
-Vault has restarted (e.g. the pod was rescheduled, the node rebooted, or a Terraform change to its config) and needs
-unsealing with the offline keys. While it's sealed, External Secrets can't sync, Terraform can't run,
-and `./login.sh` won't work. The `vault-sealed` chain holds back `ExternalSecretSyncError` everywhere, and Vault's own
-probe and not-ready alerts, until it's unsealed. Any still firing then are sent: External Secrets only retries on its
-own schedule, so some may arrive after Vault is unsealed and clear by themselves.
-
-**This needs a human.** For reference, the procedure is: if Vault's config was changed, restart it first with
-`kubectl -n vault delete pod vault-0` (otherwise it'll break itself in the middle of a run), then unseal with
-`kubectl -n vault exec -it vault-0 -- vault operator unseal` (or SSH to the host and run it as root there if you
-can't get k8s credentials). The UI won't be available until it is unsealed.
-
-While Vault is sealed, `./login.sh` won't work, so get credentials with `./bootstrap-auth.sh --coven` to
-investigate. To check the state without changing anything: `kubectl -n vault exec vault-0 -- vault status`.
+## Nodes and the network
 
 ### `LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`
 
@@ -283,64 +234,307 @@ Which causes are firing tells you where to look:
 reboots for longer than a minute, though a planned reboot holds it back (see [`NodeCordoned`](#nodecordoned)).
 
 While a cause is firing, the node and Kubelet alerts for that location (`KubeNodeNotReady`, `KubeNodeUnreachable`,
-`KubeNodeReadinessFlapping`, `KubeletInstanceUnreachable`) are
-[inhibited](#inhibited-alerts), as are the alerts that fire whenever either node is lost: `TargetDown`,
-`KubeDaemonSetRolloutStuck`, the Longhorn volume and CNPG HA, lag and placement alerts, and `ThisIsFineDown` and
-Alertmanager failing to send to it (this-is-fine runs on grimhilde). These are held back for the whole cluster, not
-just grimhilde, until the site is back. HTTP probe failures and pod alerts for anything on grimhilde are not inhibited
-or grouped, so they still arrive separately.
+`KubeNodeReadinessFlapping`, `KubeletInstanceUnreachable`) are [inhibited](./alerting.md#inhibited-alerts), as are the alerts that
+fire whenever either node is lost: `TargetDown`, `KubeDaemonSetRolloutStuck`, `LonghornVolumeNotAttached`, the CNPG HA,
+lag and placement alerts, and `ThisIsFineDown` and Alertmanager failing to send to it (this-is-fine runs on grimhilde).
+These are held back for the whole cluster, not just grimhilde, until the site is back. HTTP probe failures and pod
+alerts for anything on grimhilde are not inhibited or grouped, so they still arrive separately.
 
 Check:
 
 - `sudo wg show` on strix - when was the last handshake?
 - `systemctl status wg-quick@wg0` on strix
-- Whether the `janus.gs.omelette.gay` DNS record still points at the home IP (it is managed by external-dns from
-  `external_dns_extra_records`)
+- Whether the `janus.gs.omelette.gay` DNS record still points at the home IP (it's in `machine_records` in
+  [coven/platform/dns.tf](../coven/platform/dns.tf))
 - Whether grimhilde is up and reachable from the home network (ping or SSH to 192.168.178.36). If it can be reached
   from home but not from strix, the problem is the tunnel or janus, not grimhilde.
 
-If this happens during a deploy, the "Configure Coven hosts" GitHub Actions workflow, and the "Configure Coven
-cluster" job at the end of the "Deploy cluster configuration" workflow, will also fail, because they need their own
-WireGuard tunnel to janus to reach grimhilde.
+If this happens during a deploy, the `hosts` job at the end of the "Deploy cluster configuration" GitHub Actions
+workflow will also fail, because it needs its own WireGuard tunnel to janus to reach grimhilde.
 
 Expect HTTP probes for anything running on grimhilde to fail at the same time, and Home Assistant's database to fail
 over to its standby on strix. Volumes on strix aren't affected: each volume's only replica is on the node it runs on.
 
-### "🔥 No Watchdog heartbeat from coven" in Discord
+### `NodeNeedsRestarting`
 
-[this-is-fine](../tfmodules/this-is-fine/) on grimhilde hasn't had Alertmanager's `Watchdog` alert for 5 minutes, so
-**other alerts may not be getting through**. It posts directly to Discord, not through Alertmanager, and says
-"✅ … have resumed" when they come back. Work along the chain:
+OS updates have been applied by `dnf-automatic` that need a reboot. The fix is a human running
+`uv run ansible-playbook -i coven/inventory plays/rolling-reboot.yml`, which does each node in turn.
 
-- **strix**: is it up, and can you reach it? If not, that's the outage, and nothing on the cluster can be changed
-  until it's back. grimhilde keeps running what's already on it.
-- **The WireGuard link**: from home, check strix and the tunnel as for `WireguardPeerDown` above. Alertmanager on
-  strix reaches this-is-fine over it.
-- **Prometheus and Alertmanager**: `kubectl get pods -n monitoring`. `Watchdog` should be firing in Prometheus
-  (`ALERTS{alertname="Watchdog"}`), and in Alertmanager (port-forward above) without a silence. A silence on `Watchdog`
-  stops the heartbeats too, so expire any.
-- **The route**: Alertmanager's logs (`kubectl logs -n monitoring alertmanager-kube-prometheus-kube-prome-alertmanager-0`)
-  say if it can't send to the `this-is-fine` receiver. A `401` means the token Alertmanager sends doesn't match
-  this-is-fine's: both read the `this-is-fine-webhook-token` Secret, so restart this-is-fine if the Secret changed.
+How soon depends on what the updates fix. On the node, `sudo pending-security-fixes` lists the security advisories
+that are waiting for the reboot, most severe first, and `dnf updateinfo info <advisory>` lists the CVEs in one.
+Judge them by relevance rather than the advisory's severity: a kernel advisory often bundles dozens of CVEs, most of
+them for hardware or features we don't use (s390, wifi, Ceph, sound). The ones that matter here are:
 
-`this_is_fine_seconds_since_last_heartbeat` and `this_is_fine_heartbeats_total` show what it's had, when the link is
-up. To check it can post to Discord, ask a human to approve running
-`kubectl exec -n monitoring deploy/this-is-fine -- this-is-fine test-notify`.
+- container escapes and privilege escalation (OverlayFS, namespaces, use-after-free in core code), since both nodes
+  run other people's containers
+- the network stack and firewall, especially on strix, which is on the internet
 
-### `ThisIsFineDown`
+If nothing relevant turns up, or the updates are bug fixes only, the reboot can wait for a convenient time. A
+relevant privilege escalation or container escape is worth doing within a day or two, and anything remotely
+exploitable on strix straight away.
 
-Prometheus can't scrape this-is-fine, so nothing would notice if alerting stopped. If `WireguardPeerDown` is firing
-too, that's the cause. Otherwise check the pod with `kubectl get pods -n monitoring -l app.kubernetes.io/name=this-is-fine`
-and its logs, which say if its configuration is wrong. If the `this-is-fine-webhook-token` or
-`discord-alerting-webhook` Secret is missing, the pod is stuck in `CreateContainerConfigError` (see
-`ExternalSecretSyncError`). It only runs on grimhilde, so it stays `Pending` while grimhilde is down.
+While each node is cordoned and rebooted, `NodeCordoned` holds back the alerts that a reboot is expected to set off
+(see the next section), so a reboot sends one message rather than a dozen.
 
-### `ThisIsFineNotificationFailed`
+The playbook waits up to 15 minutes before each node for every database to be healthy with its primary in its preferred
+zone, and up to 5 minutes after cordoning for the primaries to leave the node. If it gives up, its output lists the
+databases it was waiting for (see [Postgres alerts](#postgres-alerts)). Run it again once they're fixed: it skips nodes
+that no longer need a reboot. If it gave up after cordoning, the node is still cordoned: uncordon it first, as its
+primaries can't move back to it until then.
 
-this-is-fine couldn't post to Discord, so a "missing" or "resumed" message may not have arrived. It retries every
-check. Its logs (`kubectl logs -n monitoring deploy/this-is-fine`) say why, without the webhook URL: usually the home
-internet connection, or the Discord webhook having been deleted, in which case update the URL in Vault at
-`gitops/grafana-discord-notifier`, which Alertmanager and Grafana use too.
+### `NodeCordoned`
+
+A node is cordoned, usually because `rolling-reboot.yml` is about to reboot it, and stays cordoned until the playbook
+sees it Ready again after the reboot. While it fires, the `node-maintenance` chain
+([values/chains/node-maintenance.yaml](../tfmodules/kube-prometheus-stack/values/chains/node-maintenance.yaml))
+[inhibits](./alerting.md#inhibited-alerts):
+
+- that node's own alerts, such as `KubeNodeNotReady` and `LocationUnreachable`
+- alerts that repeat the cause without saying which node they're about: lost redundancy (`LonghornNodeDown`,
+  `LonghornVolumeNotAttached`, CNPG, `CoreDNSMissingFromLocation`, `TargetDown`), DaemonSets, `ThisIsFineDown`, and
+  Alertmanager failing to reach this-is-fine on grimhilde. These are held back for the whole cluster while any node is
+  cordoned
+
+Alerts that something is down for users, such as `HttpProbeFailed`, `KubePodNotReady` or `MySQLDown`, aren't
+inhibited: public workloads shouldn't depend on one node. Nor is `VaultIsSealed`, as Vault has to be unsealed by hand
+after it restarts. Anything still failing once the node is uncordoned is sent then, so a reboot that leaves something
+broken still shows up.
+
+This only covers grimhilde's reboots, and only from the cordon until the node is Ready:
+
+- Rebooting strix takes Prometheus and Alertmanager down with it, so nothing is evaluated or sent until it's back
+  (this-is-fine posts that the heartbeats stopped), and nothing is held back afterwards. `NodeCordoned` for strix may
+  be sent before they stop, and then never resolve in Discord.
+- Cordoning a node makes CNPG switch its primaries to the other node, and the switch-to-preferred-zone job only moves
+  them back once it's uncordoned, so `CNPGPrimaryOutsidePreferredZone` can fire if a reboot takes long.
+
+`NodeCordoned` is an info alert, and for a grimhilde reboot the one message about it. After 30 minutes it becomes a
+warning: a reboot normally takes under 10 minutes, so either the node hasn't come back, the playbook failed, or the
+node was left cordoned. Check:
+
+- whether `rolling-reboot.yml` is still running, or failed (its output says at which step)
+- `kubectl get nodes`: a node that's `Ready,SchedulingDisabled` with no reboot in progress needs
+  `kubectl uncordon <node>` (proposed to a human, like any other change)
+- for a node that hasn't come back, whether it's reachable at all (`LocationUnreachable` for grimhilde is held back
+  while it's cordoned)
+
+### `KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod
+
+Both usually mean a node is short of memory, or a container's requests no longer match what it uses. See
+[resource requests](./resource-requests.md).
+
+- **OOM-killed**: if the container has a memory limit, it hit it. Otherwise its node ran out of memory and the kernel
+  killed whatever was furthest over its request. Compare the container's p95 usage with its request, and check
+  `NodeMemoryHighUtilization` for the node.
+- **Above its request**: not urgent. Resize the request from Prometheus as described there, check the node still has
+  room, and change it in the module or app repo that sets it.
+- **`Pending`**: `kubectl describe pod` shows why under Events (`Insufficient memory`, or no node matching its
+  affinity). While strix is rebooting some pods are expected to wait for it. Otherwise, check what each node has left
+  and whether a request has grown too big.
+
+### The Kubernetes API is unreachable
+
+strix is the only controller, so:
+
+1. Can you SSH to strix? If not, the host or its network is down - check the Hetzner Robot console (needs a human).
+2. Is the k3s service running? Check its journal for errors.
+3. Is the disk full (`df -h`)? SQLite and containerd both fail badly when out of space.
+4. If `./login.sh` is what's failing, the API might be fine but Vault or Keycloak might not be. Try
+   `./bootstrap-auth.sh --coven` and then `kubectl get nodes`, or run `sudo k3s kubectl get nodes` on strix.
+
+If the datastore is lost, it can be restored from the snapshots in GCS - see
+[backups and recovery](./backups-and-recovery.md#disaster-recovery-rebuilding-the-controller). This needs a human.
+
+### Leader-election controllers restarting on both nodes, `Slow SQL` in the k3s logs
+
+If controllers that use leader election (the CNPG operator, plugin-barman-cloud, the Longhorn CSI sidecars, etc.) keep
+restarting on both nodes with errors about failing to renew their lease, and `KubePodCrashLooping` flaps for them, the
+k3s datastore is probably too slow to write to. Check the k3s logs on strix for `Slow SQL` warnings:
+
+```logql
+{service="systemd-journal", node_name="strix.xdc.omelette.gay"} |= "Slow SQL"
+```
+
+Leases have to be renewed within a few seconds, so even short write stalls cause this. Check whether the disk is slow
+(the node-exporter disk dashboards in Grafana) or whether something else is holding the SQLite database open or locked. Check the size of
+`/var/lib/rancher/k3s/server/db/state.db-wal` too: it should normally stay small. This happened in October 2026
+because of Litestream; see the
+[incident write-up](./incidents/2026-10-23-litestream-stalled-k3s-datastore-writes.md).
+
+### `K3sAdminCertificateUsed`
+
+Someone or something used the cluster as `system:admin`, the k3s admin client certificate in
+`/etc/rancher/k3s/k3s.yaml` on strix. It's cluster-admin that doesn't go through Vault or Keycloak.
+
+**If you're on break-glass** (`./bootstrap-auth.sh`, or `./terraform.sh` after it), this is expected. Run
+`./login.sh --coven` when you're done, which replaces the certificate in your kubeconfig. The alert clears 15 minutes
+after the certificate was last used.
+
+**If nobody is**, find out where it's being used from, and what it did:
+
+```logql
+{job="kubernetes-audit"} |= "system:admin"
+  | json username="user.username", first_ip="sourceIPs[0]", second_ip="sourceIPs[1]", user_agent="userAgent", verb="verb", request_uri="requestURI"
+  | username="system:admin"
+  | line_format "{{.first_ip}} {{.second_ip}} {{.user_agent}} {{.verb}} {{.request_uri}}"
+```
+
+| Source addresses | Client | What it is |
+|---|---|---|
+| `127.0.0.1` only | `kubectl/v<version>+k3s1` | k3s's own `kubectl` on strix. Ansible's k3s role runs it whenever hosts are configured, `k3s-datastore-backup-verify` runs it daily, and it's what `sudo k3s kubectl` uses. The alert ignores these |
+| A public address | `kubectl`, `Helm`, Terraform and so on | `bootstrap-auth.sh` on someone's own machine. Ask them whether it was them, and whether the address is theirs. Home addresses are usually IPv6, where only the first four groups stay the same |
+| `127.0.0.1`, then a second address | Anything | Requests through a proxy, such as `kubectl proxy`. The second address is where they came from |
+| Anything else, or an address nobody recognises | Anything | The certificate has been copied somewhere it shouldn't be. Tell a human straight away |
+
+Our other logs can't confirm whose address it is: Vault's audit log and Keycloak's logins aren't in Loki, and Traefik's
+access logs only have IPv4 addresses, as our sites aren't served over IPv6.
+
+The addresses are a strong clue, not proof: they include any `X-Forwarded-For` header, which the client can set. This
+repository is public, so don't write real addresses in an incident or an issue.
+
+The alert can't fire while Loki is down, which may be just when break-glass is needed, and it misses requests whose logs
+reach Loki more than 15 minutes late. The query above still finds those.
+
+### CoreDNS alerts
+
+CoreDNS runs one replica per location, and each location's lookups go to its own replica (see
+[ADR 015](./adr/015-run-coredns-from-its-helm-chart-installed-by-k3s.md)). Names outside the cluster are forwarded to
+the upstream servers in the host's `/etc/resolv.conf`: on grimhilde, the home router.
+
+```shell
+kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide
+kubectl get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns -o yaml   # each endpoint's zone hint
+kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100
+kubectl get helmchart coredns -n kube-system   # FAILED; the helm-install-coredns job's logs say why
+```
+
+- **`CoreDNSMissingFromLocation`**: a location's lookups are going over the WireGuard link to the other location's
+  replica, and will fail if the link drops. A replica stuck `Pending` usually means its location's node is cordoned or
+  short of room. If both replicas are in one location, delete one: the spread constraint puts its replacement in the
+  other.
+- **`CoreDNSDown`**: nothing in the cluster can resolve names. Check the pods and the `helm-install-coredns` job. k3s
+  installs CoreDNS from the `HelmChart` that `roles/omelette.coredns` puts in its manifests directory, so a broken one
+  is fixed by running `configure-hosts.yml`.
+- **`CoreDNSForwardHealthcheckFailureCount` / `CoreDNSForwardHealthcheckBrokenCount` / `CoreDNSForwardErrorsHigh` /
+  `CoreDNSForwardLatencyHigh`**: an upstream server isn't answering, or answers with errors or slowly, so names outside
+  the cluster fail to resolve in that location. Check the upstream servers in the host's `/etc/resolv.conf` (the
+  alert's `to` label) answer from the host and, at home, the router and the internet connection. Health checks to IPv6 upstreams are left out, as pods have no IPv6 and they
+  always fail.
+- **`CoreDNSErrorsHigh` / `CoreDNSLatencyHigh`**: CoreDNS itself is answering badly. The logs show which names fail.
+
+### Connections refused by a network policy
+
+A connection that a NetworkPolicy doesn't allow fails straight away with "connection refused", as if nothing were
+listening. Suspect a policy if one changed recently, or if the pod works from its own namespace but not from another. It
+can show up long after the change, when a connection reopens or a pod moves to the other node.
+
+k3s doesn't log what it refuses, but it counts it. While the connection is being retried, run this on the node of the
+pod being connected to, and on the other pod's node if that has an egress policy:
+
+```shell
+sudo sh -c 'PATH=$PATH:/var/lib/rancher/k3s/data/current/bin/aux iptables -vnL' | grep log-drop | awk '$1 != "0"'
+```
+
+Each line names a pod that had packets refused, in either direction. The counts start again whenever a pod or policy
+changes, and stop at about 10 packets a minute for each pod. Ignore rules labelled `DROP by policy`: they also count
+packets that another policy goes on to allow.
+
+The fix is an allow in code. If it can't wait, see
+[removing a bad policy](./network-policies.md#removing-a-bad-policy).
+
+## Vault, secrets and certificates
+
+### `VaultIsSealed`
+
+Vault has restarted (e.g. the pod was rescheduled, the node rebooted, or a Terraform change to its config) and needs
+unsealing with the offline keys. While it's sealed, External Secrets can't sync, Terraform can't run,
+and `./login.sh` won't work. The `vault-sealed` chain holds back `ExternalSecretSyncError` everywhere, and Vault's own
+probe and not-ready alerts, until it's unsealed. Any still firing then are sent: External Secrets only retries on its
+own schedule, so some may arrive after Vault is unsealed and clear by themselves.
+
+**This needs a human**, who can follow [restarting and unsealing Vault](./vault.md#restarting-and-unsealing). If Vault's
+config was changed, restart it before unsealing it, otherwise it'll break itself in the middle of a run.
+
+While Vault is sealed, `./login.sh` won't work, so get [break-glass credentials](./access.md#cluster-credentials) to
+investigate.
+
+### `ExternalSecretSyncError`
+
+```shell
+kubectl get externalsecret -A
+kubectl -n <namespace> describe externalsecret <name>
+kubectl get secretstore -A
+kubectl -n external-secrets logs deploy/external-secrets
+```
+
+Usually Vault is sealed (in which case `VaultIsSealed` holds these back), the Vault role/policy for that namespace is
+missing, or the secret doesn't exist in Vault.
+The roles are created by the `vault-k8s-secret` Terraform module.
+
+### `CertManagerCertNotReady` / `CertManagerCertRenewalOverdue` / `TraefikTLSCertificatesExpiring`
+
+```shell
+kubectl get certificates -A
+kubectl get certificaterequests,orders,challenges -A
+kubectl -n <namespace> describe certificate <name>
+kubectl -n cert-manager logs deploy/cert-manager
+```
+
+We use the HTTP-01 challenge via Let's Encrypt, so the hostname must resolve to strix and be reachable through
+Traefik. A stuck challenge often means DNS is wrong (check external-dns) or the Ingress isn't being served (check the
+Traefik dashboard). Watch for `CertManagerHittingRateLimits` - repeatedly retrying can lock us out for a week.
+
+## Websites and routing
+
+### `HttpProbeFailed`
+
+A blackbox exporter `Probe` failed for the URL in the `instance` label. Work along the request path:
+
+1. Does DNS resolve to strix?
+2. Is the certificate valid?
+3. Does Traefik have a router for the host (Traefik dashboard)? Are there errors there?
+4. Is the backing Service's endpoints list empty (`kubectl -n <ns> get endpoints`)? Are the pods ready?
+5. What do the app's logs say? If the pods are on grimhilde, is the tunnel up?
+
+While `TraefikDown` fires, probe failures are [inhibited](./alerting.md#inhibited-alerts): every probe goes through Traefik.
+
+### `TraefikDown`
+
+Prometheus can't scrape Traefik, or there's no Traefik pod at all. Every site and probe goes through the one Traefik
+on strix, so everything public is unreachable, and the `ingress-down` chain holds back `HttpProbeFailed` until it's
+back. Probe failures still firing then are sent, so a site that stays down afterwards still shows up.
+
+```shell
+kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik -o wide
+kubectl describe pod -n kube-system -l app.kubernetes.io/name=traefik
+kubectl logs -n kube-system -l app.kubernetes.io/name=traefik --tail=100
+```
+
+k3s deploys Traefik from its bundled Helm chart, with our settings in a `HelmChartConfig`. A failed install shows in the
+`helm-install-traefik` job's logs in `kube-system`. If the pod is running but Prometheus can't scrape it, check the
+`traefik` ServiceMonitor's target in Prometheus (Status → Targets).
+
+### Routing problems
+
+Use the Traefik dashboard to find the router or middleware that's failing, and check Traefik's logs:
+
+```shell
+kubectl -n kube-system logs deploy/traefik
+```
+
+A typical cause is an Ingress referencing a middleware (e.g. `kube-system-redirect-https@kubernetescrd`) or secret
+that doesn't exist. Traefik is configured through a `HelmChartConfig` in
+[tfmodules/stack-bootstrap/traefik.tf](../tfmodules/stack-bootstrap/traefik.tf).
+
+### `ExternalDnsErrors`
+
+```shell
+kubectl -n external-dns logs deploy/hetzner-external-dns --all-containers
+```
+
+Usually a Hetzner API problem or a bad/expired API token (`gitops/hetzner` in Vault).
+
+## Storage
 
 ### `LonghornVolumeStatusCritical`
 
@@ -409,21 +603,75 @@ If it was backed up, delete its backups too, from Longhorn's backup page: nothin
 
 Disk usage is over 70%. Longhorn is configured to allow over-provisioning, so volumes may have been created that
 together exceed the available space. Find which volumes are using the space in the Longhorn UI, and check host disk
-usage with `df -h`. Loki (`loki_storage_size`) and Prometheus (20Gi) are common large consumers.
+usage with `df -h`. Loki (`loki_storage_size`) and Prometheus (30Gi) are common large consumers.
 
-### `KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod
+## Databases
 
-Both usually mean a node is short of memory, or a container's requests no longer match what it uses. See
-[resource requests](./resource-requests.md).
+### Postgres alerts
 
-- **OOM-killed**: if the container has a memory limit, it hit it. Otherwise its node ran out of memory and the kernel
-  killed whatever was furthest over its request. Compare the container's p95 usage with its request, and check
-  `NodeMemoryHighUtilization` for the node.
-- **Above its request**: not urgent. Resize the request from Prometheus as described there, check the node still has
-  room, and change it in the module or app repo that sets it.
-- **`Pending`**: `kubectl describe pod` shows why under Events (`Insufficient memory`, or no node matching its
-  affinity). While strix is rebooting some pods are expected to wait for it. Otherwise, check what each node has left
-  and whether a request has grown too big.
+```shell
+kubectl get clusters.postgresql.cnpg.io -A
+kubectl cnpg status <cluster> -n <namespace>
+kubectl -n <namespace> logs <cluster>-<n>
+```
+
+Each cluster has an instance on each node (`podAntiAffinityType: required`), and its primary in its preferred zone
+(the `coven.omelette.gay/preferred-zone` label). The `switch-to-preferred-zone` CronJob in `cnpg-system` moves a primary
+back after a switchover or failover.
+
+**`CNPGClusterOffline`** (or **`MySQLDown`** for a MariaDB) means the app's database has no instance running, so the
+app is down too. The `database-down` chain holds back the app's `HttpProbeFailed` and the database's own
+`CNPGInstanceMetricsAbsent` and `CNPGClusterHACritical`, matched by `part_of` (see
+[labelling an app](./deploying-apps.md#labelling-an-app)). The app's pod alerts still arrive. Start with
+`kubectl cnpg status` and the instances' events.
+
+**`CNPGPrimaryOutsidePreferredZone`** means a database's primary isn't in the zone set by its cluster's
+`coven.omelette.gay/preferred-zone` label (`xdc` for most, `gs` for Home Assistant's; see
+[ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so its apps reach it over the
+WireGuard tunnel. The `switch-to-preferred-zone` CronJob in `cnpg-system` normally switches a primary back within five
+minutes of the instance in its preferred zone being ready, so this firing means it couldn't. Its logs say what it's
+waiting for (`kubectl logs -n cnpg-system job/<latest switch-to-preferred-zone job>`): the cluster not being healthy,
+or no ready instance in the preferred zone on a schedulable node. Once that's fixed it switches back by itself; to do
+it by hand, which briefly interrupts the app's connections:
+
+```shell
+kubectl cnpg promote <cluster> <instance in the preferred zone> -n <namespace>
+```
+
+**`PostgresReplicationSlotInactive`** means a standby isn't streaming from the primary, which keeps WAL for it until it
+catches up, so the primary's volume fills. Find the standby with `kubectl cnpg status`: it's usually down, or on the
+other side of a broken WireGuard link, and `CNPGClusterHACritical` is firing too. If the standby is gone for good,
+CNPG removes its slot when it removes the instance.
+
+**A replica that won't start after an image change** (`CNPGClusterHACritical`, the cluster stuck in `Waiting for the
+instances to become active`, the replica's startup probe failing) is usually the new image rejecting the old
+`postgresql.conf`. Postgres's own messages are in the instance manager's `stderr` field:
+
+```shell
+kubectl -n <namespace> logs <cluster>-<n> -c postgres | grep -m1 'startup value of a parameter' | jq -r .stderr
+```
+
+`invalid value for parameter "lc_messages": "en_US.utf8"` means the database was created on the legacy
+`postgresql:16` image and needs `lc_messages`, `lc_monetary`, `lc_numeric` and `lc_time` set to `C.UTF-8` in
+`cluster.postgresql.parameters` before it can run on the catalog's minimal images. The primary keeps running the old
+image until the replica is healthy, so the app stays up. See the
+[2026-11-27 incident](./incidents/2026-11-27-keycloak-replica-failed-to-start-on-minimal-image-missing-locale.md).
+
+**A new cluster that has never archived WAL** (`LastFailedArchiveTime` soon after it's created, its first backup stuck
+in `started`, then `LongRunningTransaction` and `CNPGClusterLowDiskSpaceWarning`) is usually a GCS permission problem.
+Before a new cluster archives its first WAL file, Barman Cloud checks the bucket, which needs `storage.buckets.get`.
+Existing clusters passed that check long ago, so they keep working with the same key. Look for `403` in the plugin
+sidecar's logs:
+
+```shell
+kubectl -n <namespace> logs <cluster>-<n> -c plugin-barman-cloud | grep -i 'error'
+```
+
+Until archiving works, WAL builds up on the primary's volume (about 2.3 GB a day even when idle, as CNPG switches WAL
+file every 5 minutes), and Postgres stops when the volume is full. See the
+[2026-11-22 incident](./incidents/2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md).
+
+## Backups and restore tests
 
 ### Backup alerts (`LonghornNoRecentBackups`, `CNPGNoRecentBackups`, `MariaDBBackupFailed`, `MariaDBBackupStale`, `LastFailedArchiveTime`)
 
@@ -563,8 +811,8 @@ cat /run/node-exporter/k3s-datastore-backup.prom
 Common causes:
 
 - **Authentication errors from rclone.** Terraform rotates the backup service account key every 30 days and deletes the
-  old one, but strix only gets the new key when Ansible runs. Re-run the "Configure Coven hosts" GitHub Actions
-  workflow.
+  old one, but strix only gets the new key when Ansible runs, at the end of the same deploy. If that `hosts` job
+  failed, re-run it, or run the "Deploy cluster configuration" GitHub Actions workflow again.
 - **"not enough free space".** The backup won't run unless there's at least twice the size of the datastore free in
   `/var/tmp`, so that it can never fill the disk the datastore is on. Check `df -h /var`.
 - **Integrity check failures.** The snapshot is checked with `PRAGMA integrity_check` before it's uploaded. A failure
@@ -595,278 +843,15 @@ On strix, `journalctl -u k3s-datastore-backup-verify` has the output, with a `FA
 Once it's fixed, `sudo systemctl start k3s-datastore-backup-verify` runs it again (confirm with a human first), and
 passing clears the alert.
 
-### Leader-election controllers restarting on both nodes, `Slow SQL` in the k3s logs
-
-If controllers that use leader election (the CNPG operator, plugin-barman-cloud, the Longhorn CSI sidecars, etc.) keep
-restarting on both nodes with errors about failing to renew their lease, and `KubePodCrashLooping` flaps for them, the
-k3s datastore is probably too slow to write to. Check the k3s logs on strix for `Slow SQL` warnings:
-
-```logql
-{service="systemd-journal", node_name="strix.xdc.omelette.gay"} |= "Slow SQL"
-```
-
-Leases have to be renewed within a few seconds, so even short write stalls cause this. Check whether the disk is slow
-(the node-exporter disk dashboards in Grafana) or whether something else is holding the SQLite database open or locked. Check the size of
-`/var/lib/rancher/k3s/server/db/state.db-wal` too: it should normally stay small. This happened in October 2026
-because of Litestream; see the
-[incident write-up](./incidents/2026-10-23-litestream-stalled-k3s-datastore-writes.md).
-
-### `ExternalSecretSyncError`
-
-```shell
-kubectl get externalsecret -A
-kubectl -n <namespace> describe externalsecret <name>
-kubectl get secretstore -A
-kubectl -n external-secrets logs deploy/external-secrets
-```
-
-Usually Vault is sealed (in which case `VaultIsSealed` holds these back), the Vault role/policy for that namespace is
-missing, or the secret doesn't exist in Vault.
-The roles are created by the `vault-k8s-secret` Terraform module.
-
-### `PodSecurityAdmissionDenied` / `AdmissionPolicyDenied`
-
-A pod was refused because its namespace's [Pod Security](./cluster-overview.md#pod-security) level doesn't allow
-something it asks for. The metrics don't say which namespace, so find the workload from its events:
-
-```shell
-kubectl get events -A --field-selector reason=FailedCreate
-kubectl -n <namespace> describe replicaset <name>      # or the Job, StatefulSet or DaemonSet
-kubectl get ns <namespace> --show-labels
-```
-
-The event names the check that failed (e.g. `hostPath volumes`, or the policy's message). Either the workload changed
-and asks for more than it needs, which is fixed in the chart values or the app's repo, or it needs an exception, which
-is a reviewed change to the namespace's level in this repo, with a comment saying why. A refused
-`kubectl --dry-run=server` also fires these, and they clear 10 minutes after the last refusal.
-
-### `CertManagerCertNotReady` / `CertManagerCertRenewalOverdue` / `TraefikTLSCertificatesExpiring`
-
-```shell
-kubectl get certificates -A
-kubectl get certificaterequests,orders,challenges -A
-kubectl -n <namespace> describe certificate <name>
-kubectl -n cert-manager logs deploy/cert-manager
-```
-
-We use the HTTP-01 challenge via Let's Encrypt, so the hostname must resolve to strix and be reachable through
-Traefik. A stuck challenge often means DNS is wrong (check external-dns) or the Ingress isn't being served (check the
-Traefik dashboard). Watch for `CertManagerHittingRateLimits` - repeatedly retrying can lock us out for a week.
-
-### `ExternalDnsErrors`
-
-```shell
-kubectl -n external-dns logs deploy/external-dns
-```
-
-Usually a Hetzner API problem or a bad/expired API token (`gitops/hetzner` in Vault).
-
-### `HttpProbeFailed`
-
-A blackbox exporter `Probe` failed for the URL in the `instance` label. Work along the request path:
-
-1. Does DNS resolve to strix?
-2. Is the certificate valid?
-3. Does Traefik have a router for the host (Traefik dashboard)? Are there errors there?
-4. Is the backing Service's endpoints list empty (`kubectl -n <ns> get endpoints`)? Are the pods ready?
-5. What do the app's logs say? If the pods are on grimhilde, is the tunnel up?
-
-While `TraefikDown` fires, probe failures are [inhibited](#inhibited-alerts): every probe goes through Traefik.
-
-### `TraefikDown`
-
-Prometheus can't scrape Traefik, or there's no Traefik pod at all. Every site and probe goes through the one Traefik
-on strix, so everything public is unreachable, and the `ingress-down` chain holds back `HttpProbeFailed` until it's
-back. Probe failures still firing then are sent, so a site that stays down afterwards still shows up.
-
-```shell
-kubectl get pods -n kube-system -l app.kubernetes.io/name=traefik -o wide
-kubectl describe pod -n kube-system -l app.kubernetes.io/name=traefik
-kubectl logs -n kube-system -l app.kubernetes.io/name=traefik --tail=100
-```
-
-k3s deploys Traefik from its bundled Helm chart, with our settings in a `HelmChartConfig`. A failed install shows in the
-`helm-install-traefik` job's logs in `kube-system`. If the pod is running but Prometheus can't scrape it, check the
-`traefik` ServiceMonitor's target in Prometheus (Status → Targets).
-
-### CoreDNS alerts
-
-CoreDNS runs one replica per location, and each location's lookups go to its own replica (see
-[ADR 015](./adr/015-run-coredns-from-its-helm-chart-installed-by-k3s.md)). Names outside the cluster are forwarded to
-the upstream servers in the host's `/etc/resolv.conf`: on grimhilde, the home router.
-
-```shell
-kubectl get pods -n kube-system -l k8s-app=kube-dns -o wide
-kubectl get endpointslices -n kube-system -l kubernetes.io/service-name=kube-dns -o yaml   # each endpoint's zone hint
-kubectl logs -n kube-system -l k8s-app=kube-dns --tail=100
-kubectl get helmchart coredns -n kube-system   # FAILED; the helm-install-coredns job's logs say why
-```
-
-- **`CoreDNSMissingFromLocation`**: a location's lookups are going over the WireGuard link to the other location's
-  replica, and will fail if the link drops. A replica stuck `Pending` usually means its location's node is cordoned or
-  short of room. If both replicas are in one location, delete one: the spread constraint puts its replacement in the
-  other.
-- **`CoreDNSDown`**: nothing in the cluster can resolve names. Check the pods and the `helm-install-coredns` job. k3s
-  installs CoreDNS from the `HelmChart` that `roles/omelette.coredns` puts in its manifests directory, so a broken one
-  is fixed by running `configure-hosts.yml`.
-- **`CoreDNSForwardHealthcheckFailureCount` / `CoreDNSForwardHealthcheckBrokenCount` / `CoreDNSForwardErrorsHigh` /
-  `CoreDNSForwardLatencyHigh`**: an upstream server isn't answering, or answers with errors or slowly, so names outside
-  the cluster fail to resolve in that location. Check the upstream servers in the host's `/etc/resolv.conf` (the
-  alert's `to` label) answer from the host and, at home, the router and the internet connection. Health checks to IPv6 upstreams are left out, as pods have no IPv6 and they
-  always fail.
-- **`CoreDNSErrorsHigh` / `CoreDNSLatencyHigh`**: CoreDNS itself is answering badly. The logs show which names fail.
-
-### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`
-
-```shell
-helm list -A --failed --pending
-helm -n <namespace> history <release> --max 20
-helm -n <namespace> status <release>
-```
-
-A release left in a `pending-*` state blocks future upgrades, so the next Terraform run will fail. Check the
-GitHub Actions run that did the deploy for the error. Recovery is usually `helm rollback`, but confirm with a human
-first, and check whether the release is owned by Terraform, an app repo or k3s.
-
-Releases in `kube-system` (`traefik`, `traefik-crd`, `gateway-api-crd`) are installed by k3s's helm-controller from
-its packaged manifests, and re-run from a `helm-install-<release>` job whenever helm-controller thinks they need it.
-`HelmReleaseUpgradeLoop` means something is upgrading a release over and over: look at the timestamps and
-descriptions in `helm history`, and for k3s's releases, the job's logs (`kubectl -n kube-system logs
-job/helm-install-<release>`). A k3s upgrade that ships a broken chart or job image can cause this; see the
-[2026-12-08 incident](./incidents/2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md).
-
-### `NodeNeedsRestarting`
-
-OS updates have been applied by `dnf-automatic` that need a reboot. The fix is a human running
-`uv run ansible-playbook -i coven/inventory plays/rolling-reboot.yml`, which does each node in turn.
-
-How soon depends on what the updates fix. On the node, `sudo pending-security-fixes` lists the security advisories
-that are waiting for the reboot, most severe first, and `dnf updateinfo info <advisory>` lists the CVEs in one.
-Judge them by relevance rather than the advisory's severity: a kernel advisory often bundles dozens of CVEs, most of
-them for hardware or features we don't use (s390, wifi, Ceph, sound). The ones that matter here are:
-
-- container escapes and privilege escalation (OverlayFS, namespaces, use-after-free in core code), since both nodes
-  run other people's containers
-- the network stack and firewall, especially on strix, which is on the internet
-
-If nothing relevant turns up, or the updates are bug fixes only, the reboot can wait for a convenient time. A
-relevant privilege escalation or container escape is worth doing within a day or two, and anything remotely
-exploitable on strix straight away.
-
-While each node is cordoned and rebooted, `NodeCordoned` holds back the alerts that a reboot is expected to set off
-(see the next section), so a reboot sends one message rather than a dozen.
-
-The playbook waits up to 15 minutes before each node for every database to be healthy with its primary in its preferred
-zone, and up to 5 minutes after cordoning for the primaries to leave the node. If it gives up, its output lists the
-databases it was waiting for (see [Postgres alerts](#postgres-alerts)). Run it again once they're fixed: it skips nodes
-that no longer need a reboot. If it gave up after cordoning, the node is still cordoned: uncordon it first, as its
-primaries can't move back to it until then.
-
-### `NodeCordoned`
-
-A node is cordoned, usually because `rolling-reboot.yml` is about to reboot it, and stays cordoned until the playbook
-sees it Ready again after the reboot. While it fires, the `node-maintenance` chain
-([values/chains/node-maintenance.yaml](../tfmodules/kube-prometheus-stack/values/chains/node-maintenance.yaml))
-[inhibits](#inhibited-alerts):
-
-- that node's own alerts, such as `KubeNodeNotReady` and `LocationUnreachable`
-- alerts that repeat the cause without saying which node they're about: lost redundancy (`LonghornNodeDown`,
-  Longhorn volumes, CNPG, `TargetDown`), DaemonSets, and Alertmanager failing to reach this-is-fine on grimhilde. These
-  are held back for the whole cluster while any node is cordoned
-
-Alerts that something is down for users, such as `HttpProbeFailed`, `KubePodNotReady` or `MySQLDown`, aren't
-inhibited: public workloads shouldn't depend on one node. Nor is `VaultIsSealed`, as Vault has to be unsealed by hand
-after it restarts. Anything still failing once the node is uncordoned is sent then, so a reboot that leaves something
-broken still shows up.
-
-This only covers grimhilde's reboots, and only from the cordon until the node is Ready:
-
-- Rebooting strix takes Prometheus and Alertmanager down with it, so nothing is evaluated or sent until it's back
-  (this-is-fine posts that the heartbeats stopped), and nothing is held back afterwards. `NodeCordoned` for strix may
-  be sent before they stop, and then never resolve in Discord.
-- Cordoning a node makes CNPG switch its primaries to the other node, and the switch-to-preferred-zone job only moves
-  them back once it's uncordoned, so `CNPGPrimaryOutsidePreferredZone` can fire if a reboot takes long.
-
-`NodeCordoned` is an info alert, and for a grimhilde reboot the one message about it. After 30 minutes it becomes a
-warning: a reboot normally takes under 10 minutes, so either the node hasn't come back, the playbook failed, or the
-node was left cordoned. Check:
-
-- whether `rolling-reboot.yml` is still running, or failed (its output says at which step)
-- `kubectl get nodes`: a node that's `Ready,SchedulingDisabled` with no reboot in progress needs
-  `kubectl uncordon <node>` (proposed to a human, like any other change)
-- for a node that hasn't come back, whether it's reachable at all (`LocationUnreachable` for grimhilde is held back
-  while it's cordoned)
-
-### Postgres alerts
-
-```shell
-kubectl get clusters.postgresql.cnpg.io -A
-kubectl cnpg status <cluster> -n <namespace>
-kubectl -n <namespace> logs <cluster>-<n>
-```
-
-Each cluster has an instance on each node (`podAntiAffinityType: required`), and its primary in its preferred zone
-(the `coven.omelette.gay/preferred-zone` label). The `switch-to-preferred-zone` CronJob in `cnpg-system` moves a primary
-back after a switchover or failover.
-
-**`CNPGClusterOffline`** (or **`MySQLDown`** for a MariaDB) means the app's database has no instance running, so the
-app is down too. The `database-down` chain holds back the app's `HttpProbeFailed` and the database's own
-`CNPGInstanceMetricsAbsent` and `CNPGClusterHACritical`, matched by `part_of` (see
-[labelling an app](./deploying-apps.md#labelling-an-app)). The app's pod alerts still arrive. Start with
-`kubectl cnpg status` and the instances' events.
-
-**`CNPGPrimaryOutsidePreferredZone`** means a database's primary isn't in the zone set by its cluster's
-`coven.omelette.gay/preferred-zone` label (`xdc` for most, `gs` for Home Assistant's; see
-[ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), so its apps reach it over the
-WireGuard tunnel. The `switch-to-preferred-zone` CronJob in `cnpg-system` normally switches a primary back within five
-minutes of the instance in its preferred zone being ready, so this firing means it couldn't. Its logs say what it's
-waiting for (`kubectl logs -n cnpg-system job/<latest switch-to-preferred-zone job>`): the cluster not being healthy,
-or no ready instance in the preferred zone on a schedulable node. Once that's fixed it switches back by itself; to do
-it by hand, which briefly interrupts the app's connections:
-
-```shell
-kubectl cnpg promote <cluster> <instance in the preferred zone> -n <namespace>
-```
-
-**`PostgresReplicationSlotInactive`** means a standby isn't streaming from the primary, which keeps WAL for it until it
-catches up, so the primary's volume fills. Find the standby with `kubectl cnpg status`: it's usually down, or on the
-other side of a broken WireGuard link, and `CNPGClusterHACritical` is firing too. If the standby is gone for good,
-CNPG removes its slot when it removes the instance.
-
-**A replica that won't start after an image change** (`CNPGClusterHACritical`, the cluster stuck in `Waiting for the
-instances to become active`, the replica's startup probe failing) is usually the new image rejecting the old
-`postgresql.conf`. Postgres's own messages are in the instance manager's `stderr` field:
-
-```shell
-kubectl -n <namespace> logs <cluster>-<n> -c postgres | grep -m1 'startup value of a parameter' | jq -r .stderr
-```
-
-`invalid value for parameter "lc_messages": "en_US.utf8"` means the database was created on the legacy
-`postgresql:16` image and needs `lc_messages`, `lc_monetary`, `lc_numeric` and `lc_time` set to `C.UTF-8` in
-`cluster.postgresql.parameters` before it can run on the catalog's minimal images. The primary keeps running the old
-image until the replica is healthy, so the app stays up. See the
-[2026-11-27 incident](./incidents/2026-11-27-keycloak-replica-failed-to-start-on-minimal-image-missing-locale.md).
-
-**A new cluster that has never archived WAL** (`LastFailedArchiveTime` soon after it's created, its first backup stuck
-in `started`, then `LongRunningTransaction` and `CNPGClusterLowDiskSpaceWarning`) is usually a GCS permission problem.
-Before a new cluster archives its first WAL file, Barman Cloud checks the bucket, which needs `storage.buckets.get`.
-Existing clusters passed that check long ago, so they keep working with the same key. Look for `403` in the plugin
-sidecar's logs:
-
-```shell
-kubectl -n <namespace> logs <cluster>-<n> -c plugin-barman-cloud | grep -i 'error'
-```
-
-Until archiving works, WAL builds up on the primary's volume (about 2.3 GB a day even when idle, as CNPG switches WAL
-file every 5 minutes), and Postgres stops when the volume is full. See the
-[2026-11-22 incident](./incidents/2026-11-22-new-vikunja-database-could-not-archive-wal-to-gcs.md).
+## Logging and object storage
 
 ### `LokiDown`
 
-Prometheus can't scrape Loki (`loki-0` in `monitoring`), so logs aren't being stored. Alloy keeps retrying, and
-`AlloyDroppingLogs` fires if it gives up. These, Loki's RustFS drive timeouts, `LokiFlushFailing` and Loki's own
-request alerts are grouped as the `logging-pipeline` chain, causes first. Nothing in it is inhibited, as each says
-something is broken.
+Prometheus can't scrape Loki (`loki-0` in `monitoring`), so logs aren't being stored. Alloy keeps retrying until it's
+back, but loses what it hasn't sent if it restarts in the meantime (see the [logging
+module](../tfmodules/logging/README.md#when-loki-cant-be-reached)). `AlloyDroppingLogs` only fires for logs that Loki
+refuses. These, Loki's RustFS drive timeouts, `LokiFlushFailing` and Loki's own request alerts are grouped as the
+`logging-pipeline` chain, causes first. Nothing in it is inhibited, as each says something is broken.
 
 ```shell
 kubectl get pods -n monitoring -l app.kubernetes.io/name=loki -o wide
@@ -875,40 +860,6 @@ kubectl logs -n monitoring loki-0 --previous --tail=100
 ```
 
 A Loki that starts but can't reach its store fails differently: see the next section.
-
-### `K3sAdminCertificateUsed`
-
-Someone or something used the cluster as `system:admin`, the k3s admin client certificate in
-`/etc/rancher/k3s/k3s.yaml` on strix. It's cluster-admin that doesn't go through Vault or Keycloak.
-
-**If you're on break-glass** (`./bootstrap-auth.sh`, or `./terraform.sh` after it), this is expected. Run
-`./login.sh --coven` when you're done, which replaces the certificate in your kubeconfig. The alert clears 15 minutes
-after the certificate was last used.
-
-**If nobody is**, find out where it's being used from, and what it did:
-
-```logql
-{job="kubernetes-audit"} |= "system:admin"
-  | json username="user.username", first_ip="sourceIPs[0]", second_ip="sourceIPs[1]", user_agent="userAgent", verb="verb", request_uri="requestURI"
-  | username="system:admin"
-  | line_format "{{.first_ip}} {{.second_ip}} {{.user_agent}} {{.verb}} {{.request_uri}}"
-```
-
-| Source addresses | Client | What it is |
-|---|---|---|
-| `127.0.0.1` only | `kubectl/v<version>+k3s1` | k3s's own `kubectl` on strix. Ansible's k3s role runs it whenever hosts are configured, `k3s-datastore-backup-verify` runs it daily, and it's what `sudo k3s kubectl` uses. The alert ignores these |
-| A public address | `kubectl`, `Helm`, Terraform and so on | `bootstrap-auth.sh` on someone's own machine. Ask them whether it was them, and whether the address is theirs. Home addresses are usually IPv6, where only the first four groups stay the same |
-| `127.0.0.1`, then a second address | Anything | Requests through a proxy, such as `kubectl proxy`. The second address is where they came from |
-| Anything else, or an address nobody recognises | Anything | The certificate has been copied somewhere it shouldn't be. Tell a human straight away |
-
-Our other logs can't confirm whose address it is: Vault's audit log and Keycloak's logins aren't in Loki, and Traefik's
-access logs only have IPv4 addresses, as our sites aren't served over IPv6.
-
-The addresses are a strong clue, not proof: they include any `X-Forwarded-For` header, which the client can set. This
-repository is public, so don't write real addresses in an incident or an issue.
-
-The alert can't fire while Loki is down, which may be just when break-glass is needed, and it misses requests whose logs
-reach Loki more than 15 minutes late. The query above still finds those.
 
 ### RustFS and Loki storage alerts
 
@@ -954,56 +905,47 @@ increase(loki_s3_request_duration_seconds_count{operation="S3.PutObject",status_
   RustFS's flash values; if the budget is still the main wait, check those environment variables are on the pod.
 - **Drive timeouts, often with Loki's flush failures:** the volume is too slow to answer. Both happened after strix
   reboots on 2026-12-07 and 2026-12-11, and stopped by themselves after a few hours. A reboot empties the page cache,
-  and RustFS 1.0.7's delete-recovery then walks all of `loki-chunks` from disk, half of it over the tunnel to
-  grimhilde's replica ([#270](https://github.com/omelette-gay/coven/issues/270)). After a reboot, wait for it to
-  finish. At any other time, check the volume's health in Longhorn (see
-  [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical)) and the node's disk I/O
-  in Grafana.
+  and RustFS 1.0.7 very likely then walked all of `loki-chunks` from disk, half of it over the tunnel to the replica
+  grimhilde had at the time ([#270](https://github.com/omelette-gay/coven/issues/270)). RustFS 1.1.0 has fixes for this,
+  and the volume's only replica is now on strix, so don't assume a reboot explains it. Check the volume's health in
+  Longhorn (see [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical)) and the node's disk I/O in Grafana.
 
-### Routing problems
+## Deploys and images
 
-Use the Traefik dashboard to find the router or middleware that's failing, and check Traefik's logs:
-
-```shell
-kubectl -n kube-system logs deploy/traefik
-```
-
-A typical cause is an Ingress referencing a middleware (e.g. `kube-system-redirect-https@kubernetescrd`) or secret
-that doesn't exist. Traefik is configured through a `HelmChartConfig` in
-[tfmodules/stack-bootstrap/traefik.tf](../tfmodules/stack-bootstrap/traefik.tf).
-
-### Connections refused by a network policy
-
-A connection that a NetworkPolicy doesn't allow fails straight away with "connection refused", as if nothing were
-listening. Suspect a policy if one changed recently, or if the pod works from its own namespace but not from another. It
-can show up long after the change, when a connection reopens or a pod moves to the other node.
-
-k3s doesn't log what it refuses, but it counts it. While the connection is being retried, run this on the node of the
-pod being connected to, and on the other pod's node if that has an egress policy:
+### `HelmDeployFailed` / `HelmDeployStuck` / `HelmDeployUnknown` / `HelmReleaseUpgradeLoop`
 
 ```shell
-sudo sh -c 'PATH=$PATH:/var/lib/rancher/k3s/data/current/bin/aux iptables -vnL' | grep log-drop | awk '$1 != "0"'
+helm list -A --failed --pending
+helm -n <namespace> history <release> --max 20
+helm -n <namespace> status <release>
 ```
 
-Each line names a pod that had packets refused, in either direction. The counts start again whenever a pod or policy
-changes, and stop at about 10 packets a minute for each pod. Ignore rules labelled `DROP by policy`: they also count
-packets that another policy goes on to allow.
+A release left in a `pending-*` state blocks future upgrades, so the next Terraform run will fail. Check the
+GitHub Actions run that did the deploy for the error. Recovery is usually `helm rollback`, but confirm with a human
+first, and check whether the release is owned by Terraform, an app repo or k3s.
 
-The fix is an allow in code. If it can't wait, see
-[removing a bad policy](./network-policies.md#removing-a-bad-policy).
+Releases in `kube-system` (`traefik`, `traefik-crd`, `gateway-api-crd`) are installed by k3s's helm-controller from its
+packaged manifests, and `coredns` from ours (`roles/omelette.coredns`). They're re-run from a `helm-install-<release>`
+job whenever helm-controller thinks they need it. `HelmReleaseUpgradeLoop` means something is upgrading a release over
+and over: look at the timestamps and descriptions in `helm history`, and for k3s's releases, the job's logs (`kubectl -n
+kube-system logs job/helm-install-<release>`). A k3s upgrade that ships a broken chart or job image can cause this; see
+the [2026-12-08 incident](./incidents/2026-12-08-helm-deploy-failed-alert-missed-gateway-api-crd-upgrade-loop.md).
 
-### The Kubernetes API is unreachable
+### `PodSecurityAdmissionDenied` / `AdmissionPolicyDenied`
 
-strix is the only controller, so:
+A pod was refused because its namespace's [Pod Security](./cluster-overview.md#pod-security) level doesn't allow
+something it asks for. The metrics don't say which namespace, so find the workload from its events:
 
-1. Can you SSH to strix? If not, the host or its network is down - check the Hetzner Robot console (needs a human).
-2. Is the k3s service running? Check its journal for errors.
-3. Is the disk full (`df -h`)? SQLite and containerd both fail badly when out of space.
-4. If `./login.sh` is what's failing, the API might be fine but Vault or Keycloak might not be. Try
-   `./bootstrap-auth.sh --coven` and then `kubectl get nodes`, or run `sudo k3s kubectl get nodes` on strix.
+```shell
+kubectl get events -A --field-selector reason=FailedCreate
+kubectl -n <namespace> describe replicaset <name>      # or the Job, StatefulSet or DaemonSet
+kubectl get ns <namespace> --show-labels
+```
 
-If the datastore is lost, it can be restored from the snapshots in GCS - see
-[backups and recovery](./backups-and-recovery.md#disaster-recovery-rebuilding-the-controller). This needs a human.
+The event names the check that failed (e.g. `hostPath volumes`, or the policy's message). Either the workload changed
+and asks for more than it needs, which is fixed in the chart values or the app's repo, or it needs an exception, which
+is a reviewed change to the namespace's level in this repo, with a comment saying why. A refused
+`kubectl --dry-run=server` also fires these, and they clear 10 minutes after the last refusal.
 
 ### CI can't log in, or a plan is waiting for approval
 
@@ -1055,61 +997,43 @@ Renovate PR for its tag or chart. If an image is deployed as `latest`, pin a ver
 Reports are regenerated every 24 hours (the chart's default `scannerReportTTL`), so it can take up to a day for an
 update to show.
 
-## Inhibited alerts
+## Alerting itself
 
-Some alerts are held back while another one is firing, so one problem doesn't send a dozen messages.
+### "🔥 No Watchdog heartbeat from coven" in Discord
 
-- **Severity ladder**: critical > error > warning > info. While an alert fires at one severity, the same alert (equal
-  `namespace` and `family`) at a lower severity is inhibited. `family` is the alert's name, without `Warning` or
-  `Critical` for CNPG's pairs, so `CNPGClusterLowDiskSpaceCritical` holds back `CNPGClusterLowDiskSpaceWarning`.
-- **Chains**: a chain is a cause and its knock-ons, such as `site-unreachable`. Alerts that belong to exactly one chain
-  have a `chain` label and are grouped by `chain`: the first alert goes out on its own, and updates about five minutes
-  apart list the whole chain, with `chain_role: cause` alerts first. Alerts that are knock-ons in several chains don't
-  get a `chain` label. They are inhibited while a cause fires instead.
+[this-is-fine](../tfmodules/this-is-fine/) on grimhilde hasn't had Alertmanager's `Watchdog` alert for 5 minutes, so
+**other alerts may not be getting through**. It posts directly to Discord, not through Alertmanager, and says
+"✅ … have resumed" when they come back. Work along the chain:
 
-A chain only inhibits alerts that repeat its cause, such as lost redundancy, which losing one of two nodes always sets
-off. It never inhibits an alert that something is down for users, such as `HttpProbeFailed`, unless the cause already
-means that thing is down (every site is down when Traefik is), or one that needs a human, such as `VaultIsSealed`: a
-missed alert is worse than a noisy outage. Where an inhibited alert can be scoped to the cause (by `location` or
-`node`), it is. Unscoped ones are held back for the whole cluster while the cause fires, however long that is.
-[ADR 014](./adr/014-group-and-inhibit-knock-on-alerts-through-alert-chains.md) says why.
+- **strix**: is it up, and can you reach it? If not, that's the outage, and nothing on the cluster can be changed
+  until it's back. grimhilde keeps running what's already on it.
+- **The WireGuard link**: from home, check strix and the tunnel as for `WireguardPeerDown` above. Alertmanager on
+  strix reaches this-is-fine over it.
+- **Prometheus and Alertmanager**: `kubectl get pods -n monitoring`. `Watchdog` should be firing in Prometheus
+  (`ALERTS{alertname="Watchdog"}`), and in Alertmanager (through a [port-forward](./access.md#port-forwards)) without a silence. A silence on `Watchdog`
+  stops the heartbeats too, so expire any.
+- **The route**: Alertmanager's logs (`kubectl logs -n monitoring alertmanager-kube-prometheus-kube-prome-alertmanager-0`)
+  say if it can't send to the `this-is-fine` receiver. A `401` means the token Alertmanager sends doesn't match
+  this-is-fine's: both read the `this-is-fine-webhook-token` Secret, so restart this-is-fine if the Secret changed.
 
-Inhibition only applies while the cause is firing. A knock-on that fired before the cause, such as an alert on a node
-that went down a minute earlier, may already have been sent. An inhibited alert can still inhibit others: during a
-reboot, `NodeCordoned` holds back `LocationUnreachable`, which still holds back the site chain's alerts.
+`this_is_fine_seconds_since_last_heartbeat` and `this_is_fine_heartbeats_total` show what it's had, when the link is
+up. To check it can post to Discord, ask a human to approve running
+`kubectl exec -n monitoring deploy/this-is-fine -- this-is-fine test-notify`.
 
-To see what's inhibited, use Grafana's Alerting → Alert groups, choosing the Alertmanager data source: inhibited alerts
-show as suppressed. Or use the Alertmanager API through a [port-forward](#port-forwards):
+### `ThisIsFineDown`
 
-```shell
-curl -s http://localhost:9093/api/v2/alerts | jq '.[] | select(.status.inhibitedBy | length > 0) | {alert: .labels.alertname, labels, inhibitedBy: .status.inhibitedBy}'
-```
+Prometheus can't scrape this-is-fine, so nothing would notice if alerting stopped. If `WireguardPeerDown` is firing
+too, that's the cause. Otherwise check the pod with `kubectl get pods -n monitoring -l app.kubernetes.io/name=this-is-fine`
+and its logs, which say if its configuration is wrong. If the `this-is-fine-webhook-token` or
+`discord-alerting-webhook` Secret is missing, the pod is stuck in `CreateContainerConfigError` (see
+`ExternalSecretSyncError`). It only runs on grimhilde, so it stays `Pending` while grimhilde is down.
 
-Each chain is a file in
-[tfmodules/kube-prometheus-stack/values/chains/](../tfmodules/kube-prometheus-stack/values/chains/), which lists its
-causes, the alerts grouped with them and the alerts it inhibits. The module's `main.tf` turns them into the alert
-relabelling and into inhibit rules, which go after the severity ladder in `inhibit_rules` in
-[alertmanager.yaml.tftpl](../tfmodules/kube-prometheus-stack/values/alertmanager.yaml.tftpl). The route that groups
-chains is in the `AlertmanagerConfig` in [monitoring.tf](../tfmodules/stack-platform/monitoring.tf).
+### `ThisIsFineNotificationFailed`
 
-## Acknowledging an alert: silences
-
-A silence is how we acknowledge an alert we know about and aren't going to fix straight away. It stops the
-notifications, and the alert stays visible in Grafana as silenced.
-
-1. In Grafana (https://monitoring.coven.omelette.gay), open **Alerting → Silences** and choose the **Alertmanager**
-   data source, as silences made against Grafana's own Alertmanager don't affect ours. The alert's **Alerts in
-   Grafana** link in Discord opens its group, and **Silence** there fills in the matchers.
-2. Match as narrowly as you can: `alertname` plus the labels that identify the affected thing (such as `namespace` and
-   `release`), so that the same alert for something else still comes through.
-3. Set an **expiry** for when you expect it to be fixed (a day or a week, not months), so that it comes back if it
-   isn't.
-4. Put a **comment** that links the issue or pull request tracking the fix, for example "Waiting for the k3s release
-   with the fix, see #213" for `HelmReleaseUpgradeLoop`. A silence with no link is hard to tell from one nobody
-   remembered to remove.
-
-**Never silence `Watchdog`**: that stops the heartbeats to [this-is-fine](./cluster-overview.md#alerting) too. As
-with anything else that changes state, agents propose a silence rather than creating one.
+this-is-fine couldn't post to Discord, so a "missing" or "resumed" message may not have arrived. It retries every
+check. Its logs (`kubectl logs -n monitoring deploy/this-is-fine`) say why, without the webhook URL: usually the home
+internet connection, or the Discord webhook having been deleted, in which case update the URL in Vault at
+`gitops/grafana-discord-notifier`, which Alertmanager and Grafana use too.
 
 ## Reporting back
 

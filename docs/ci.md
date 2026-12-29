@@ -10,8 +10,8 @@ which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-enviro
 | Reusable workflow | Environment | Vault roles | Called by |
 |---|---|---|---|
 | [tfplan-stack.yml](../.github/workflows/tfplan-stack.yml) | `coven-plan` or `coven-plan-review` | `coven-tfplan`, `github-coven-tfplan` | `tfplan.yml`, on pull requests |
-| [tfapply-stack.yml](../.github/workflows/tfapply-stack.yml) | `coven` | `coven-tfapply`, `github-coven-tfapply` | `tfapply.yml`, on push to `main` |
-| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `tfapply.yml`, after the stacks, on push to `main` |
+| [tfapply-stack.yml](../.github/workflows/tfapply-stack.yml) | `coven` | `coven-tfapply`, `github-coven-tfapply` | `tfapply.yml`, on push to `main` or run by hand |
+| [configure-hosts.yml](../.github/workflows/configure-hosts.yml) | `coven` | `coven-configure-hosts` | `tfapply.yml`, after the stacks |
 
 - **The Vault roles and GCP principals are bound on three claims** that GitHub puts in the job's OIDC token, which no
   workflow can change: `repository_id` (coven's ID, so a new repository with the same name gets nothing),
@@ -28,15 +28,17 @@ which repository ([ADR 006](./adr/006-gate-ci-credentials-by-workflow-and-enviro
   does the Terraform code. So pull requests test the composite actions, but changes to the reusable workflows
   themselves only run once they're merged.
 - **GCP:** the plan and apply principals get `roles/editor`, the k3s token, read-only access to the workload identity
-  pools and the roles in apps' own projects. The apply principal can also change the IAM policy of the `coven-backups`
-  bucket, and nothing else in it, so that each service's backup access can be set up with the service. The host playbook
-  only gets the k3s token. CI can't change either pool, so it can't loosen its own conditions: both pools are applied by
-  a project owner from their own machine, and CI's apply then finds nothing to change.
+  pools, `roles/billing.costsManager` on the billing account and the roles in apps' own projects. The apply principal
+  can also change the IAM policy of the `coven-backups` bucket, and nothing else in it, so that each service's backup
+  access can be set up with the service. The host playbook only gets the k3s token. CI can't change either pool, so it
+  can't loosen its own conditions: both pools are applied by a project owner from their own machine, and CI's apply then
+  finds nothing to change.
 
 ## The environments
 
 The environments and rulesets are configured in GitHub, not in code.
-[working-in-public.md](./working-in-public.md#repository-settings) has the exact settings and how to check them.
+[Repository settings](#repository-settings) has the exact settings, and [checking the gate](#checking-the-gate) how to
+check them.
 
 | Environment | Rules | Used by |
 |---|---|---|
@@ -69,8 +71,8 @@ made before a merge doesn't include it until the pull request is updated.
 
 Plans are public, as they're posted on pull requests. The plan job writes the plan to a file rather than the log, and
 scans it with a pinned gitleaks and the rules in
-[gitleaks.toml](../.github/actions/terraform-plan/gitleaks.toml), which are gitleaks's own plus a few exceptions for
-lines that can't hold a secret, such as the algorithm of a new service account key. If gitleaks finds anything, only
+[gitleaks.toml](../.github/actions/terraform-plan/gitleaks.toml), which are gitleaks's own plus an exception for
+the algorithm of a new service account key, which can't hold a secret. If gitleaks finds anything, only
 the changed resource addresses and actions are posted, and the job fails: look at the plan locally
 (`./terraform.sh --coven plan <stack>`) to see what it found. A separate job
 with no cloud credentials posts the comment and the job summary, treating the plan as untrusted text.
@@ -79,17 +81,89 @@ After the scan, the plan is trimmed to make it quicker to review: the changed re
 `metadata` of each updated `helm_release` is hidden, as Terraform prints all of the release's old notes and values
 there on any update. Run the plan locally to see it untrimmed.
 
+## Repository settings
+
+These are what the credential gate and the rest of the protection rely on. If you change one, update this doc in the
+same pull request as any related change.
+
+### Settings → Rules → Rulesets
+
+| Ruleset | Target | Rules | Bypass list |
+|---|---|---|---|
+| `main` | Default branch | Restrict deletions, block force pushes, require a pull request before merging (merge commits, 0 approvals) | Empty, Renovate included |
+| `no tag called main` | Tags matching `main` | Restrict creations | Empty |
+
+Without the first, anyone who can push could get their code into `main`'s workflows, which are the only ones that get
+credentials. Without the second, a tag called `main` could be confused with the branch.
+
+### Settings → Environments
+
+| Environment | Deployment branches and tags | Required reviewers | Other |
+|---|---|---|---|
+| `coven` | Selected: `main` only | None | WireGuard and SSH secrets for the host playbook |
+| `coven-plan` | No restriction | None | |
+| `coven-plan-review` | No restriction | Chris and Meg (either can approve) | **Allow administrators to bypass** must be off, as we're both admins |
+
+### Settings → Actions → General
+
+- **Approval for running fork pull request workflows from contributors:** require approval for all external
+  contributors.
+- **Workflow permissions:** read repository contents and packages. *Allow GitHub Actions to create and approve pull
+  requests* is off.
+- No workflow uses `pull_request_target`.
+
+### Settings → Advanced Security
+
+- Dependency graph and Dependabot alerts on. Dependabot version updates off, as Renovate does those.
+- Secret scanning **and push protection** on.
+- Private vulnerability reporting on (see [SECURITY.md](../SECURITY.md)).
+
+### Organisation settings
+
+- **GitHub Apps → Renovate → Repository access** includes `coven`. Renovate's plans land on `coven-plan-review`.
+- **Actions → General:** nothing that overrides the repository's settings above (e.g. forcing write permissions for
+  `GITHUB_TOKEN`).
+- **People:** only Chris and Meg have write access to `coven`. Giving anyone else write access needs the allowlist in
+  `tfplan-stack.yml` and ADR 006's notes on it revisited first.
+
 ## Checking the gate
 
-The rulesets and environments are repository settings, not code, so if one is changed the gate quietly goes. Check
-them after changing settings, and now and then:
+### The settings
+
+The rulesets and environments are repository settings, not code, so if one is changed the gate quietly goes. Check them
+after changing settings, and now and then. Any of us can run these. Compare the output with the tables above.
 
 ```bash
-gh api repos/omelette-gay/coven/rulesets --jq '.[] | {name, target, enforcement}'
-gh api repos/omelette-gay/coven/environments --jq '.environments[] | {name, protection_rules, deployment_branch_policy, can_admins_bypass}'
-gh api repos/omelette-gay/coven/environments/coven/deployment-branch-policies --jq '.branch_policies[].name'
+R=repos/omelette-gay/coven
+gh api $R/rulesets --jq '.[].id' | xargs -I{} gh api $R/rulesets/{} \
+  --jq '{name, enforcement, include: .conditions.ref_name.include, bypass: .bypass_actors, rules: [.rules[].type]}'
+gh api $R/environments --jq '.environments[] | {name, can_admins_bypass,
+  rules: [.protection_rules[] | {type, reviewers: [.reviewers[]?.reviewer.login]}], branches: .deployment_branch_policy}'
+gh api $R/environments/coven/deployment-branch-policies --jq '.branch_policies[].name'
+gh api $R/actions/permissions/workflow
+gh api $R/actions/permissions/fork-pr-contributor-approval
+gh api $R --jq .security_and_analysis
 ```
 
-Expect: a `main` branch ruleset with pull requests only and no bypass actors, and a tag ruleset blocking `main`; `coven`
-limited to `main`; `coven-plan-review` with Chris and Meg as required reviewers and `can_admins_bypass` false. Fork pull
-requests from outside contributors must also need approval to run (Settings → Actions → General).
+### Whether it refuses
+
+The settings being right doesn't prove the gate works. These checks do, and they can only be done on `coven` itself,
+as GitHub's runners can't reach the testlab's Vault. Use throwaway branches and pull requests, and close them
+afterwards. Each of these must **fail to log in** to Vault and GCP:
+
+- a pull request that changes `tfplan.yml` to call `./.github/workflows/tfplan-stack.yml` (its own copy)
+- a pull request that calls the reusable workflow at its own branch instead of `@main`
+- the plan steps copied straight into `tfplan.yml`
+- a new workflow on a branch that sets `environment: coven-plan` and tries the Vault login
+- a job with no environment that tries the Vault login
+
+And these must work:
+
+- a normal pull request from Chris or Meg runs on `coven-plan`, and the plan gets posted
+- a run that isn't one of our pull requests (e.g. Renovate's) waits on `coven-plan-review`
+  for approval
+- a pull request from a fork by an account that isn't a collaborator waits for approval, and even once approved can't
+  get credentials
+
+If any refusal check *succeeds*, treat it as an incident: the gate isn't working, so stop approving plans and check
+the bindings [above](#ci-and-its-credentials).

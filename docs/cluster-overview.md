@@ -17,6 +17,10 @@ For the practical "how do I start investigating" guide, see [diagnosing issues](
 - **Dependency versions are bumped automatically by Renovate.** Helm chart versions are pinned in the `helm_release`
   resources in the `.tf` files, and Terraform provider versions in the lock files. Renovate PRs are merged frequently, so
   a recent chart upgrade is a common cause of new alerts.
+- **A few things are set by hand**, so a rebuild wouldn't bring them back: who's in each Keycloak group
+  ([single sign-on](./sso.md)), [Outline's workspace settings](../tfmodules/outline/README.md#first-deploy-workspace-settings),
+  Google OAuth clients and consent screens ([secrets](./secrets.md#google-cloud-access-from-the-cluster)), and GitHub's
+  rulesets and environments ([CI](./ci.md#repository-settings)).
 - **Secrets live in Vault, never in the repo.** See [secrets](./secrets.md).
 - **New features go to the testlab first.** We prefer to develop new features on the testlab before
   deploying them to coven. Bug fixes can go straight to coven. See [Testlab](#testlab).
@@ -26,7 +30,7 @@ For the practical "how do I start investigating" guide, see [diagnosing issues](
 
 ## Ansible vs Terraform
 
-Ansible configures the hosts, and Terraform everything on the cluster (see
+Ansible configures the hosts, and Terraform everything on the cluster except CoreDNS (see
 [ADR 002](./adr/002-three-stack-terraform-for-cluster-configuration.md)):
 
 | Layer                                  | Tool          | Where                                                                  |
@@ -36,7 +40,7 @@ Ansible configures the hosts, and Terraform everything on the cluster (see
 | Operators and base services (Longhorn, monitoring, cert-manager, CNPG, Vault, ESO, Keycloak) | Terraform | `coven/bootstrap/`, using [tfmodules/stack-bootstrap/](../tfmodules/stack-bootstrap/) |
 | Vault and Keycloak configuration, and services apps depend on | Terraform | `coven/platform/`, using [tfmodules/stack-platform/](../tfmodules/stack-platform/) |
 | Apps                                   | Terraform     | `coven/apps/`, using modules in [tfmodules/](../tfmodules/)            |
-| GCP project, DNS zones, cloud resources | Terraform    | Mostly `coven/bootstrap/`; DNS records for apps in `coven/apps/`        |
+| GCP project, DNS zones, cloud resources | Terraform    | Mostly `coven/bootstrap/`, with the `omelette.gay` zone. The other zones and apps' records are in `coven/apps/`, and the machines', testlab's and mail's records in `coven/platform/` |
 | Self-deploying apps                    | The app's own repo, and Terraform | GitHub Actions in each app repo, deploying with Helm into its own namespace. Its namespace, Vault access, secrets and SSO client are in `coven/apps/` |
 
 When working out how to fix something, first find out which of these owns it, as that tells you where the change
@@ -54,6 +58,9 @@ Everything runs against the nodes themselves, as root:
   textfile exporter for handshake metrics
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
+- `omelette.k3s-audit-log` - the API server's audit policy and log directory (controller only)
+- `omelette.coredns` - the CoreDNS chart that k3s installs (controller only, see
+  [Things k3s provides itself](#things-k3s-provides-itself))
 - `omelette.k3s-node-shutdown` - has the kubelet stop pods in priority order when the node shuts down, Longhorn's
   after the pods using its volumes (see [ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md))
 - `xanmanning.k3s` - installs and configures k3s, at the version pinned in `plays/configure-hosts.yml`
@@ -75,44 +82,19 @@ so both environments run the same platform. Each service in them is its own modu
 `tfmodules/keycloak/`, `tfmodules/logging/`); see each stack's README. Apps differ between environments, so each environment's `apps/` defines
 them directly.
 
-Between them, they manage:
+The [bootstrap](../tfmodules/stack-bootstrap/README.md) and [platform](../tfmodules/stack-platform/README.md) READMEs
+list what each installs. [coven/apps/](../coven/apps/) has a file for each app, including the game servers, Trivy and the
+[self-deploying apps](#self-deploying-apps), and the DNS zones other than `omelette.gay`.
 
-- Bootstrap: Longhorn (`longhorn-system`, the default storage class) and the namespace volume restore tests run in
-  (`volume-restore-test`), the Prometheus Operator CRDs, kube-prometheus-stack with its alert rules and Grafana's
-  Postgres cluster, the blackbox exporter and helm-exporter (`monitoring`), Traefik's metrics config, cert-manager and
-  the Let's Encrypt issuer, the HTTPS redirect middleware, the CloudNativePG operator, barman-cloud plugin and
-  PostgreSQL image catalog (`cnpg-system`), the namespace PostgreSQL restore tests run in (`postgres-restore-test`),
-  Vault (`vault`), External Secrets Operator (`external-secrets`), and Keycloak and its Postgres cluster (`keycloak`)
-- Platform: Vault's auth methods, policies, secrets engines and CA, and cert-manager's Vault issuer; the `omelette.gay`
-  realm, its `admins` group and Terraform's own Keycloak user; Grafana's SSO client and Discord alerting; on coven,
-  this-is-fine, the dead man's switch for alerting; Loki (with a
-  RustFS object store) and Alloy; Longhorn's backup credentials, its nightly backup job
-  and its weekly trim job;
-  external-dns (`external-dns`), and on coven the machines' DNS records; Postfix for outbound mail (`mail`), with its DKIM key and DNS
-  records; the MariaDB operator (`mariadb-system`) and the namespace MariaDB restore tests run in
-  (`mariadb-restore-test`)
+On coven, bootstrap also has the cloud resources:
 
-- GCP project resources: APIs, the `coven-tfstate` bucket (which keeps old versions of each stack's state for 30 days,
-  as state holds secrets), the `coven-backups` bucket (with a 14-day expiry on objects under `k3s/` only), the roles
-  that let services and CI use it (each service's own backup service account, limited to its folder, is made alongside
-  the service, see [backups and recovery](./backups-and-recovery.md#who-can-reach-which-backups)), the
-  `k3s-cluster-token` secret, the workload identity pools for GitHub Actions and for the
-  cluster's service accounts (applied by a project owner, as CI can only read them), billing budget alerts
-- Hetzner DNS zones and static records (Fastmail, Bluesky and GitHub verification, GitHub Pages CNAMEs)
-- `glitchtip` namespace - GlitchTip error tracking (errors.omelette.gay)
-- `vikunja` namespace - Vikunja task lists and kanban boards (tasks.omelette.gay), with its Postgres cluster, a
-  RustFS object store for attachments, and agentgateway in front of its MCP server for OAuth (see ADR 008)
-- `outline` namespace - Outline wiki (docs.omelette.gay), with its Postgres cluster, Valkey, and a RustFS object store
-  for attachments, served to browsers at docs-files.omelette.gay
-- `minecraft-<server_id>` namespaces - Minecraft servers
-- `factorio-<server_id>` namespaces - Factorio servers
-- A namespace per self-deploying app, with Vault access for its GitHub repo, and any secrets, Keycloak client or object
-  store it needs
-- `luna-multiplayer` namespace - Luna Multiplayer (Kerbal Space Program) servers, installed from the Helm chart published
-  by [luna-multiplayer-helm-chart](https://github.com/omelette-gay/luna-multiplayer-helm-chart). Renovate bumps the
-  chart version in `tfmodules/luna-multiplayer/main.tf`
-- `trivy-system` namespace - Trivy Operator vulnerability scanning
-- A namespace per retired domain (e.g. `cjn-me-uk`) - redirects to the domain that replaced it
+- the `coven-tfstate` bucket, which keeps old versions of each stack's state for 30 days, as state holds secrets
+- the `coven-backups` bucket, with a 14-day expiry on objects under `k3s/` only. Each service's own backup service
+  account, limited to its folder, is made alongside the service (see [backups and
+  recovery](./backups-and-recovery.md#who-can-reach-which-backups))
+- the roles that let services and CI use them, the `k3s-cluster-token` secret and billing budget alerts
+- the workload identity pools for GitHub Actions and for the cluster's service accounts, applied by a project owner, as
+  CI can only read them
 
 ### Self-deploying apps
 
@@ -147,6 +129,8 @@ namespace, and [tfmodules/pod-security](../tfmodules/pod-security/) labels the n
 
 - **`baseline`** is the default. Trivy's `k8s-pss-restricted` compliance report shows how far each workload is from
   `restricted`.
+- **`restricted`** is for the namespaces restore tests run in (`postgres-restore-test`, `mariadb-restore-test` and
+  `volume-restore-test`).
 - **`privileged`** is for software that needs access to the host, with a comment by the label saying why:
   `kube-system` (ServiceLB), `longhorn-system`, `monitoring` (node-exporter and Alloy), `trivy-system` (node-collector)
   and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these.
@@ -199,12 +183,12 @@ that only affect one node, or that started after an OS update on one node.
   nowhere to run, so public sites are down until strix is back.
 - Outbound mail, which must use the datacentre IP, is pinned to `coven.omelette.gay/location=xdc`. The game servers
   are pinned to `svccontroller.k3s.cattle.io/enablelb=true`, next to the load balancer they're reached through.
-- **Monitoring is pinned to the control plane, strix**: Prometheus, Alertmanager, Loki (with its gateway, caches and
-  RustFS store), through `observability_node_labels` (`node-role.kubernetes.io/control-plane=true`) in both stacks. With
-  only two sites, nothing can tell whether the other node or just the WireGuard link died, so when the link breaks
-  strix's side wins: the cluster is down without strix anyway. Monitoring then keeps running and alerting from strix,
-  and grimhilde's logs and metrics are missing until the link is back. It's a requirement rather than a preference, so
-  monitoring is down while strix is rebooting, as public sites already are.
+- **Monitoring is pinned to the control plane, strix**: Prometheus, Alertmanager, helm-exporter, Loki (with its gateway,
+  caches and RustFS store), through `observability_node_labels` (`node-role.kubernetes.io/control-plane=true`) in both
+  stacks. With only two sites, nothing can tell whether the other node or just the WireGuard link died, so when the link
+  breaks strix's side wins: the cluster is down without strix anyway. Monitoring then keeps running and alerting from
+  strix, and grimhilde's logs and metrics are missing until the link is back. It's a requirement rather than a
+  preference, so monitoring is down while strix is rebooting, as public sites already are.
 - Each node also has the standard `topology.kubernetes.io/zone` label, set to the same value as its location. Each
   database's preferred zone refers to it, and Longhorn and the scheduler read it too.
 - See [names and numbers](./names-and-numbers.md) for naming conventions and IP ranges.
@@ -234,8 +218,12 @@ the rule for each kind of workload).
   `location_taint` in each stack, and restore tests tolerate it if they're given a zone; the self-deploying apps set
   their own.
 - **A volume stays in the zone it was created in.** The default StorageClass makes one replica, in the zone of the node
-  its first pod is scheduled to, and gives the PV node affinity for that zone. Moving a volume means cloning
-  it (see [moving a volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
+  its first pod is scheduled to, and gives the PV node affinity for that zone. Most volumes on strix are older than that
+  and have no node affinity (Vault's and Prometheus's, for example), so only the taint keeps their pods there: don't let
+  one of those pods tolerate it without moving to a zonal volume first. Moving a volume means cloning it (see [moving a
+  volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
+- **Changing Longhorn's tolerations means stopping everything with a volume**, as Longhorn only applies them to some of
+  its components while no volume is attached (see [its README](../tfmodules/longhorn/README.md#tolerations)).
 - **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
   Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
   (`node-taint` in its `host_vars`). k3s adds a new `node-label` to an existing node when it restarts, but doesn't
@@ -251,33 +239,17 @@ the rule for each kind of workload).
   internet connection.
 - The tunnel uses an MTU of 1392 and TCP MSS clamping (to 1220) on strix's public interface, which were added to fix
   connectivity problems in the cluster.
-- If the tunnel, the home internet connection or janus goes down, grimhilde will become `NotReady`, and anything
-  running there will be unreachable. Expect `WireguardPeerDown`, `LonghornNodeDown` and failing HTTP probes to fire
-  together in that case. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix
-  loses its storage; Home Assistant's database fails over to its standby on strix.
-
-### How people and automation reach the nodes
-
-grimhilde has no public address, so how you reach it depends on where you are:
-
-| From                      | strix                                   | grimhilde                                                       |
-|---------------------------|-----------------------------------------|-----------------------------------------------------------------|
-| The home network (where we normally work from) | `strix.xdc.omelette.gay` over the internet | Directly on the LAN at 192.168.178.36 (`grimhilde.gs.omelette.gay`) |
-| GitHub Actions            | Over the internet                       | Through a WireGuard tunnel to janus, which the workflow brings up |
-| Anywhere else             | Over the internet                       | Not directly reachable; jump through strix, which is on the home LAN via its own tunnel |
-
-The Ansible job (in [.github/workflows/configure-hosts.yml](../.github/workflows/configure-hosts.yml)) brings up its own
-WireGuard peer (192.168.178.204) to janus before running the playbook, so it can reach grimhilde, and takes it down
-again afterwards. A concurrency group stops two runs using the peer at once. If that tunnel can't be established (for
-example because janus or the home internet connection is down), it will fail. The Terraform jobs
-only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't need the tunnel.
+- If the tunnel, the home internet connection or janus goes down, grimhilde will become `NotReady`, and anything running
+  there will be unreachable. Expect `LocationUnreachable` first, then `WireguardPeerDown`, `LonghornNodeDown` and
+  failing HTTP probes. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix loses
+  its storage; Home Assistant's database fails over to its standby on strix.
 
 ## Platform services
 
 | Concern              | What we use                                                                                     |
 |----------------------|--------------------------------------------------------------------------------------------------|
 | Ingress / reverse proxy | Traefik (k3s built-in). See [HTTPS](./https.md)                                              |
-| TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab                  |
+| TLS certificates     | cert-manager, `letsencrypt` ClusterIssuer (prod), `vault` issuer for the testlab and the MariaDB operator's webhook |
 | DNS                  | Hetzner DNS; zones in Terraform, records from Ingresses created by external-dns                 |
 | Block storage        | Longhorn, one replica per volume in the zone of the node it was created on ([ADR 013](./adr/013-run-everything-on-strix-with-one-local-longhorn-replica.md)), best-effort data locality, otherwise Longhorn's default settings |
 | Object storage       | RustFS (S3-compatible), for Loki, GlitchTip, Vikunja, Grist, Outline and chrisn.xyz. Each store sends metrics to Prometheus over OTLP |
@@ -295,24 +267,10 @@ only talk to the Kubernetes API on strix, Vault and cloud APIs, so they don't ne
 
 ## Access and authentication
 
-- **kubectl, normally**: run `./login.sh --coven`. This logs in to Vault via Keycloak SSO and gets a short-lived
-  Kubernetes service account token from Vault. **It only works while Vault is unsealed and Keycloak is up.**
-  The login is **interactive**: `vault login -method=oidc` opens a browser window where a human signs in to Keycloak,
-  and the script waits until they have. An AI agent can't complete this itself, so a human has to run `login.sh`.
-  Once they have, the token is saved in the `coven` kubeconfig context and the agent can use `kubectl` and `helm`
-  as normal. When the token expires, `kubectl` fails with `Unauthorized`. The agent should then ask a human to run
-  `login.sh` again, and not switch to `bootstrap-auth.sh`.
-- **kubectl, when Vault or Keycloak is down**: run `./bootstrap-auth.sh --coven`. It SSHes to strix and copies the
-  k3s admin client certificate from `/etc/rancher/k3s/k3s.yaml` into your local kubeconfig, so it doesn't need Vault.
-  These credentials are full cluster-admin and long-lived, so only use them when `login.sh` won't work, and switch
-  back to `login.sh` once Vault is available, which replaces them. You can also SSH to strix and run `sudo k3s kubectl ...` there.
-- **SSH**: users in the `ssh_users` group var can SSH to the hosts and have passwordless sudo. See
-  [How people and automation reach the nodes](#how-people-and-automation-reach-the-nodes) for which host is
-  reachable from where.
-- **Grafana**: https://monitoring.coven.omelette.gay, SSO-only (the login form is disabled).
-- **Vault UI**: https://vault.coven.omelette.gay (see the README for how to log in).
-- **Prometheus, Alertmanager, Loki, the Traefik dashboard and the Longhorn UI are not exposed to the internet** -
-  use `kubectl port-forward` to reach them.
+People log in to the cluster, Vault, Grafana and most apps through Keycloak. `kubectl` uses short-lived tokens from
+Vault, so it needs both Vault and Keycloak to be up, with a break-glass alternative that only needs SSH to strix. See
+[getting access](./access.md) for credentials, reaching the hosts and port-forwards, and [single sign-on](./sso.md) for
+how apps use Keycloak.
 
 ## CI and its credentials
 
@@ -321,39 +279,8 @@ workflows gets credentials, and some plans wait for approval. See [CI and its cr
 
 ## Alerting
 
-- Alert rules are Prometheus rules. Our own rules are defined in `additionalPrometheusRulesMap` in
-  [tfmodules/kube-prometheus-stack/values/alerts/](../tfmodules/kube-prometheus-stack/values/alerts/) (one file per group);
-  others come with the kube-prometheus-stack defaults and with charts that ship their own `PrometheusRule`s (e.g.
-  Loki). Prometheus picks up `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule` resources from every
-  namespace.
-- Alerts on logs are LogQL rules in [tfmodules/logging/values/rules/](../tfmodules/logging/values/rules/), which Loki
-  evaluates and sends to the same Alertmanager.
-- Alertmanager sends all alerts to Discord, grouped by `namespace` and `alertname`, with a repeat interval of 7 days.
-  Alerts that belong to a chain (a cause and its knock-ons, such as `site-unreachable`) are grouped by `chain` instead.
-  Prometheus adds the `location`, `chain` and `chain_role` labels as it sends alerts, from the chain files in
-  [values/chains/](../tfmodules/kube-prometheus-stack/values/chains/). A severity ladder
-  (critical > error > warning > info) and the chains inhibit knock-on alerts; see
-  [inhibited alerts](./diagnosing-issues.md#inhibited-alerts). Grafana-managed alerts also go to the same Discord
-  channel.
-- The Discord messages use our own templates in
-  [tfmodules/stack-platform/templates/](../tfmodules/stack-platform/templates/), as the title and message of the
-  `AlertmanagerConfig` in `monitoring.tf`: the title is the severity (as an emoji) and the alert's name (chain
-  groups are titled after the chain and the cause, with causes listed first), and the
-  message is its `summary`, `description`, the labels that identify the affected thing, and links to Grafana's view of
-  the alert, the `dashboard_url` annotation and the `runbook_url` annotation. A broken template can stop notifications
-  altogether, so test a change with `amtool template render` (`--template.data` takes the
-  [webhook data layout](https://pkg.go.dev/github.com/prometheus/alertmanager/template#Data) as JSON) before merging.
-  Rules should have a `summary` and `description`, and a `runbook_url` (a section of
-  [diagnosing-issues.md](./diagnosing-issues.md)) and `dashboard_url` where they help.
-- We acknowledge alerts with silences made in Grafana, as
-  [diagnosing-issues.md](./diagnosing-issues.md#acknowledging-an-alert-silences) describes.
-- The exception is the always-firing `Watchdog` alert, which Alertmanager sends every minute to
-  [this-is-fine](../tfmodules/this-is-fine/) on grimhilde instead, as a heartbeat. If the heartbeats stop for 5
-  minutes, this-is-fine posts to Discord itself, so we hear when strix, Prometheus, Alertmanager or the WireGuard link
-  stops, which nothing else would tell us. **Never silence `Watchdog`**: that stops the heartbeats too.
-- Host-level metrics that aren't available from a normal exporter are written by systemd timers into
-  `/run/node-exporter/*.prom` on each host and read by node-exporter's textfile collector (`node_reboot_required`,
-  `wireguard_*`, `k3s_datastore_backup_*`).
+Prometheus and Loki evaluate alert rules, and Alertmanager sends them to Discord, grouping and holding back the ones
+that share a cause. this-is-fine, on grimhilde, tells us if alerting itself stops. See [alerting](./alerting.md).
 
 ## Maintenance that happens automatically
 
@@ -403,4 +330,4 @@ Alerts come from production (coven) unless stated otherwise.
 new services, new Terraform modules and changes to Ansible roles. Bug fixes for
 problems on coven don't need to go through the testlab first. When suggesting a fix while diagnosing an issue,
 treat it as a bug fix; if the fix needs something new to be built, say that it should be tried in the testlab first.
-See the [README](../README.md#testlab) for how to set up the testlab.
+See the [testlab doc](./testlab.md) for how to set up the testlab.

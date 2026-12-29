@@ -1,6 +1,7 @@
 # Exposing services to the web over HTTPS
 
-**WARNING:** this will not work on the testlab (please see https://github.com/omelette-gay/coven/issues/28)
+**On the testlab**, HTTPS works, but without real certificates: they come from Vault's CA, which browsers don't trust.
+It doesn't run external-dns either, as a wildcard record points every `testlab.omelette.gay` name at the VM.
 
 k3s uses Traefik by default as a reverse proxy through to the different services hosted in our cluster. Traefik on k8s
 works by looking at all of the Ingress objects registered in k8s and then creating routing rules to send traffic

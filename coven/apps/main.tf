@@ -95,7 +95,7 @@ locals {
   # The cert-manager ClusterIssuer for public hostnames, installed by the bootstrap stack
   cluster_issuer = "letsencrypt"
 
-  # The cluster's workload identity pool provider, in the platform stack, for the gcp-workload-identity module
+  # The cluster's workload identity pool provider, in the bootstrap stack, for the gcp-workload-identity module
   coven_workload_identity_provider = "projects/211831137824/locations/global/workloadIdentityPools/coven/providers/coven-k3s"
 
   # The Longhorn recurring job that backs volumes up off-site

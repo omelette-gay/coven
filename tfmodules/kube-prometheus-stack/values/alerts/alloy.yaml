@@ -11,3 +11,4 @@ groups:
         annotations:
           summary: Alloy is dropping logs
           description: Alloy {{ $labels.pod }} dropped {{ $value | humanize }} log entries in the last 15 minutes ({{ $labels.reason }}), which Loki will never get. Its logs say why ("final error sending batch").
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#lokidown

@@ -37,6 +37,7 @@ groups:
         annotations:
           dashboard_url: https://${grafana_host}/d/MQWgroiiz
           description: MySQL {{$labels.job}} on {{$labels.instance}} is not up.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#postgres-alerts
           summary: MySQL not up.
         expr: mysql_up != 1
         for: 5m

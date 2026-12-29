@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-17 |
-| **Related** | #229, #287, #288, #290; [chain files](../../tfmodules/kube-prometheus-stack/values/chains/); [inhibited alerts](../diagnosing-issues.md#inhibited-alerts); ADR 011; ADR 013 (#273) |
+| **Related** | #229, #287, #288, #290; [chain files](../../tfmodules/kube-prometheus-stack/values/chains/); [inhibited alerts](../alerting.md#inhibited-alerts); ADR 011; ADR 013 (#273) |
 
 ## Context
 

@@ -14,8 +14,8 @@ terraform {
 }
 
 # The services here are modules, ordered with depends_on where one needs another installed first. ADR 002 warns against
-# depends_on on modules because it delays the module's data sources until apply, but none of these modules has any (the
-# one data source this stack needs, the controller nodes, is in monitoring.tf), so it's safe here. Keep it that way.
+# depends_on on modules because it delays the module's data sources until apply, so avoid adding any to these modules. The
+# only one is the cnpg module's, which downloads the PostgreSQL image catalog.
 
 locals {
   # The Longhorn recurring job that backs volumes up off-site, which the platform stack creates under the same name

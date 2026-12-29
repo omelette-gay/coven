@@ -8,21 +8,25 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 | Doc | Read it when |
 |---|---|
 | [docs/cluster-overview.md](./cluster-overview.md) | Before any non-trivial change. Nodes, networking, which tool owns what, platform services, automatic maintenance |
-| [docs/diagnosing-issues.md](./diagnosing-issues.md) | Investigating an alert or error on the cluster. Has ground rules, tools, port-forwards and per-alert guides |
+| [docs/diagnosing-issues.md](./diagnosing-issues.md) | Investigating an alert or error on the cluster. Has ground rules, tools, and a guide to each alert by area |
+| [docs/access.md](./access.md) | Getting `kubectl` credentials, reaching the hosts, or port-forwarding to a UI |
+| [docs/alerting.md](./alerting.md) | Adding or changing an alert, silencing one, or working out why one was held back |
 | [docs/backups-and-recovery.md](./backups-and-recovery.md) | Anything touching Longhorn, CNPG, MariaDB or k3s datastore backups and restores |
-| [docs/deploying-apps.md](./deploying-apps.md) | Adding or changing a self-deploying app (`coven/apps/`) |
+| [docs/deploying-apps.md](./deploying-apps.md) | Adding or changing an app in `coven/apps/`, whether it deploys itself or is defined here |
 | [docs/resource-requests.md](./resource-requests.md) | Setting or changing CPU and memory requests, or checking a node has room |
-| [docs/secrets.md](./secrets.md) | How Vault, External Secrets and auth fit together |
+| [docs/secrets.md](./secrets.md) | How Vault, External Secrets and auth fit together, and rotating a secret |
+| [docs/vault.md](./vault.md) | Vault is sealed, or won't let anyone log in |
 | [docs/sso.md](./sso.md) | Adding or changing a Keycloak client, putting an app behind SSO, or giving someone a Keycloak account |
 | [docs/https.md](./https.md) | Exposing a service: Traefik, cert-manager, external-dns |
 | [docs/network-policies.md](./network-policies.md) | Adding or changing a NetworkPolicy, or removing one that broke something |
-| [docs/working-in-public.md](./working-in-public.md) | Before committing anything that might be sensitive, or changing GitHub settings or CI. What never goes in, and the settings the credential gate relies on |
-| [docs/ci.md](./ci.md) | Changing anything in `.github/`, approving a Terraform plan, or working out why CI can't log in |
+| [docs/working-in-public.md](./working-in-public.md) | Before committing or posting anything that might be sensitive: what never goes in |
+| [docs/ci.md](./ci.md) | Changing anything in `.github/` or GitHub's settings, approving a Terraform plan, or working out why CI can't log in |
 | [docs/names-and-numbers.md](./names-and-numbers.md) | Naming hosts/domains, IP ranges |
 | [docs/bootstrapping.md](./bootstrapping.md) | Building something from scratch |
 | [docs/adr/](./adr/README.md) | Before reversing a deliberate choice; when making a hard-to-undo decision |
 | [docs/incidents/](./incidents/README.md) | When an alert or symptom looks familiar; after fixing an incident |
-| [README.md](../README.md) | Local setup, testlab, Vault unseal and other how-tos |
+| [docs/testlab.md](./testlab.md) | Setting up or using the testlab |
+| [README.md](../README.md) | Local setup, and running things against coven |
 
 ## Repo layout
 
@@ -58,7 +62,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 ## Environment
 
 We work on macOS or Windows. **On Windows, everything in this repo runs under WSL** (Ansible doesn't run on
-Windows). The testlab only runs on Windows, as a Hyper-V VM which `./testlab.sh` controls from WSL (see the README).
+Windows). The testlab only runs on Windows, as a Hyper-V VM which `./testlab.sh` controls from WSL (see [the testlab](./testlab.md)).
 
 Check where you're running before running anything:
 
@@ -108,7 +112,7 @@ The only automated tests are for the alert rules. Before proposing a change:
   too). Not every rule has a test.
 - Ansible: `uv run ansible-lint` from the repo root (CI runs this too). It includes `ansible-playbook --syntax-check`,
   but not the inventory: check that with `uv run ansible-inventory -i coven/inventory --list > /dev/null` (CI does).
-- To actually exercise a change, use the testlab (see the README). Confirm with a human before running it.
+- To actually exercise a change, use the [testlab](./testlab.md). Confirm with a human before running it.
 
 ## Conventions
 

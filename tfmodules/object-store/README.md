@@ -75,7 +75,7 @@ public_api = {
 RustFS keeps its data on a single Longhorn volume. Set `longhorn_recurring_job_name` (e.g. `nightly-backup`) to back
 it up off-site: the module then creates the volume itself, labelled for that Longhorn recurring job, and points the
 chart at it. Without it, the chart creates an unlabelled volume that isn't backed up, which is fine for data that can
-be lost (like GlitchTip's). Set it when the store is first created: changing it later switches RustFS to a new, empty volume.
+be lost (like Loki's). Set it when the store is first created: changing it later switches RustFS to a new, empty volume.
 
 ## Telemetry
 

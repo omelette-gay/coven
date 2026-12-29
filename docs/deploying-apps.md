@@ -1,4 +1,4 @@
-# How to let apps from outside of the repo deploy to the cluster
+# Deploying apps
 
 We want to let apps deploy to this repo in addition to the 3rd party ones that are deployed within this repo. Rather than
 define it in this repo, and have to run an entire cluster upgrade to do it, we generally want each app to deploy itself
@@ -17,7 +17,7 @@ private repos that Chris has access to), and create a Keycloak client with its c
 ## Adding an app
 
 Each app has a file in [coven/apps/](../coven/apps/) that composes the modules it needs. Copy a similar app's file, such as
-[wedding.tf](../coven/apps/wedding.tf) (which uses all of them) or [moretobooks.tf](../coven/apps/moretobooks.tf) (the
+[wedding.tf](../coven/apps/wedding.tf) (which uses most of them) or [moretobooks.tf](../coven/apps/moretobooks.tf) (the
 smallest). The modules are in [tfmodules/](../tfmodules/):
 
 | Module | Use it for |
@@ -44,7 +44,7 @@ module "example_deployment" {
   source = "../../tfmodules/github-deployment-role"
 
   github_repo   = "omelette-gay/example-app"      # the GitHub repo that's allowed to deploy
-  role_name     = "example-app"                   # logged in to as github-example-app, so set vault-k8s-role: github-example-app in the action
+  role_name     = "example-app"                   # the action logs in as github-example-app (see below)
   k8s_namespace = module.example_namespace.name   # the repo gets the admin role in this namespace
 }
 
@@ -71,6 +71,10 @@ module "example_sso" {                            # optional
   k8s_secret_name     = "sso-secrets"
 }
 ```
+
+In the app's deploy workflow, set these inputs of
+[vault-k8s-login-action](https://github.com/omelette-gay/vault-k8s-login-action/): `vault-github-role` and
+`vault-k8s-role` to `github-<role_name>` (`github-example-app` here), and `vault-k8s-namespace` to the namespace.
 
 The values in Vault aren't in the repo: write them with the Vault UI or CLI before the app uses them.
 
@@ -132,7 +136,7 @@ its own namespace, use the namespace's name: alerts without a `part_of` use thei
 agree. Put the label on the database's pods too where the chart allows it (the CNPG `cluster` chart doesn't yet).
 
 Alerts carry it as `part_of`, from the `Probe`'s label, and otherwise their namespace. The
-[`database-down` chain](./diagnosing-issues.md#inhibited-alerts) uses it to hold back an app's probe failures while its
+[`database-down` chain](./alerting.md#inhibited-alerts) uses it to hold back an app's probe failures while its
 database is down. Database alerts only have their namespace, so in a namespace that holds several apps, such as
 `pling-org-uk`, they hold nothing back, as long as each app's `Probe` has its own `part_of`. kube-state-metrics
 exposes the pods' label as `label_app_kubernetes_io_part_of` on `kube_pod_labels`.
@@ -173,3 +177,18 @@ the new image on its own, with a switchover. Apps don't need any extra permissio
   really need a specific minor version, set a digest-pinned `cluster.imageName` instead, but then nothing updates it.
 - Every database here uses `C` collation, the chart's default. Keep it: the catalog's minimal images have no other
   locales.
+
+## Apps defined in this repo
+
+Some apps, such as Outline and Vikunja, are deployed by Terraform from a module of their own, called from `coven/apps/`.
+Build a new one from the shared modules, and copy [outline](../tfmodules/outline/) for how they fit together:
+
+| Module | Use it for | Watch out for |
+|---|---|---|
+| [postgres-cluster](../tfmodules/postgres-cluster/) | A PostgreSQL database, with its alerts, backups and restore tests | Stagger its backup and restore test schedules from the other databases' |
+| [object-store](../tfmodules/object-store/) | S3-compatible storage | Set `longhorn_recurring_job_name` when it's first created. Changing it later moves RustFS to a new, empty volume |
+| [valkey](../tfmodules/valkey/) | A cache, or a session store | The app's pods need `client_pod_labels`, or Valkey refuses them. It's never backed up |
+| [generated-secret](../tfmodules/generated-secret/) | A secret nobody needs to know | It won't take over a Secret that already exists |
+| [keycloak-client](../tfmodules/keycloak-client/) | Logging in with Keycloak | Read [single sign-on](./sso.md) first |
+| [traefik-block-path](../tfmodules/traefik-block-path/) | Hiding metrics from the web | |
+| [volume-restore-test](../tfmodules/volume-restore-test/) | Testing the backup of any other volume | Each test needs its own night, no later than the 28th |

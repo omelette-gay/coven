@@ -11,10 +11,21 @@ This is how the testlab is built, and how coven would be rebuilt without restori
 the testlab; use `--coven` instead of `--local` for coven. If the stacks still have `imports.tf` files from a
 migration, delete them locally first, as there's nothing to import on a fresh cluster.
 
+> [!WARNING]
+> **Nobody has rebuilt coven this way.** The notes marked "On coven" come from reading the code, so expect to have to
+> adapt them. If you want the old cluster back, restore its datastore instead (see
+> [backups and recovery](./backups-and-recovery.md#disaster-recovery-rebuilding-the-controller)).
+
 1. On the testlab, create the VM with `./testlab.sh up`. If this replaces an old one, delete the old one's Terraform
    state (`testlab/*/terraform.tfstate*`) first. Then run the host playbook, so k3s is installed:
 
        uv run ansible-playbook -i testlab/inventory plays/configure-hosts.yml
+
+   On coven, the playbook normally reads WireGuard's keys and the backup key from Vault, which doesn't exist yet. Pass
+   them in instead, as steps 3 and 4 of
+   [rebuilding the controller](./backups-and-recovery.md#disaster-recovery-rebuilding-the-controller) do. **The playbook
+   restores the newest datastore snapshot if it finds one**, so to start without it, first move the snapshots out of
+   `k3s/strix/` in the `coven-backups` bucket.
 
 2. Get cluster-admin credentials from the node, as Vault and Keycloak don't exist yet, and choose a password for
    Keycloak's temporary admin. Keep this shell open: both bootstrap and platform need the password.
@@ -22,6 +33,8 @@ migration, delete them locally first, as there's nothing to import on a fresh cl
        ./bootstrap-auth.sh --local
        export TF_VAR_keycloak_bootstrap_admin_password=$(openssl rand -hex 24)
        ./terraform.sh --local apply bootstrap
+
+   On coven, also `export HCLOUD_TOKEN=<the Hetzner API token>` first, as the script can't read it from Vault yet.
 
    Keycloak creates a temporary admin, `temp-admin`, in the master realm with that password when it first starts. To
    use another username, also export `TF_VAR_keycloak_bootstrap_admin_username` in this shell, so platform uses it too.
@@ -33,7 +46,12 @@ migration, delete them locally first, as there's nothing to import on a fresh cl
        kubectl -n vault exec -it vault-0 -- vault operator unseal
        vault login -address https://vault.testlab.omelette.gay -tls-skip-verify
 
-   On coven, also write the Hetzner API token to Vault now (see [external API keys](#external-api-keys)).
+   On coven, platform reads the Hetzner API token from Vault, but also makes the KV store it's kept in. So make the
+   store by hand, write the token to it (see [external API keys](#external-api-keys)), and import the store before
+   applying platform:
+
+       vault secrets enable -path=secret -version=2 kv
+       terraform -chdir=coven/platform import module.platform.vault_mount.secret secret
 
 4. Apply platform. With the temporary admin's password still set, it logs in to Keycloak as `temp-admin`, and creates
    the realm, Vault's configuration (including GitHub Actions' access) and Terraform's own Keycloak user,
@@ -102,20 +120,25 @@ and store this in Vault under the `gitops/hetzner` secret in the key `api_token`
 
 ## Initialising new GCP account / project with Terraform
 
-As default Terraform is configured to store state in a GCP bucket, when initially setting up the project you will have to
-disable the `backend "gcs"` block in `coven/bootstrap/`, then run Terraform locally, reenable the `backend "gcs"` block and migrate state with
-`terraform init -migrate-state`.
+As default Terraform is configured to store state in a GCP bucket, when initially setting up the project you will have
+to disable the `backend "gcs"` block in `coven/bootstrap/`, then apply only the cloud resources locally with `-target`,
+as the rest of the stack needs k3s running ([ADR
+002](./adr/002-three-stack-terraform-for-cluster-configuration.md#building-a-fresh-cluster) lists them). Then reenable
+the `backend "gcs"` block and migrate state with `terraform init -migrate-state`.
 
-Once the initial project is created, you will also need to populate the secret `k3s-cluster-token` in GCP with the
-token for the cluster (in `/var/lib/rancher/k3s/server/token` on a controller).
+Once the initial project is created, you will also need to populate the secret `k3s-cluster-token` in GCP, which Ansible
+needs to install k3s. For an existing cluster, use its token (in `/var/lib/rancher/k3s/server/token` on a controller).
+For a new one, generate one, e.g. with `openssl rand -hex 32`.
 
 If the `omelette.gay` zone is new too, it has no records for the cluster yet, but Vault and Keycloak need theirs to get
 certificates before platform (which installs external-dns) can be applied. Add A and AAAA records by hand in Hetzner's
-DNS console for `vault.coven`, `auth.coven` and `monitoring.coven`, pointing at strix's public addresses. Once platform
-is applied and external-dns is running, delete them: external-dns won't change records it didn't make, and recreates
-them as its own. (Rebuilding the cluster on its own doesn't need this, as the records are kept in Hetzner.)
+DNS console for `vault.coven`, `auth.coven` and `monitoring.coven`, pointing at strix's public addresses. Add them for
+`strix.xdc` too, which Ansible and `bootstrap-auth.sh` use, but delete those just before applying platform, which makes
+its own. Once platform is applied and external-dns is running, delete the rest: external-dns won't change records it
+didn't make, and recreates them as its own. (Rebuilding the cluster on its own doesn't need this, as the records are
+kept in Hetzner.)
 
-# GitHub actions
+## GitHub Actions
 
 GitHub's SSH keys are deployed onto the servers via Ansible, however GitHub needs also to be configured to trust
 the SSH keys of the hosts. This is done by configuring the SSH_KNOWN_HOSTS secret in the GitHub environment. You can

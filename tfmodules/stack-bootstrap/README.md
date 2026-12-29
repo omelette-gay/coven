@@ -18,11 +18,12 @@ Each service is a module: [pod-security](../pod-security/), [longhorn](../longho
 redirect middleware.
 
 The modules are ordered with `depends_on`. ADR 002 warns against `depends_on` on modules because it delays the module's
-data sources until apply, so none of these modules has a data source: the controller nodes kube-prometheus-stack needs
-are looked up here and passed in.
+data sources until apply, so avoid data sources in these modules. The only one is
+the cnpg module's, which downloads the PostgreSQL image catalog.
 
 ## Conventions
 
 Every `helm_release` sets `atomic = true`, so a failed upgrade is rolled back instead of leaving the release stuck in a
 `pending-*` state. Releases that take a while to start (Longhorn, kube-prometheus-stack, Keycloak) have a longer `timeout`. Names
-that both stacks need (hostnames, the realm, the SMTP relay) are passed in by the root modules.
+that both stacks need (hostnames, the realm, the SMTP relay) are inputs: the root modules pass the hostnames, and the
+rest have defaults here.
