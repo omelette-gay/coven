@@ -8,6 +8,9 @@ resource "kubernetes_namespace_v1" "monitoring" {
       # paths to read pod logs
       "pod-security.kubernetes.io/enforce" = "privileged"
     }
+    annotations = {
+      "omelette.gay/allowed-hostnames" = var.grafana_host
+    }
   }
 }
 

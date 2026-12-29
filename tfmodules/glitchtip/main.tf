@@ -19,6 +19,9 @@ resource "kubernetes_namespace_v1" "this" {
     labels = {
       "pod-security.kubernetes.io/enforce" = "baseline"
     }
+    annotations = {
+      "omelette.gay/allowed-hostnames" = var.host
+    }
   }
 }
 

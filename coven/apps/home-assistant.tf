@@ -1,8 +1,9 @@
 module "home_assistant_namespace" {
   source = "../../tfmodules/app-namespace"
 
-  name             = "home-assistant"
-  ghcr_secret_name = "ghcr-credentials"
+  name              = "home-assistant"
+  allowed_hostnames = ["home.gs.omelette.gay"]
+  ghcr_secret_name  = "ghcr-credentials"
 
   # Home Assistant and the Matter server need host networking for mDNS and multicast discovery
   pod_security = "host-network"

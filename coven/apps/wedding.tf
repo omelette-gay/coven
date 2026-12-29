@@ -1,8 +1,9 @@
 module "wedding_namespace" {
   source = "../../tfmodules/app-namespace"
 
-  name             = "wedding"
-  ghcr_secret_name = "ghcr-credentials"
+  name              = "wedding"
+  allowed_hostnames = ["wedding.omelette.gay"]
+  ghcr_secret_name  = "ghcr-credentials"
 }
 
 module "wedding_deployment" {

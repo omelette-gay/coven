@@ -29,6 +29,9 @@ resource "kubernetes_namespace_v1" "this" {
   metadata {
     name   = var.name
     labels = local.pod_security_labels
+    annotations = length(var.allowed_hostnames) == 0 ? null : {
+      "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames)
+    }
   }
 }
 

@@ -25,6 +25,9 @@ resource "kubernetes_namespace_v1" "keycloak" {
     labels = {
       "pod-security.kubernetes.io/enforce" = "baseline"
     }
+    annotations = {
+      "omelette.gay/allowed-hostnames" = local.host
+    }
   }
 }
 
