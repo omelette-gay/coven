@@ -33,9 +33,16 @@ spec:
     size: {{ required "storageSize is required" .Values.storageSize | quote }}
   resources:
     requests: { cpu: 15m, memory: 192Mi }
+  {{- /* CNPG would keep restarting the cluster if either of these were empty */}}
+  {{- if or .Values.nodeSelector .Values.tolerations }}
   affinity:
-    nodeSelector: {{- toJson .Values.nodeSelector | nindent 6 }}
-    tolerations: {{- toJson .Values.tolerations | nindent 6 }}
+    {{- with .Values.nodeSelector }}
+    nodeSelector: {{- toJson . | nindent 6 }}
+    {{- end }}
+    {{- with .Values.tolerations }}
+    tolerations: {{- toJson . | nindent 6 }}
+    {{- end }}
+  {{- end }}
   # The restored postgresql.conf may rely on these to start
   postgresql:
     parameters: {{- toJson .Values.postgresqlParameters | nindent 6 }}
