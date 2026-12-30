@@ -143,7 +143,7 @@ variable "multus_node_labels" {
 }
 
 variable "observability_node_labels" {
-  description = "Node labels Prometheus, Alertmanager, Loki and Loki's object store must run on, or none to run anywhere. On coven, strix's side of the WireGuard link, so monitoring keeps working there when the link is down. The platform stack's must match"
+  description = "Node labels Prometheus, Alertmanager, Loki and Loki's object store must run on, or none to run anywhere. The platform stack's must match"
   type        = map(string)
   default     = {}
   nullable    = false
