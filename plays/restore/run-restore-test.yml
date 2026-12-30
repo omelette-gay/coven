@@ -22,12 +22,17 @@
         namespace: "{{ restore_test.metadata.namespace }}"
       spec: >-
         {{ test_spec | combine({'backoffLimit': 1, 'template': {'spec': {
-          'initContainers': [restore_container] + test_pod.initContainers[1:]
+          'initContainers': restore_containers
         }}}, recursive=true) }}
   vars:
     test_spec: "{{ restore_test.spec.jobTemplate.spec }}"
     test_pod: "{{ test_spec.template.spec }}"
-    restore_container: "{{ test_pod.initContainers[0] | combine({'env': test_pod.initContainers[0].env + restore_test_env}) }}"
+    restore_containers: >-
+      {%- set containers = [] -%}
+      {%- for container in test_pod.initContainers -%}
+      {%- set _ = containers.append(container | combine({'env': container.env + restore_test_env})) -%}
+      {%- endfor -%}
+      {{ containers }}
 
 - name: Wait for the restore test
   kubernetes.core.k8s_info:

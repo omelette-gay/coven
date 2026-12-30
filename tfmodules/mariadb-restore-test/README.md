@@ -79,3 +79,6 @@ kubectl create job -n mariadb-restore-test --from=cronjob/<name> <name>-older --
     .spec.template.spec.initContainers[].env += [{name: "TARGET_TIME", value: $time}]' |
   kubectl create -f -
 ```
+
+If the live database has gone, set `LIVE_SPEC` on them too, to JSON with its `image`, `database` and `storage.size`, as the
+test can't look them up. `plays/restore.yml` does this.

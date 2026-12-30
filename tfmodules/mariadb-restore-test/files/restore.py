@@ -2,7 +2,7 @@
 
 `restore` creates a MariaDB from the newest backup, with the live one's image and volume size, and waits for it to be
 ready. check.sh then checks it, and `delete` removes it. Set TARGET_TIME (ISO 8601) to restore the last backup before
-then instead.
+then instead, and LIVE_SPEC (JSON) to give it the live one's settings rather than look them up.
 
 The database belongs to the Job, so Kubernetes deletes it with the Job if a check fails.
 """
@@ -108,7 +108,10 @@ def delete():
 
 def create():
     live_namespace, live_name = os.environ["LIVE_NAMESPACE"], os.environ["LIVE_MARIADB"]
-    live = call("GET", f"{MARIADB_API}/{live_namespace}/mariadbs/{live_name}")["spec"]
+    if live_spec := os.environ.get("LIVE_SPEC"):
+        live = json.loads(live_spec)
+    else:
+        live = call("GET", f"{MARIADB_API}/{live_namespace}/mariadbs/{live_name}")["spec"]
 
     with open("/scripts/mariadb.json") as manifest_file:
         mariadb = json.load(manifest_file)

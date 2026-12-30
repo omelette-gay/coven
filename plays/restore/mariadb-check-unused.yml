@@ -1,0 +1,28 @@
+# Looks for a few seconds each time, as an app like WordPress only connects while it's handling a request. The operator
+# connects as root, and the metrics exporter has its own user
+- name: Wait until nothing is connected to the database
+  kubernetes.core.k8s_exec:
+    namespace: "{{ namespace }}"
+    pod: "{{ name }}-0"
+    container: mariadb
+    command: >-
+      sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do MYSQL_PWD="$MARIADB_ROOT_PASSWORD" mariadb -u root -N -B -e
+      "SELECT DISTINCT CONCAT(user, \" from \", SUBSTRING_INDEX(host, \":\", 1)) FROM information_schema.processlist
+      WHERE user NOT IN (\"root\", \"system user\", \"event_scheduler\", \"{{ live.spec.metrics.username | default('root') }}\")"
+      || exit 1; sleep 1; done'
+  register: connections
+  until: connections.rc | default(1) == 0 and connections.stdout == ""
+  retries: 12
+  delay: 1
+  changed_when: false
+  failed_when: false
+  when: is_up
+
+- name: Check that nothing is
+  ansible.builtin.assert:
+    that: connections.rc | default(1) == 0 and connections.stdout == ""
+    fail_msg: >-
+      Still connected: {{ connections.stdout_lines | default([]) | unique | join(', ') or connections.stderr | default(connections.msg | default(''), true) }}.
+      Everything that uses the database has to be in workloads
+    quiet: true
+  when: is_up

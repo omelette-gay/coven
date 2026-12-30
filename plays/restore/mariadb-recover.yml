@@ -1,0 +1,229 @@
+# Create the database from the backup, once the old one has been deleted. This is where it carries on from with backup set
+- name: Look for attempts to restore this backup
+  ansible.builtin.include_tasks: helm-history.yml
+
+- name: Look up the database again
+  kubernetes.core.k8s_info:
+    api_version: k8s.mariadb.com/v1alpha1
+    kind: MariaDB
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: remaining
+  # In case it's still being deleted
+  until: remaining.resources is defined and (remaining.resources | length == 0 or remaining.resources[0].metadata.deletionTimestamp is not defined)
+  retries: 60
+  delay: 10
+
+- name: Check that it's not the old database, or a new empty one
+  ansible.builtin.assert:
+    that: remaining.resources | length == 0 or (is_newest_restore and replaced_annotation not in remaining.resources[0].metadata.annotations | default({}))
+    fail_msg: >-
+      {{ namespace }}/{{ name }} hasn't been restored from this backup. If it's the old database, run this without backup. If
+      it was deployed again after the old one was deleted, or is from an attempt to restore another backup, check that
+      there's nothing in it you need, delete the MariaDB, then run this again
+    quiet: true
+
+- name: Look up the workloads
+  kubernetes.core.k8s_info:
+    api_version: apps/v1
+    kind: "{{ item.split('/')[0] }}"
+    namespace: "{{ namespace }}"
+    name: "{{ item.split('/')[1] }}"
+  loop: "{{ workloads.split(',') }}"
+  register: restoring_workloads
+
+# They're only marked as stopped until the end of a restore
+- name: Check that the restore hasn't already finished
+  ansible.builtin.assert:
+    that: >-
+      remaining.resources | length == 0 or restoring_workloads.results | map(attribute='resources') | flatten
+      | map(attribute='metadata.annotations', default={}) | select('contains', replicas_annotation) | length > 0
+    fail_msg: "{{ namespace }}/{{ name }} has already been restored from this backup. To restore it again, run this with time instead of backup"
+    quiet: true
+
+- name: Create the database
+  when: remaining.resources | length == 0
+  block:
+    - name: Test the backup, if this run hasn't already
+      ansible.builtin.include_tasks: mariadb-test.yml
+      when: not is_tested | default(false)
+
+    # Otherwise the operator could take the old ones being deleted to mean that it should drop the restored database's users
+    - name: Wait for the old database's users and grants to go
+      kubernetes.core.k8s_info:
+        api_version: k8s.mariadb.com/v1alpha1
+        kind: "{{ item }}"
+        namespace: "{{ namespace }}"
+      register: old_users
+      until: >-
+        old_users.resources is defined and old_users.resources | selectattr('metadata.ownerReferences', 'defined')
+        | map(attribute='metadata.ownerReferences') | flatten | selectattr('kind', 'equalto', 'MariaDB')
+        | selectattr('name', 'equalto', name) | length == 0
+      retries: 60
+      delay: 5
+      loop: [User, Grant]
+
+    # The operator won't restore while there's a claim, which could be the old database's or from a failed attempt
+    - name: Keep the volume of any claim that's left
+      ansible.builtin.include_tasks: mariadb-keep-volume.yml
+
+    - name: Look up the namespace's Jobs
+      kubernetes.core.k8s_info:
+        api_version: batch/v1
+        kind: Job
+        namespace: "{{ namespace }}"
+      register: jobs
+
+    # The claim can't go while they exist, even though they've finished
+    - name: Delete the backup and restore Jobs that use the claim
+      kubernetes.core.k8s:
+        state: absent
+        api_version: batch/v1
+        kind: Job
+        namespace: "{{ namespace }}"
+        name: "{{ item.metadata.name }}"
+        delete_options:
+          propagationPolicy: Foreground
+        wait: true
+        wait_timeout: 300
+      loop: "{{ jobs.resources }}"
+      loop_control:
+        label: "{{ item.metadata.name }}"
+      when: >-
+        claim in item.spec.template.spec.volumes | default([]) | selectattr('persistentVolumeClaim', 'defined')
+        | map(attribute='persistentVolumeClaim.claimName')
+
+    - name: Delete the claim
+      kubernetes.core.k8s:
+        state: absent
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        name: "{{ claim }}"
+        wait: true
+        wait_timeout: 300
+
+    # If there are older attempts, they're from restoring the same backup before, maybe with an older chart.
+    # Without hooks, as an app's migrations would run before the database is ready
+    - name: Upgrade it with the settings to restore the backup
+      kubernetes.core.helm:
+        name: "{{ release.name }}"
+        namespace: "{{ namespace }}"
+        chart_ref: "{{ chart | expanduser }}"
+        reset_values: false
+        reuse_values: true
+        disable_hook: true
+        release_values: "{{ recovery_values }}"
+      when: not is_current
+
+    # The helm module does nothing if only the database is missing
+    - name: Create it again if it has been deleted since an earlier attempt
+      ansible.builtin.command:
+        argv: "{{ helm + ['rollback', release.name, attempts | max | string, '--no-hooks'] }}"
+      changed_when: true
+      when: is_current
+
+# So that it doesn't start until there's a database. Upgrading or rolling Helm back starts it
+- name: Stop the app again, if Helm has started it
+  ansible.builtin.include_tasks: stop-workloads.yml
+
+- name: Remember when it started waiting
+  ansible.builtin.set_fact:
+    waiting_since: "{{ now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ') }}"
+
+# The MariaDB doesn't show when the operator's restore Job fails, so this looks at both. If a deploy takes bootstrapFrom
+# away before the restore has finished, the operator starts an empty database
+- name: Wait for the database to be restored
+  ansible.builtin.command:
+    argv:
+      - kubectl
+      - --context
+      - "{{ kubectl_context }}"
+      - --namespace
+      - "{{ namespace }}"
+      - get
+      - mariadbs.k8s.mariadb.com,jobs.batch
+      - --output
+      - json
+  register: restore_progress
+  until: restore_progress.rc == 0 and (is_ready or has_failed)
+  retries: 240
+  delay: 15
+  changed_when: false
+  vars: &restore_state
+    found: "{{ (restore_progress.stdout | default('{\"items\": []}', true) | from_json)['items'] }}"
+    database: "{{ found | selectattr('kind', 'equalto', 'MariaDB') | selectattr('metadata.name', 'equalto', name) | first | default({}) }}"
+    restore_job: "{{ found | selectattr('kind', 'equalto', 'Job') | selectattr('metadata.name', 'equalto', name ~ '-0-pb-init') | first | default({}) }}"
+    conditions: "{{ database.status.conditions | default([]) | selectattr('status', 'equalto', 'True') | map(attribute='type') }}"
+    is_ready: "{{ 'BackupRestored' in conditions and 'Ready' in conditions }}"
+    restored_at: >-
+      {{ database.status.conditions | default([]) | selectattr('type', 'equalto', 'BackupRestored')
+      | map(attribute='lastTransitionTime') | first | default(now(utc=true, fmt='%Y-%m-%dT%H:%M:%SZ'), true) }}
+    is_stuck: "{{ not is_ready and (now(utc=true) - [restored_at, waiting_since] | max | to_datetime('%Y-%m-%dT%H:%M:%SZ')).total_seconds() > 900 }}"
+    has_failed: >-
+      {{ is_stuck or 'Failed' in restore_job.status.conditions | default([]) | map(attribute='type')
+      or ('BackupRestored' not in conditions and database.spec.bootstrapFrom is not defined) }}
+
+- name: Check that it was
+  ansible.builtin.assert:
+    that: is_ready
+    fail_msg: >-
+      {{ "The database was restored, but isn't ready after 15 minutes. Look at its logs. The app may have used it since, so"
+      ~ " don't delete it" if is_stuck and database.spec.bootstrapFrom is not defined else
+      "The backup was restored, but the database isn't ready after 15 minutes. Look at its logs. If it's refusing root's"
+      ~ " password, that has changed since the backup, so choose a newer one. " ~ start_again if is_stuck else
+      "The operator's restore Job failed. Look at the logs of " ~ name ~ "-0-pb-init's pods. " ~ start_again
+      if database.spec.bootstrapFrom is defined else
+      namespace ~ '/' ~ name ~ " isn't from the backup, probably because it was deployed again during the restore. Check that"
+      ~ " there's nothing in it you need. " ~ start_again }}
+    quiet: true
+  vars:
+    <<: *restore_state
+    start_again: >-
+      Then delete the MariaDB, and carry on. To restore another backup, change backup to when it was taken:
+      {{ backup_times | join(', ') }}
+
+- name: Remember that, for the message if anything fails from here on
+  ansible.builtin.set_fact:
+    is_restored: true
+
+- name: Look at Helm's history again
+  ansible.builtin.include_tasks: helm-history.yml
+
+# Or if an earlier attempt was stopped while doing this. Otherwise, there has been a deploy since, which this mustn't undo
+- name: Put Helm's original values back
+  ansible.builtin.command:
+    argv: "{{ helm + ['rollback', release.name, original_revision | string, '--no-hooks'] }}"
+  changed_when: true
+  when: is_current
+
+- name: Back it up
+  ansible.builtin.include_tasks: mariadb-backup.yml
+
+- name: Look up the old volumes
+  kubernetes.core.k8s_info:
+    kind: PersistentVolume
+  register: volumes
+
+- name: Start the app
+  ansible.builtin.include_tasks: start-workloads.yml
+  vars:
+    wait_until_ready: false
+
+- name: Say what's left to do
+  ansible.builtin.debug:
+    msg: >-
+      {{ next_steps[:1] + (migrations if target_time or backup is defined else []) + next_steps[1:]
+      + old_volumes | map('regex_replace', '^(.*)$', delete_command) }}
+  vars:
+    next_steps:
+      - "Restored {{ namespace }}/{{ name }} from the backup taken at {{ backup_date }}. Check the app's data."
+      - "Once you're sure you don't need the old volumes, delete them:"
+    migrations:
+      - "Now run {{ release.name }}'s deploy workflow, as any database migrations since then haven't been run"
+    old_volumes: >-
+      {{ volumes.resources | selectattr('status.phase', 'equalto', 'Released')
+      | selectattr('spec.claimRef.namespace', 'equalto', namespace)
+      | selectattr('spec.claimRef.name', 'equalto', claim) | map(attribute='metadata.name') }}
+    delete_command: >-
+      kubectl --context {{ kubectl_context }} delete pv \1 && kubectl --context {{ kubectl_context }} -n longhorn-system
+      delete volumes.longhorn.io \1

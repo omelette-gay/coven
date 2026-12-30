@@ -8,51 +8,10 @@
     name: "{{ name }}"
   register: live_result
 
-- name: Look up the namespace's Helm releases
-  ansible.builtin.command:
-    argv: "{{ helm + ['list', '--deployed', '--failed', '--pending', '--output', 'json'] }}"
-  register: releases
-  changed_when: false
-
-# Helm doesn't check these when it lists them, and Ansible's Helm modules would take a space in one as the start of
-# another option, which could send your credentials elsewhere or run a program
-- name: Check that their names and charts are valid
-  ansible.builtin.assert:
-    that:
-      - releases.stdout | from_json | map(attribute='name') | reject('match', '^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$') | length == 0
-      - releases.stdout | from_json | map(attribute='chart') | reject('match', '^[A-Za-z0-9._+-]+$') | length == 0
-    fail_msg: "A Helm release in {{ namespace }} has an invalid name or chart, which could be an attack"
-    quiet: true
-
-- name: Look up what's in them
-  kubernetes.core.helm_info:
-    name: "{{ item }}"
-    namespace: "{{ namespace }}"
-    release_state: [deployed, failed, pending]
-  loop: "{{ releases.stdout | from_json | map(attribute='name') }}"
-  register: release_info
-
-- name: Find the one with the database in
-  ansible.builtin.set_fact:
-    release: "{{ item.status }}"
-    settings: "{{ clusters[0] }}"
-  loop: "{{ release_info.results }}"
-  loop_control:
-    label: "{{ item.item }}"
+- name: Find its Helm release
+  ansible.builtin.include_tasks: find-release.yml
   vars:
-    clusters: >-
-      {{ item.status.manifest | from_yaml_all | select | selectattr('kind', 'equalto', 'Cluster')
-      | selectattr('metadata.name', 'equalto', name) }}
-  when: clusters | length > 0
-
-- name: Check that there is one
-  ansible.builtin.assert:
-    that:
-      - release is defined
-      # Looked up again since the check above
-      - release.chart is match('^[A-Za-z0-9._+-]+$')
-    fail_msg: "No Helm release in {{ namespace }} has a database called {{ name }}. If it was uninstalled, deploy it again first"
-    quiet: true
+    database_kind: Cluster
 
 - name: Work out its settings
   ansible.builtin.set_fact:
@@ -75,28 +34,10 @@
   register: object_store
   failed_when: object_store.resources | default([]) | length != 1
 
-- name: Look up the restore tests
-  kubernetes.core.k8s_info:
-    api_version: batch/v1
-    kind: CronJob
-    namespace: postgres-restore-test
-  register: restore_tests
-
-- name: Find this database's
-  ansible.builtin.set_fact:
-    restore_test: "{{ item }}"
-  loop: "{{ restore_tests.resources }}"
-  loop_control:
-    label: "{{ item.metadata.name }}"
+- name: Find its restore test
+  ansible.builtin.include_tasks: find-restore-test.yml
   vars:
-    test_env: "{{ item.spec.jobTemplate.spec.template.spec.initContainers[0].env | selectattr('value', 'defined') | items2dict(key_name='name') }}"
-  when: test_env.LIVE_NAMESPACE == namespace and test_env.LIVE_CLUSTER == name
-
-- name: Check that it has one
-  ansible.builtin.assert:
-    that: restore_test is defined
-    fail_msg: "{{ namespace }}/{{ name }} has no restore test (see tfmodules/postgres-restore-test), so its backups can't be checked first"
-    quiet: true
+    name_setting: LIVE_CLUSTER
 
 - name: Work out where its archive is
   ansible.builtin.set_fact:

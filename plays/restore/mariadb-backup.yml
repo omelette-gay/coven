@@ -1,0 +1,50 @@
+# Take a backup now, and set new_backup_time to when. It uses the nightly backup's settings, so it goes in the same folder
+- name: Ask for a backup
+  kubernetes.core.k8s:
+    state: patched
+    api_version: k8s.mariadb.com/v1alpha1
+    kind: PhysicalBackup
+    namespace: "{{ namespace }}"
+    name: "{{ backup_settings.metadata.name }}"
+    definition:
+      spec:
+        schedule:
+          onDemand: "restore-{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}"
+  register: requested
+
+- name: Wait for it to start
+  kubernetes.core.k8s_info:
+    api_version: k8s.mariadb.com/v1alpha1
+    kind: PhysicalBackup
+    namespace: "{{ namespace }}"
+    name: "{{ backup_settings.metadata.name }}"
+  register: started_backup
+  until: >-
+    started_backup.resources | default([]) | map(attribute='status.lastScheduleOnDemand', default='') | list
+    == [requested.result.spec.schedule.onDemand]
+  # The operator waits for any backup that's already running
+  retries: 120
+  delay: 15
+
+- name: Work out when that was
+  ansible.builtin.set_fact:
+    new_backup_time: "{{ started_backup.resources[0].status.lastScheduleTime | string | regex_replace('\\D', '') | truncate(14, true, '', 0) }}"
+
+- name: Wait for it to finish
+  kubernetes.core.k8s_info:
+    api_version: batch/v1
+    kind: Job
+    namespace: "{{ namespace }}"
+    name: "{{ backup_settings.metadata.name }}-{{ new_backup_time }}"
+  register: backup_job
+  until: >-
+    backup_job.resources | default([]) | map(attribute='status.conditions', default=[]) | flatten
+    | selectattr('type', 'in', ['Complete', 'Failed']) | selectattr('status', 'equalto', 'True') | length > 0
+  retries: 240
+  delay: 15
+
+- name: Check that the backup worked
+  ansible.builtin.assert:
+    that: backup_job.resources | map(attribute='status.succeeded', default=0) | sum > 0
+    fail_msg: "The backup failed. Look at the logs of {{ backup_settings.metadata.name }}-{{ new_backup_time }}'s pods"
+    quiet: true

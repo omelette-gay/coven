@@ -1,0 +1,146 @@
+# Take a last backup, run the restore test on the backup to restore, and delete the database
+- name: Check that a restore isn't under way
+  ansible.builtin.assert:
+    that:
+      - settings.spec.bootstrapFrom is not defined
+      - live.metadata.deletionTimestamp is not defined
+    fail_msg: >-
+      A restore of {{ namespace }}/{{ name }} is under way, or it's being deleted. To carry on with a restore, use the
+      command it printed, with backup set. Otherwise, wait until it has been deleted
+    quiet: true
+
+- name: Check that the last deploy worked
+  ansible.builtin.assert:
+    that: release.status == 'deployed'
+    fail_msg: >-
+      {{ release.name }}'s last deploy is {{ release.status }}, so Helm can't upgrade it reliably. If it failed, deploy it
+      again first. If it was interrupted, roll it back with helm rollback first
+    quiet: true
+
+- name: Check whether it's up
+  ansible.builtin.set_fact:
+    is_up: >-
+      {{ live.status.conditions | default([]) | selectattr('type', 'equalto', 'Ready')
+      | selectattr('status', 'equalto', 'True') | length > 0 }}
+
+- name: Confirm the restore
+  ansible.builtin.pause:
+    prompt: |
+      This REPLACES a live database on {{ cluster_domain }}:
+
+        Database:    {{ namespace }}/{{ name }} (MariaDB)
+      {% if will_back_up and not target_time %}
+        Restores to: a last backup, taken once the app has stopped
+      {% else %}
+        Restores to: the backup from {{ backup_date }}, losing everything since
+      {% endif %}
+        Helm:        upgrades {{ release.name }} from {{ chart }}
+        Stops:       {{ workloads }}
+      {% if not is_up %}
+        WARNING:     it's down, so its newest changes can't be backed up first
+      {% elif not will_back_up %}
+        WARNING:     its newest changes won't be backed up first
+      {% endif %}
+
+      Don't deploy {{ release.name }} until this has finished. Type {{ namespace }}/{{ name }} to go ahead
+  vars:
+    will_back_up: "{{ is_up and final_backup | default(true) | bool }}"
+  register: confirmation
+  when: confirm is not defined
+
+- name: Check the answer
+  ansible.builtin.assert:
+    that: (confirm | default(confirmation.user_input | default(''))) == namespace ~ '/' ~ name
+    fail_msg: Not confirmed, so nothing has been changed
+    quiet: true
+
+# So that carrying on can't mistake it for the restored one, which it could be from an earlier restore of the same backup.
+# It does no harm if this stops before deleting it
+- name: Mark it as the old database
+  kubernetes.core.k8s:
+    state: patched
+    api_version: k8s.mariadb.com/v1alpha1
+    kind: MariaDB
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+    definition:
+      metadata:
+        annotations: "{{ {replaced_annotation: 'true'} }}"
+  when: live.metadata is defined
+
+- name: Take a last backup and run the test, with the app stopped
+  block:
+    - name: Stop the app
+      ansible.builtin.include_tasks: stop-workloads.yml
+
+    - name: Check that nothing is using the database
+      ansible.builtin.include_tasks: mariadb-check-unused.yml
+
+    - name: Take a last backup
+      ansible.builtin.include_tasks: mariadb-backup.yml
+      when: is_up and final_backup | default(true) | bool
+
+    - name: Restore that one, unless there's a time to go back to
+      ansible.builtin.set_fact:
+        backup_time: "{{ new_backup_time }}"
+      when: new_backup_time is defined and not target_time
+
+    - name: Put together the chart's settings for restoring it
+      ansible.builtin.include_tasks: mariadb-values.yml
+
+    - name: Test the backup
+      ansible.builtin.include_tasks: mariadb-test.yml
+
+    # Again, as something that was restarting the first time would lose what it has written since
+    - name: Check that nothing has started using it
+      ansible.builtin.include_tasks: mariadb-check-unused.yml
+
+    - name: Check whether the app has been deployed since
+      ansible.builtin.include_tasks: helm-history.yml
+
+    - name: Check that it hasn't
+      ansible.builtin.assert:
+        that: current_revision | int == release.revision | int
+        fail_msg: "{{ release.name }} has been deployed since this started"
+        quiet: true
+
+    # The operator deletes old ones after each backup
+    - name: Check that the backup hasn't expired
+      ansible.builtin.command:
+        argv:
+          - gcloud
+          - storage
+          - ls
+          - "{{ backup_folder }}/physicalbackup-{{ backup_time }}.xb*"
+      changed_when: false
+
+    - name: Keep its volume when the database is deleted
+      ansible.builtin.include_tasks: mariadb-keep-volume.yml
+  rescue:
+    - name: Start the app again
+      ansible.builtin.include_tasks: start-workloads.yml
+      vars:
+        wait_until_ready: false
+
+    - name: Say what went wrong
+      ansible.builtin.fail:
+        msg: >-
+          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see above') }}. The database hasn't
+          been changed, and the app has been started again{{ '. To go ahead without a last backup, add -e final_backup=false'
+          if ansible_failed_task.name == 'Check that the backup worked' else '' }}
+
+- name: Say how to carry on if this is stopped
+  ansible.builtin.debug:
+    msg: "Deleting the database. If this is stopped from here on, carry on with: {{ same_command }} -e backup={{ backup_time }}"
+
+- name: Delete the database
+  kubernetes.core.k8s:
+    state: absent
+    api_version: k8s.mariadb.com/v1alpha1
+    kind: MariaDB
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+    delete_options:
+      propagationPolicy: Foreground
+    wait: true
+    wait_timeout: 600

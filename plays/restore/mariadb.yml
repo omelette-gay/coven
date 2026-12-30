@@ -1,0 +1,145 @@
+# Restore a MariaDB database, through the Helm chart it was installed with. Each backup is a separate file, and restoring
+# one changes nothing in the bucket, so there's nothing to copy first
+- name: Look up the database
+  kubernetes.core.k8s_info:
+    api_version: k8s.mariadb.com/v1alpha1
+    kind: MariaDB
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: live_result
+
+- name: Find its Helm release
+  ansible.builtin.include_tasks: find-release.yml
+  vars:
+    database_kind: MariaDB
+
+- name: Work out its settings
+  ansible.builtin.set_fact:
+    live: "{{ live_result.resources | first | default({}) }}"
+    claim: "storage-{{ name }}-0"
+    replaced_annotation: coven.omelette.gay/replaced-by-restore
+    backup_settings: >-
+      {{ release.manifest | from_yaml_all | select | selectattr('kind', 'equalto', 'PhysicalBackup')
+      | selectattr('spec.mariaDbRef.name', 'equalto', name) | first | default({}) }}
+
+- name: Check that this can restore it
+  ansible.builtin.assert:
+    that:
+      - settings.spec.replicas == 1
+      - backup_settings.spec.storage.s3 is defined
+      - backup_settings.spec.schedule is defined
+      - release.chart is not match('mariadb-cluster-\d')
+    fail_msg: >-
+      This can only restore a database in an app's own chart, with one replica and a scheduled PhysicalBackup to a bucket
+    quiet: true
+
+- name: Check the app's chart
+  ansible.builtin.include_tasks: check-chart.yml
+
+- name: Find its restore test
+  ansible.builtin.include_tasks: find-restore-test.yml
+  vars:
+    name_setting: LIVE_MARIADB
+
+- name: Look up root's password
+  kubernetes.core.k8s_info:
+    kind: Secret
+    namespace: "{{ namespace }}"
+    name: "{{ settings.spec.rootPasswordSecretKeyRef.name }}"
+  register: root_secret
+  no_log: true
+
+# The backup has the live database's users in it, and the operator logs in with this
+- name: Check that it's there, and is the database's
+  ansible.builtin.assert:
+    that:
+      - root_secret.resources | length == 1
+      - live.status.rootPasswordHash is not defined or root_hash == live.status.rootPasswordHash
+    fail_msg: >-
+      The Secret {{ settings.spec.rootPasswordSecretKeyRef.name }} is missing, or isn't the database's root password. A
+      restored database would never be ready without it
+    quiet: true
+  vars:
+    root_hash: "{{ root_secret.resources[0].data[settings.spec.rootPasswordSecretKeyRef.key] | b64decode | hash('sha256') }}"
+  no_log: true
+
+- name: Work out where its backups are
+  ansible.builtin.set_fact:
+    backup_folder: "gs://{{ storage.bucket }}/{{ storage.prefix | regex_replace('/+$', '') }}"
+  vars:
+    storage: "{{ backup_settings.spec.storage.s3 }}"
+
+- name: Look up its backups
+  ansible.builtin.command:
+    argv: ["gcloud", "storage", "ls", "{{ backup_folder }}/"]
+  register: backup_files
+  changed_when: false
+
+# In the format their names have, e.g. 20260813040000
+- name: Work out when they were taken
+  ansible.builtin.set_fact:
+    backup_times: "{{ backup_files.stdout | regex_findall('/physicalbackup-(\\d{14})\\.xb') | sort }}"
+
+- name: Choose the one to restore
+  ansible.builtin.set_fact:
+    backup_time: "{{ backup | default(suitable | last | default('')) }}"
+  vars:
+    latest: "{{ target_time | regex_replace('\\D', '') | truncate(14, true, '', 0) or '99999999999999' }}"
+    suitable: "{{ backup_times | select('le', latest) }}"
+
+- name: Check that it exists
+  ansible.builtin.assert:
+    that: backup_time in backup_times
+    fail_msg: >-
+      There's no such backup in {{ backup_folder }}.
+      The ones there are from {{ backup_times | join(', ') or 'never' }}
+    quiet: true
+
+- name: Put together the chart's settings for restoring it
+  ansible.builtin.include_tasks: mariadb-values.yml
+
+# While there's still a database to go back to
+- name: Render the chart with them
+  kubernetes.core.helm_template:
+    release_name: "{{ release.name }}"
+    release_namespace: "{{ namespace }}"
+    chart_ref: "{{ chart | expanduser }}"
+    disable_hook: true
+    release_values: "{{ release.release_values | combine(recovery_values, recursive=true) }}"
+  register: rendered
+  changed_when: false
+
+- name: Check that they'd restore it
+  ansible.builtin.assert:
+    that:
+      - mariadb.spec.bootstrapFrom.backupRef.name == backup_settings.metadata.name
+      # As text, as it's read as a date otherwise
+      - rendered.stdout | regex_findall('targetRecoveryTime:\s*"?([^"\s]+)') == [backup_date]
+    fail_msg: "The chart's settings for restoring don't work as expected: {{ mariadb.spec | to_json }}"
+    quiet: true
+  vars:
+    mariadb: >-
+      {{ rendered.stdout | from_yaml_all | select | selectattr('kind', 'equalto', 'MariaDB')
+      | selectattr('metadata.name', 'equalto', name) | first }}
+
+- name: Check the backup, and delete the database
+  ansible.builtin.include_tasks: mariadb-replace.yml
+  when: backup is not defined
+
+- name: Restore the backup
+  block:
+    - name: Restore the database
+      ansible.builtin.include_tasks: mariadb-recover.yml
+  rescue:
+    - name: Say how to carry on
+      ansible.builtin.fail:
+        msg: >-
+          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see above') }}.
+          {{ 'The database has been restored, so do not delete it. ' if is_restored | default(false) else '' }}Fix the
+          problem, then carry on with: {{ same_command }} -e backup={{ backup_time }}
+
+# After everything else, as it may need its migrations first
+- name: Wait for the app
+  ansible.builtin.include_tasks: start-workloads.yml
+  vars:
+    wait_until_ready: true

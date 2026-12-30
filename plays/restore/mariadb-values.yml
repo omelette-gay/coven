@@ -1,0 +1,16 @@
+# The chart's settings for restoring the backup taken at backup_time. The operator restores the last one before
+# targetRecoveryTime, so giving its exact time means a newer one can't be restored instead
+- name: Write its time as a date
+  ansible.builtin.set_fact:
+    backup_date: "{{ backup_time | regex_replace('^(....)(..)(..)(..)(..)(..)$', '\\1-\\2-\\3T\\4:\\5:\\6Z') }}"
+
+- name: Put together the settings
+  ansible.builtin.set_fact:
+    recovery_values:
+      mariadb-cluster:
+        mariadb:
+          bootstrapFrom:
+            backupRef:
+              name: "{{ backup_settings.metadata.name }}"
+              kind: PhysicalBackup
+            targetRecoveryTime: "{{ backup_date }}"
