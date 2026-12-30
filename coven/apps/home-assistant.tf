@@ -30,6 +30,18 @@ module "home_assistant_sso" {
   k8s_secret_name     = "home-assistant-sso-secrets"
 }
 
+module "home_assistant_gcp_backup_credentials" {
+  source = "../../tfmodules/backup-credentials"
+
+  backup_bucket   = local.backup_bucket
+  service_name    = "home-assistant"
+  object_prefix   = "cnpg/home-assistant/"
+  credential_type = "sa-key"
+  k8s_namespace   = module.home_assistant_namespace.name
+  k8s_secret_name = "home-assistant-gcp-backup-creds"
+  test_restore    = true
+}
+
 # The app's chart makes and labels the volumes, so these have to match the chart's names
 module "home_assistant_config_restore_test" {
   source = "../../tfmodules/volume-restore-test"
