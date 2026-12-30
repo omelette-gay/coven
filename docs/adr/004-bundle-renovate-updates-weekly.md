@@ -85,3 +85,5 @@ because nothing important breaks, which wouldn't be true with the external-dns w
   is merged second will need rebasing, which Renovate does itself.
 - The list of apps and the exclusion lists in `renovate.json` need keeping up to date.
 - The 3-day wait relies on Renovate getting release dates from each source. If it doesn't, the update isn't held back.
+  OCI registries other than Docker Hub don't give them, so for agentgateway's and CoreDNS's charts `renovate.json` looks
+  up GitHub releases instead.

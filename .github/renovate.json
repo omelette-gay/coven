@@ -66,6 +66,23 @@
   ],
   "packageRules": [
     {
+      "description": "agentgateway's OCI registry doesn't give Renovate release dates, which the minimum release age needs, so look up its GitHub releases instead",
+      "matchDepNames": [
+        "agentgateway-standalone"
+      ],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "agentgateway/agentgateway"
+    },
+    {
+      "description": "The same for CoreDNS's chart, whose releases are tagged coredns-x.y.z",
+      "matchDepNames": [
+        "ghcr.io/coredns/charts/coredns"
+      ],
+      "overrideDatasource": "github-releases",
+      "overridePackageName": "coredns/helm",
+      "extractVersion": "^coredns-(?<version>.+)$"
+    },
+    {
       "matchManagers": [
         "pep621",
         "terraform"
@@ -73,16 +90,16 @@
       "rangeStrategy": "update-lockfile"
     },
     {
-      "description": "Platform: minor and patch updates to Helm charts at 1.0.0 or above, except charts whose minor releases are significant (see ADR 004)",
-      "matchDatasources": [
-        "helm"
+      "description": "Platform: minor and patch updates to Helm charts at 1.0.0 or above, except charts whose minor releases are significant (see ADR 004). Charts from OCI registries use the docker datasource and have the registry in their package name, so rules for charts match on helm_release and the dependency name. Docker versions can't be compared with a range like >=1.0.0, so 0.x is excluded with a regex",
+      "matchDepTypes": [
+        "helm_release"
       ],
       "matchUpdateTypes": [
         "minor",
         "patch"
       ],
-      "matchCurrentVersion": ">=1.0.0",
-      "matchPackageNames": [
+      "matchCurrentVersion": "!/^v?0\\./",
+      "matchDepNames": [
         "!cert-manager",
         "!external-dns",
         "!longhorn",
@@ -97,8 +114,8 @@
     },
     {
       "description": "Platform: patch updates to every Helm chart, including 0.x charts and the exclusions above",
-      "matchDatasources": [
-        "helm"
+      "matchDepTypes": [
+        "helm_release"
       ],
       "matchUpdateTypes": [
         "patch"
@@ -199,7 +216,7 @@
       "matchUpdateTypes": [
         "minor"
       ],
-      "matchCurrentVersion": ">=1.0.0",
+      "matchCurrentVersion": "!/^v?0\\./",
       "groupName": "Platform (non-major)",
       "schedule": [
         "before 6am on monday"
@@ -207,7 +224,7 @@
     },
     {
       "description": "this-is-fine's chart and image share a version, so a major update of both comes in one pull request",
-      "matchPackageNames": [
+      "matchDepNames": [
         "this-is-fine",
         "ghcr.io/omelette-gay/this-is-fine"
       ],
@@ -228,7 +245,7 @@
     },
     {
       "description": "CoreDNS's chart and image, which roles/omelette.coredns pins separately because the chart's default image lags CoreDNS's releases. Every cluster lookup goes through it, so updates come in their own pull request, as soon as they pass the minimum release age (see ADR 015)",
-      "matchPackageNames": [
+      "matchDepNames": [
         "ghcr.io/coredns/charts/coredns",
         "coredns/coredns"
       ],
@@ -250,7 +267,7 @@
     },
     {
       "description": "Apps: charts and images for the apps this repo deploys (not the self-deploying ones). Add each new app's charts and images here, following ADR 004. Patch and digest updates are always grouped. The Factorio image isn't listed, as it needs a pull request as soon as it's released",
-      "matchPackageNames": [
+      "matchDepNames": [
         "itzg/minecraft-server",
         "itzg/mc-backup",
         "busybox",
@@ -276,7 +293,7 @@
     },
     {
       "description": "Apps: minor updates are only grouped at 1.0.0 or above, as 0.x minor releases can break things",
-      "matchPackageNames": [
+      "matchDepNames": [
         "itzg/minecraft-server",
         "itzg/mc-backup",
         "busybox",
@@ -298,7 +315,7 @@
       "matchUpdateTypes": [
         "minor"
       ],
-      "matchCurrentVersion": ">=1.0.0"
+      "matchCurrentVersion": "!/^v?0\\./"
     },
     {
       "description": "Tooling: Python packages (lock file only) and Galaxy collections used by Ansible. xanmanning.k3s installs k3s on the nodes, so it gets its own pull request",
