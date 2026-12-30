@@ -70,6 +70,7 @@ module "bootstrap" {
   keycloak_postgresql_instances     = 1
   grafana_postgresql_instances      = 1
   postgresql_preferred_zone         = "testlab"
+  multus_node_labels                = { "topology.kubernetes.io/zone" = "testlab" }
 
   # Certificates come from Vault's CA, which Grafana and the blackbox exporter don't trust
   insecure_tls                          = true
