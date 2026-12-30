@@ -5,9 +5,6 @@ module "home_assistant_namespace" {
   allowed_hostnames = ["home.gs.omelette.gay"]
   allowed_networks  = [module.home_assistant_address.name, module.matter_server_address.name]
   ghcr_secret_name  = "ghcr-credentials"
-
-  # Until the app moves both of its pods to their own addresses (#396)
-  pod_security = "host-network"
 }
 
 # Home Assistant and the Matter server find devices with multicast and broadcast, so each has its own address on the

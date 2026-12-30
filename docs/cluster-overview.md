@@ -133,10 +133,8 @@ namespace, and [tfmodules/pod-security](../tfmodules/pod-security/) labels the n
   `volume-restore-test`).
 - **`privileged`** is for software that needs access to the host, with a comment by the label saying why:
   `kube-system` (ServiceLB), `longhorn-system`, `multus-system`, `monitoring` (node-exporter and Alloy), `trivy-system`
-  (node-collector) and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these.
-- **`host-network`** is for self-deploying apps that need host networking (`home-assistant`). Pod Security can't allow
-  host networking without allowing everything, so the namespace is `privileged` and a ValidatingAdmissionPolicy
-  enforces the rest of `baseline`. Apps never get plain `privileged`, because their repos can create pods.
+  (node-collector) and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these:
+  self-deploying apps never get `privileged`, because their repos can create pods.
 
 A new namespace gets `baseline` unless there's a reason it can't. To check what a level would reject before setting
 it, run `kubectl label --dry-run=server --overwrite ns <namespace> pod-security.kubernetes.io/enforce=baseline`, which
@@ -153,10 +151,10 @@ annotation can't serve any. See [HTTPS](./https.md#which-hostnames-a-namespace-c
 ### Extra networks
 
 Multus, on grimhilde only, can give a pod a second network interface, such as one on the home network. A namespace can
-only use the networks in its `omelette.gay/allowed-networks` annotation, which Terraform sets. Home Assistant and
-the Matter server each have one, which their app will use once it's off host networking (#396). To add one, see
-[home-network-address](../tfmodules/home-network-address/). [tfmodules/multus](../tfmodules/multus/) covers how they're
-controlled, and [ADR 018](./adr/018-give-pods-home-network-addresses-with-multus.md).
+only use the networks in its `omelette.gay/allowed-networks` annotation, which Terraform sets. Home Assistant and the
+Matter server each have one. To add one, see [home-network-address](../tfmodules/home-network-address/).
+[tfmodules/multus](../tfmodules/multus/) covers how they're controlled, and
+[ADR 018](./adr/018-give-pods-home-network-addresses-with-multus.md) why we do it this way.
 
 ### Resource requests
 
