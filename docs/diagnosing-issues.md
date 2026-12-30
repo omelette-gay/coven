@@ -9,7 +9,7 @@ approach](#a-general-approach).
 
 | Area | Alerts and problems |
 |---|---|
-| Nodes and the network | [`LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`](#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready), [`NodeNeedsRestarting`](#nodeneedsrestarting), [`NodeCordoned`](#nodecordoned), [`KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod](#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod), [The Kubernetes API is unreachable](#the-kubernetes-api-is-unreachable), [Leader-election controllers restarting on both nodes, `Slow SQL` in the k3s logs](#leader-election-controllers-restarting-on-both-nodes-slow-sql-in-the-k3s-logs), [`K3sAdminCertificateUsed`](#k3sadmincertificateused), [CoreDNS alerts](#coredns-alerts), [Connections refused by a network policy](#connections-refused-by-a-network-policy) |
+| Nodes and the network | [`LocationUnreachable`, `WireguardPeerDown`, `LonghornNodeDown`, grimhilde `NotReady`](#locationunreachable-wireguardpeerdown-longhornnodedown-grimhilde-notready), [`NodeNeedsRestarting`](#nodeneedsrestarting), [`NodeCordoned`](#nodecordoned), [`KubeContainerOOMKilled`, `ContainerMemoryAboveRequest`, or `KubePodNotReady` for a `Pending` pod](#kubecontaineroomkilled-containermemoryaboverequest-or-kubepodnotready-for-a-pending-pod), [The Kubernetes API is unreachable](#the-kubernetes-api-is-unreachable), [Leader-election controllers restarting on both nodes, `Slow SQL` in the k3s logs](#leader-election-controllers-restarting-on-both-nodes-slow-sql-in-the-k3s-logs), [`K3sAdminCertificateUsed`](#k3sadmincertificateused), [CoreDNS alerts](#coredns-alerts), [Connections refused by a network policy](#connections-refused-by-a-network-policy), [`PodMissingExtraNetwork`](#podmissingextranetwork) |
 | Vault, secrets and certificates | [`VaultIsSealed`](#vaultissealed), [`ExternalSecretSyncError`](#externalsecretsyncerror), [`CertManagerCertNotReady` / `CertManagerCertRenewalOverdue` / `TraefikTLSCertificatesExpiring`](#certmanagercertnotready--certmanagercertrenewaloverdue--traefiktlscertificatesexpiring) |
 | Websites and routing | [`HttpProbeFailed`](#httpprobefailed), [`TraefikDown`](#traefikdown), [Routing problems](#routing-problems), [`ExternalDnsErrors`](#externaldnserrors) |
 | Storage | [`LonghornVolumeStatusCritical`](#longhornvolumestatuscritical), [`LonghornVolumeExtraReplicas`](#longhornvolumeextrareplicas), [`LonghornVolumeNotAttached`](#longhornvolumenotattached), [`PersistentVolumeReleased`](#persistentvolumereleased), [`LonghornNodeStorageWarning` / `LonghornDiskStorageWarning`](#longhornnodestoragewarning--longhorndiskstoragewarning) |
@@ -441,6 +441,24 @@ packets that another policy goes on to allow.
 
 The fix is an allow in code. If it can't wait, see
 [removing a bad policy](./network-policies.md#removing-a-bad-policy).
+
+### `PodMissingExtraNetwork`
+
+A pod asked for an [extra network](./cluster-overview.md#extra-networks), such as an address on the home network, but
+started without it. It's running, and may look healthy, but can't find or reach anything on that network. Multus records
+what it gave each pod, so compare the two annotations:
+
+```shell
+kubectl -n <namespace> get pod <name> -o yaml | grep -A 20 k8s.v1.cni.cncf.io
+kubectl get pods -A -o wide | grep multus
+```
+
+- **No `network-status` at all**: Multus didn't set the pod up. Either it's on a node without Multus, so fix its
+  `nodeSelector`, or Multus's config was missing from the node when the pod started.
+- **`network-status` only lists `eth0`**: check the Multus pod's log on that node.
+
+Once the cause is fixed, the pod has to be deleted to get its network (ask a human first). If a pod is stuck in
+`ContainerCreating` instead, see [when Multus isn't running](../tfmodules/multus/README.md#when-multus-isnt-running).
 
 ## Vault, secrets and certificates
 

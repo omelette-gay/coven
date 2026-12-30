@@ -13,6 +13,10 @@ kube-state-metrics:
     - pods=[app.kubernetes.io/part-of]
     - persistentvolumeclaims=[recurring-job.longhorn.io/nightly-backup]
 
+  # The extra networks each pod asks for, and those Multus gave it, as kube_pod_annotations, for PodMissingExtraNetwork
+  metricAnnotationsAllowList:
+    - pods=[k8s.v1.cni.cncf.io/networks,k8s.v1.cni.cncf.io/network-status]
+
   rbac:
     extraRules:
       - apiGroups: [ "k8s.mariadb.com" ]

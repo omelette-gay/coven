@@ -23,15 +23,18 @@ locals {
     { "pod-security.kubernetes.io/enforce" = local.pod_security_level },
     var.pod_security == "host-network" ? { "omelette.gay/pod-security-exception" = "host-network" } : {},
   )
+
+  annotations = merge(
+    length(var.allowed_hostnames) == 0 ? {} : { "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames) },
+    length(var.allowed_networks) == 0 ? {} : { "omelette.gay/allowed-networks" = join(",", var.allowed_networks) },
+  )
 }
 
 resource "kubernetes_namespace_v1" "this" {
   metadata {
-    name   = var.name
-    labels = local.pod_security_labels
-    annotations = length(var.allowed_hostnames) == 0 ? null : {
-      "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames)
-    }
+    name        = var.name
+    labels      = local.pod_security_labels
+    annotations = length(local.annotations) == 0 ? null : local.annotations
   }
 }
 

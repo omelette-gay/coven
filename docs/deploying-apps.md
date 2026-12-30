@@ -24,6 +24,7 @@ smallest). The modules are in [tfmodules/](../tfmodules/):
 |---|---|
 | [app-namespace](../tfmodules/app-namespace/) | The namespace, and optionally the GHCR pull secret. One per namespace |
 | [github-deployment-role](../tfmodules/github-deployment-role/) | Letting a GitHub repo deploy to the namespace. One per repo, so several repos can share a namespace |
+| [home-network-address](../tfmodules/home-network-address/) | An address on the home network for one of the app's pods, if it has to find or reach devices at home. Needs `allowed_networks` on the namespace |
 | [vault-k8s-secret](../tfmodules/vault-k8s-secret/) | Syncing a Vault secret into the namespace as a Kubernetes Secret. One per secret |
 | [keycloak-client](../tfmodules/keycloak-client/) | A Keycloak client for the app to authenticate users with. Read [single sign-on](./sso.md) first |
 | [backup-credentials](../tfmodules/backup-credentials/) | Credentials for backing the app's database up to its own folder in the backup bucket, synced into the namespace (no separate `vault-k8s-secret` needed). See [backups and recovery](./backups-and-recovery.md#who-can-reach-which-backups) |
@@ -37,6 +38,7 @@ module "example_namespace" {
 
   name              = "example-app"
   allowed_hostnames = ["example.omelette.gay"]    # every hostname the app can serve: any others are refused
+  allowed_networks  = []                          # optional: extra networks its pods can use: any others are refused
   ghcr_secret_name  = "ghcr-credentials"          # optional: creates this Secret for imagePullSecrets
   pod_security      = "baseline"                  # optional: baseline (the default), restricted or host-network
 }

@@ -5,13 +5,15 @@ alongside the normal pod network, and a policy that decides which namespaces can
 bootstrap stack. [ADR 018](../../docs/adr/018-give-pods-home-network-addresses-with-multus.md) covers why.
 
 It uses RKE2's charts, as [k3s recommends](https://docs.k3s.io/networking/multus-ipams), set to k3s's directories. The
-image also installs the standard CNI plugins, such as `macvlan`, on the node. Only nodes with `required_node_labels` get it, and
-pods that use an extra network must be pinned to them: on any other node they start without it, with no error.
+image also installs the standard CNI plugins, such as `macvlan`, on the node. Only nodes with `required_node_labels` get
+it, and pods that use an extra network must be pinned to them: on any other node they start without it, with no error,
+and the `PodMissingExtraNetwork` alert fires.
 
 ## Who can use a network
 
-A network is a `NetworkAttachmentDefinition`. A pod joins one by naming it in its `k8s.v1.cni.cncf.io/networks`
-annotation. The `multus-networks` ValidatingAdmissionPolicy only allows that if:
+A network is a `NetworkAttachmentDefinition`, which [home-network-address](../home-network-address/) makes. A pod joins
+one by naming it in its `k8s.v1.cni.cncf.io/networks` annotation. The `multus-networks` ValidatingAdmissionPolicy only
+allows that if:
 
 - the network is in the pod's own namespace
 - it's in the `omelette.gay/allowed-networks` annotation on the `Namespace`, a list separated by commas

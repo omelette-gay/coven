@@ -1,0 +1,25 @@
+groups:
+  - name: multus
+    rules:
+      # Multus writes what it gave a pod into its network-status annotation, and calls the first extra interface net1. On
+      # a node without Multus there's no such annotation, and the pod starts anyway. A pod that can't start isn't
+      # Running, so it's left to KubePodNotReady
+      - alert: PodMissingExtraNetwork
+        expr: >-
+          max by (namespace, pod, node) (
+            (
+              kube_pod_annotations{annotation_k8s_v1_cni_cncf_io_networks!="",
+                annotation_k8s_v1_cni_cncf_io_network_status!~".*\"interface\": *\"net1\".*"}
+              and on (namespace, pod) kube_pod_status_phase{phase="Running"} == 1
+            )
+            * on (namespace, pod) group_left (node) max by (namespace, pod, node) (kube_pod_info)
+          )
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.pod }} is running without its extra network"
+          description: >-
+            {{ $labels.namespace }}/{{ $labels.pod }} on {{ $labels.node }} asked for an extra network, but Multus has no
+            record of giving it one, so it can't reach anything on that network.
+          runbook_url: https://github.com/omelette-gay/coven/blob/main/docs/diagnosing-issues.md#podmissingextranetwork

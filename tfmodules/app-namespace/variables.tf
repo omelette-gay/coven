@@ -17,6 +17,16 @@ variable "allowed_hostnames" {
   }
 }
 
+variable "allowed_networks" {
+  description = "Names of the extra networks the namespace's pods can use (see tfmodules/multus). This only permits them: make each with tfmodules/home-network-address"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for n in var.allowed_networks : can(regex("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$", n))])
+    error_message = "allowed_networks must be names of networks in this namespace, without the namespace."
+  }
+}
+
 variable "ghcr_secret_name" {
   description = "Name of a Secret to create in the namespace holding the GitHub Container Registry credentials, in the format imagePullSecrets expects. If null, the namespace can't pull private images"
   type        = string
