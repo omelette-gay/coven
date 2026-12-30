@@ -1,5 +1,5 @@
 # Restore a live database from its backups, replacing what's there. Run by a person: see "Restoring a PostgreSQL database"
-# in docs/backups-and-recovery.md.
+# and "Restoring a MariaDB database" in docs/backups-and-recovery.md.
 #
 #   uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres -e namespace=wedding \
 #     -e name=wedding-cluster -e workloads=deployment/wedding [-e chart=~/Code/wedding/charts/wedding] \
@@ -18,16 +18,16 @@
 
   vars:
     ansible_python_interpreter: "{{ ansible_playbook_python }}"
-    kinds: [postgres]
+    kinds: [postgres, mariadb]
     target_time: "{{ time | default('') }}"
     helm: ["helm", "--kube-context", "{{ kubectl_context }}", "--namespace", "{{ namespace }}"]
     # How many replicas a stopped workload had, so that it can still be started if this is run again
     replicas_annotation: coven.omelette.gay/replicas-before-restore
-    # To carry on after a failure, with -e copy=<name> added
+    # To carry on after a failure, with -e copy=<name> added, or -e backup=<when it was taken> for MariaDB
     same_command: >-
       uv run ansible-playbook -i {{ inventory_dir | relpath(playbook_dir | dirname) }} plays/restore.yml -e kind={{ kind }}
       -e namespace={{ namespace }} -e name={{ name }} -e workloads={{ workloads }}{{ ' -e chart=' ~ chart if chart is defined else '' }}{{
-      ' -e time=' ~ target_time if target_time else '' }}
+      ' -e time=' ~ target_time if target_time and kind != 'mariadb' else '' }}
 
   tasks:
     - name: Check the settings
@@ -37,10 +37,13 @@
           - kind is defined and kind in kinds
           - namespace is defined and name is defined
           - workloads is defined and workloads.split(',') | reject('match', '^(deployment|statefulset)/[a-z0-9.-]+$') | length == 0
+          # The backup says which time to restore to
+          - backup is not defined or (kind == 'mariadb' and backup is match('^\d{14}$') and not target_time)
           - target_time is match('^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z)?$')
         fail_msg: >-
           Set kind ({{ kinds | join(' or ') }}), namespace, name and workloads (everything that uses the data, separated by
-          commas, e.g. deployment/vikunja), and optionally time (in UTC, e.g. 2026-08-13T04:00:00Z)
+          commas, e.g. deployment/vikunja), and optionally time (in UTC, e.g. 2026-08-13T04:00:00Z). To carry on
+          with a MariaDB restore, set backup (e.g. 20260813040000) instead of time
         quiet: true
 
     - name: Look up the nodes

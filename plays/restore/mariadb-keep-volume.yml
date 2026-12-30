@@ -1,0 +1,17 @@
+# Keep the volume when its claim is deleted, if there is one
+- name: Look up the database's claim
+  kubernetes.core.k8s_info:
+    kind: PersistentVolumeClaim
+    namespace: "{{ namespace }}"
+    name: "{{ claim }}"
+  register: claims
+
+- name: Keep its volume when it's deleted
+  kubernetes.core.k8s:
+    state: patched
+    kind: PersistentVolume
+    name: "{{ item }}"
+    definition:
+      spec:
+        persistentVolumeReclaimPolicy: Retain
+  loop: "{{ claims.resources | map(attribute='spec.volumeName', default='') | select }}"

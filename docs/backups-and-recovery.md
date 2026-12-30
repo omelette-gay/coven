@@ -441,25 +441,52 @@ Then to enable backups, you can add this block to the Helm chart:
       compression: gzip
 ```
 
-**Never delete the `<release-name>-mariadb-cluster-root` Secret when restoring.** Root's password has to match the one
-in the backup, or the operator's probes can't log in and the restored database keeps restarting. Uninstalling the chart
-leaves the Secret there.
+### Restoring a MariaDB database
 
-To restore a backup, you can uninstall the existing Helm chart and then delete the pvc associated with it to ensure it
-is fully deleted (`kubectl -n <namespace> get pvc`, then `kubectl -n <namespace> delete pvc <pvc-name>`). Now you
-recreate it specifying the backup to restore in the Helm values:
+`plays/restore.yml` replaces a live database with one restored from its backups, like
+[the PostgreSQL one](#restoring-a-postgresql-database). It works for any MariaDB with one replica that's in an app's own
+chart and has a [restore test](#testing-mariadb-restores). Log in in the same way, then run it from the repo root:
 
-```yaml
-  mariadb:
-    bootstrapFrom:
-      backupRef:
-        name: <release-name>-mariadb-cluster-nightly # the MariaDB's name, then the backup's
-        kind: PhysicalBackup
-      targetRecoveryTime: <recovery in ISO 8601 format e.g,. 2026-08-13T04:00:00Z>
+```shell
+uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=mariadb \
+  -e namespace=<namespace> -e name=<release>-mariadb-cluster -e workloads=deployment/<app>[,statefulset/<other>] \
+  -e chart=<folder> [-e time=<UTC, e.g. 2026-08-13T04:00:00Z>]
 ```
 
-Once this is done, you can then revert the values change to remove the bootstrapFrom block and back to the previous
-values.
+`workloads` and `chart` are the same as for PostgreSQL. There are no binary logs to replay, so **`time` restores the last
+backup before then**, which can be up to a day earlier. The play says which one when it asks for confirmation. Then it:
+
+1. Stops the workloads, and takes a last backup. Without `time`, that's the one it restores, so nothing is lost
+2. Runs the restore test on the backup it's going to restore
+3. Deletes the database, keeping its volume, along with its finished backup Jobs, as they would stop its claim from going
+4. Runs `helm upgrade` with the chart's settings for restoring that backup, which creates the database again
+5. Once it's restored, runs `helm rollback` to put the original values back
+6. Takes another backup, and starts any workloads Helm hasn't already
+
+Don't deploy the app until it has finished. A deploy during the restore makes the operator start an empty database
+instead. The play notices, and says what to do.
+
+If the database is down, there's no last backup, so it restores the newest one there is, and everything since is lost. If
+it's up but the last backup fails, for example because the data is damaged, add `-e final_backup=false` to go ahead
+without one.
+
+If it fails before deleting the database, it starts the workloads again, and nothing has changed. If it's killed before
+then, they're still stopped, so run it again with the same settings. **If it stops after that, fix the problem and run the
+command it printed,** which has `-e backup=<when it was taken>` instead of `time`. It tests the backup again if it still
+has to create the database, then carries on from step 4.
+
+If the backup itself turns out to be no good, for example because root's password has changed since, delete the new
+`MariaDB` and carry on with another one's time in `backup`. The play lists them.
+
+To restore to a different time afterwards, run it again with the new time. Restoring doesn't change any of the backups,
+which are kept for 30 days.
+
+After restoring to an earlier time, run the app's deploy workflow, as the play doesn't run its database migrations. Check
+the app's data too. The play finishes by printing how to delete the old volume, once you're sure you don't need it.
+
+**Never delete the `<release>-mariadb-cluster-root` Secret,** even if you uninstall the chart. Root's password has to match
+the one in the backup, or the operator can't log in and the restored database is never ready. The play checks that it
+matches the live database's, but can't tell if it has changed since an older backup.
 
 ### Testing MariaDB restores
 

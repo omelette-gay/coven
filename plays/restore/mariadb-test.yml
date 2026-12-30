@@ -1,0 +1,13 @@
+# Run the restore test on the backup. The live database may already have gone, so this gives the test its settings
+- name: Run the restore test
+  ansible.builtin.include_tasks: run-restore-test.yml
+  vars:
+    restore_test_env:
+      - name: TARGET_TIME
+        value: "{{ backup_date }}"
+      - name: LIVE_SPEC
+        value: "{{ {'image': settings.spec.image, 'database': settings.spec.database, 'storage': {'size': settings.spec.storage.size}} | to_json }}"
+
+- name: Remember that it passed
+  ansible.builtin.set_fact:
+    is_tested: true

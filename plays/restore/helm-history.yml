@@ -1,4 +1,5 @@
-# Find which of the Helm release's revisions have the settings for restoring from the copy, in attempts
+# Find which of the Helm release's revisions have the settings for this restore (recovery_values), in attempts. Those with
+# any restore's settings are in restoring, as they're never the original ones
 - name: Look up Helm's history
   ansible.builtin.command:
     argv: "{{ helm + ['history', release.name, '--max', '10', '--output', 'json'] }}"
@@ -12,34 +13,52 @@
   register: revision_values
   changed_when: false
 
-- name: Find the ones that restore from the copy
+- name: Find the ones with this restore's settings, or any restore's
   ansible.builtin.set_fact:
-    attempts: "{{ (attempts if index > 0 else []) + ([item.item] if chart_values.recovery.clusterName | default('') == copy_name else []) }}"
+    attempts: "{{ (attempts if index > 0 else []) + ([item.item] if all_values | combine(recovery_values, recursive=true) == all_values else []) }}"
+    restoring: "{{ (restoring if index > 0 else []) + ([item.item] if item.stdout is search('-before-restore-|bootstrapFrom') else []) }}"
   loop: "{{ revision_values.results }}"
   loop_control:
     index_var: index
     label: "{{ item.item }}"
   vars:
     all_values: "{{ item.stdout | from_json or {} }}"
-    chart_values: "{{ all_values.cluster | default({}) if is_app_chart else all_values }}"
 
-- name: Find the current one, and the newest one that worked and isn't one of those
+- name: Find the current one, and the newest one that worked and wasn't for a restore
   ansible.builtin.set_fact:
     current_revision: "{{ history[-1].revision }}"
     # Putting the original values back was interrupted
     is_rollback_unfinished: "{{ history[-1].status != 'deployed' and history[-1].description is match('Rollback') }}"
+    # Rather than another restore having been tried since
+    is_newest_restore: "{{ attempts | length > 0 and restoring | max in attempts }}"
     original_revision: >-
-      {{ history | rejectattr('revision', 'in', attempts) | selectattr('status', 'in', ['deployed', 'superseded'])
-      | map(attribute='revision') | max }}
+      {{ ([0] + (history | rejectattr('revision', 'in', restoring) | selectattr('status', 'in', ['deployed', 'superseded'])
+      | map(attribute='revision') | list)) | max }}
   vars:
     history: "{{ helm_history.stdout | from_json | sort(attribute='revision') }}"
 
+- name: Work out whether this restore is what Helm did last
+  ansible.builtin.set_fact:
+    is_current: "{{ is_newest_restore and (current_revision | int in attempts or is_rollback_unfinished) }}"
+
+- name: Check that there are original values to go back to
+  ansible.builtin.assert:
+    that: original_revision | int > 0
+    fail_msg: >-
+      None of {{ release.name }}'s last {{ restoring | length }} revisions has its original values. Run its deploy workflow,
+      then run this again
+    quiet: true
+
+# Helm refuses to upgrade while something is pending, even if that was interrupted
 - name: Check that it isn't a deploy that's under way, or failed
   ansible.builtin.assert:
-    that: history[-1].status == 'deployed' or is_rollback_unfinished or current_revision | int in attempts
+    that: >-
+      status == 'deployed' or is_current
+      or (status is not match('pending') and (is_rollback_unfinished or current_revision | int in restoring))
     fail_msg: >-
-      {{ release.name }}'s last deploy is {{ history[-1].status }}. If it's still running, wait until it has finished. If it
-      failed, deploy it again. If it was interrupted, roll it back with helm rollback
+      {{ release.name }}'s last deploy is {{ status }}. If it's still running, wait until it has finished. If it failed,
+      deploy it again. If it was interrupted, {{ "carry on with the restore it was for, or " if restoring | length > 0
+      else "" }}roll it back with helm rollback
     quiet: true
   vars:
-    history: "{{ helm_history.stdout | from_json | sort(attribute='revision') }}"
+    status: "{{ (helm_history.stdout | from_json | sort(attribute='revision'))[-1].status }}"

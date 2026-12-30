@@ -84,9 +84,9 @@
       changed_when: true
       when: attempts | length > 0
 
-    # So that it doesn't start until there's a database. Rolling Helm back starts it
-    - name: Stop the app again, if Helm has started it
-      ansible.builtin.include_tasks: stop-workloads.yml
+# So that it doesn't start until there's a database. Upgrading or rolling Helm back starts it
+- name: Stop the app again, if Helm has started it
+  ansible.builtin.include_tasks: stop-workloads.yml
 
 # CNPG also calls it unrecoverable if copying the primary to a standby fails, but then tries again
 - name: Wait for the database to be restored
