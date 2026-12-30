@@ -40,7 +40,7 @@ module "example_namespace" {
   allowed_hostnames = ["example.omelette.gay"]    # every hostname the app can serve: any others are refused
   allowed_networks  = []                          # optional: extra networks its pods can use: any others are refused
   ghcr_secret_name  = "ghcr-credentials"          # optional: creates this Secret for imagePullSecrets
-  pod_security      = "baseline"                  # optional: baseline (the default), restricted or host-network
+  pod_security      = "baseline"                  # optional: baseline (the default) or restricted
 }
 
 module "example_deployment" {
@@ -81,10 +81,11 @@ In the app's deploy workflow, set these inputs of
 
 The values in Vault aren't in the repo: write them with the Vault UI or CLI before the app uses them.
 
-The namespace's [Pod Security](./cluster-overview.md#pod-security) level is `baseline` unless `pod_security` says
-otherwise, so pods that are privileged, use host networking or mount host paths are refused. If the app's pods need
-host networking, set `pod_security = "host-network"`, with a comment saying why. Nothing above that is available to
-self-deploying apps. The app can't change the level itself, because its deploy role can't edit its `Namespace`.
+The namespace's [Pod Security](./cluster-overview.md#pod-security) level is `baseline` unless `pod_security` sets it to
+`restricted`, so pods that are privileged, use host networking or mount host paths are refused. Nothing above
+`baseline` is available to self-deploying apps, and an app can't change the level itself, because its deploy role can't
+edit its `Namespace`. If its pods need to be on the home network, for example to find devices there, give them an
+[address on it](../tfmodules/home-network-address/) instead of host networking.
 
 The Keycloak client's Secret has the same keys for every app: `client_id`, `client_secret`, `authorization_endpoint`,
 `token_endpoint`, `userinfo_endpoint` and `jwks_endpoint` (see the [module](../tfmodules/keycloak-client/)). The client's

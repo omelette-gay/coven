@@ -13,17 +13,8 @@ terraform {
   }
 }
 
-# Apps can't edit their own Namespace, so these labels can only be changed here. An app never gets `privileged` as such:
-# `host-network` makes the namespace `privileged` for Pod Security Admission, and the label below binds a policy that
-# enforces the rest of `baseline` (see tfmodules/pod-security)
+# Apps can't edit their own Namespace, so its labels and annotations can only be changed here
 locals {
-  pod_security_level = var.pod_security == "host-network" ? "privileged" : var.pod_security
-
-  pod_security_labels = merge(
-    { "pod-security.kubernetes.io/enforce" = local.pod_security_level },
-    var.pod_security == "host-network" ? { "omelette.gay/pod-security-exception" = "host-network" } : {},
-  )
-
   annotations = merge(
     length(var.allowed_hostnames) == 0 ? {} : { "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames) },
     length(var.allowed_networks) == 0 ? {} : { "omelette.gay/allowed-networks" = join(",", var.allowed_networks) },
@@ -33,7 +24,7 @@ locals {
 resource "kubernetes_namespace_v1" "this" {
   metadata {
     name        = var.name
-    labels      = local.pod_security_labels
+    labels      = { "pod-security.kubernetes.io/enforce" = var.pod_security }
     annotations = length(local.annotations) == 0 ? null : local.annotations
   }
 }
