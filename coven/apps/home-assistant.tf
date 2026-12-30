@@ -66,6 +66,30 @@ module "home_assistant_gcp_backup_credentials" {
   test_restore    = true
 }
 
+# The app's chart makes its database, so this has to match the chart's settings
+module "home_assistant_restore_test" {
+  source = "../../tfmodules/postgres-restore-test"
+
+  name               = "home-assistant"
+  live_namespace     = module.home_assistant_namespace.name
+  live_cluster_name  = "gs-home-assistant-cluster"
+  postgresql_major   = "18"
+  backup_bucket      = local.backup_bucket
+  backup_path        = "/cnpg/home-assistant/"
+  backup_server_name = "gs-home-assistant-cluster"
+  credentials_secret = module.home_assistant_gcp_backup_credentials.restore_test_secret_name
+  schedule           = "0 2 * * 0"
+  storage_size       = "8Gi"
+  zone               = local.restore_test_zone
+  # The database was created on an image with these locales, which the catalog's images don't have
+  postgresql_parameters = {
+    lc_messages = "C.UTF-8"
+    lc_monetary = "C.UTF-8"
+    lc_numeric  = "C.UTF-8"
+    lc_time     = "C.UTF-8"
+  }
+}
+
 # The app's chart makes and labels the volumes, so these have to match the chart's names
 module "home_assistant_config_restore_test" {
   source = "../../tfmodules/volume-restore-test"

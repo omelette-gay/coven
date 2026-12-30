@@ -273,7 +273,8 @@ can add the following to the Helm chart used to deploy the cluster:
 This will create daily snapshots, as well as enabling continuous backup of the WALs to allow finer-grained
 point-in-time recovery.
 
-CNPG deletes a database's backups after 30 days, but only from the archive it's writing to. A lifecycle rule on the
+CNPG deletes a database's backups after 30 days (7 for Home Assistant's, set by `backups.retentionPolicy` in its own
+repo), but only from the archive it's writing to. A lifecycle rule on the
 bucket, in `coven/bootstrap/backups.tf`, deletes anything in `cnpg/` after 90 days, which cleans up archives nothing
 writes to any more: those from before a major upgrade or a restore, or from an app we've removed. If a database's backups
 stop, it would delete the last of them too, so don't leave `CNPGNoRecentBackups` firing.
@@ -377,8 +378,8 @@ both instances streaming. Backups aren't affected: they're taken from the cluste
 Every week, a CronJob in the `postgres-restore-test` namespace restores each database's newest backup into a scratch
 cluster on grimhilde, checks that it's as recent as the live database's archive, reads all of it, and deletes it.
 `PostgresRestoreTestOverdue` fires if that hasn't worked for 8 days. The `postgres-cluster` module sets a test up for
-every database it backs up. A self-deploying app's has to be added by hand, as wedding's is in `coven/apps/wedding.tf`.
-Home Assistant's database has no CNPG backups, so there's nothing to test.
+every database it backs up. A self-deploying app's has to be added by hand, as wedding's is in `coven/apps/wedding.tf`
+and Home Assistant's is in `coven/apps/home-assistant.tf`.
 
 To try a restore yourself, including to a point in time, see
 [running one by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). It doesn't touch the live
