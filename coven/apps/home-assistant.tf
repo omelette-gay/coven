@@ -3,10 +3,37 @@ module "home_assistant_namespace" {
 
   name              = "home-assistant"
   allowed_hostnames = ["home.gs.omelette.gay"]
+  allowed_networks  = [module.home_assistant_address.name, module.matter_server_address.name]
   ghcr_secret_name  = "ghcr-credentials"
 
-  # Home Assistant and the Matter server need host networking for mDNS and multicast discovery
+  # Until the app moves both of its pods to their own addresses (#396)
   pod_security = "host-network"
+}
+
+# Home Assistant and the Matter server find devices with multicast and broadcast, so each has its own address on the
+# home network. The app's chart attaches them to its pods by name
+locals {
+  home_network_interface = "enp4s0" # grimhilde's, where both run
+}
+
+module "home_assistant_address" {
+  source = "../../tfmodules/home-network-address"
+
+  name           = "home-assistant"
+  namespace      = module.home_assistant_namespace.name
+  node_interface = local.home_network_interface
+  ipv4_address   = "192.168.178.21"
+  mac_address    = "02:00:c0:a8:b2:c3"
+}
+
+module "matter_server_address" {
+  source = "../../tfmodules/home-network-address"
+
+  name           = "matter-server"
+  namespace      = module.home_assistant_namespace.name
+  node_interface = local.home_network_interface
+  ipv4_address   = "192.168.178.22"
+  mac_address    = "02:00:c0:a8:b2:c4"
 }
 
 module "home_assistant_deployment" {

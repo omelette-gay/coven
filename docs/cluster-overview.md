@@ -153,9 +153,10 @@ annotation can't serve any. See [HTTPS](./https.md#which-hostnames-a-namespace-c
 ### Extra networks
 
 Multus, on grimhilde only, can give a pod a second network interface, such as one on the home network. A namespace can
-only use the networks in its `omelette.gay/allowed-networks` annotation, which Terraform sets. Nothing uses it yet: it's
-for moving Home Assistant and the Matter server off host networking (#396). See
-[tfmodules/multus](../tfmodules/multus/) and [ADR 018](./adr/018-give-pods-home-network-addresses-with-multus.md).
+only use the networks in its `omelette.gay/allowed-networks` annotation, which Terraform sets. Home Assistant and
+the Matter server each have one, which their app will use once it's off host networking (#396). To add one, see
+[home-network-address](../tfmodules/home-network-address/). [tfmodules/multus](../tfmodules/multus/) covers how they're
+controlled, and [ADR 018](./adr/018-give-pods-home-network-addresses-with-multus.md).
 
 ### Resource requests
 

@@ -67,7 +67,7 @@ fire if Multus isn't running or pods can't start. Neither plugin reports a pod t
   carry on, but new ones wait for it. We chose that over letting pods start without the network they need.
 - **Removing Multus takes a manual step on the node**, or no new pod can start there. See
   [its README](../../tfmodules/multus/README.md#when-multus-isnt-running).
-- **A pod with an extra network has to be pinned to grimhilde.** Elsewhere it would start without the network, and nothing
-  would say so.
+- **A pod with an extra network has to be pinned to grimhilde.** Elsewhere it would start without the network, with only
+  an alert (`PodMissingExtraNetwork`) to say so.
 - **Addresses are recorded in two places**, here and in janus, and have to match.
 - **Apps can't make their own networks.** Adding one means a change to this repo.

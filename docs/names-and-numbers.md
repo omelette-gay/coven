@@ -62,6 +62,17 @@ janus and grimhilde have DNS records under the subdomain, in [coven/platform/dns
 - _emleymoor_: Wi-fi access point/switch in Chris's office (primary TV transmitter for Yorkshire)
 - _winterhill_: Wi-fi access point in main bedroom (primary TV transmitter for Manchester)
 
+#### Pods with their own address
+
+Some pods have an address on the home network, set in [coven/apps/](../coven/apps/) with
+[home-network-address](../tfmodules/home-network-address/). The addresses come from janus's DHCP range, so each is also
+reserved in janus for the pod's MAC address, or janus could give it to something else.
+
+| Pod | IPv4 | MAC address |
+|---|---|---|
+| Home Assistant | 192.168.178.21 | 02:00:c0:a8:b2:c3 |
+| Matter server | 192.168.178.22 | 02:00:c0:a8:b2:c4 |
+
 ### External data centres
 
 Devices which are hosted on external networks, rather than networks which we manage are classed as in an

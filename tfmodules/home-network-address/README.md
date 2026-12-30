@@ -1,0 +1,22 @@
+# Home network address
+
+Gives one pod its own address on the home network, as a second interface, `net1`, next to its normal one on the pod
+network. It needs [Multus](../multus/) on the node.
+[ADR 018](../../docs/adr/018-give-pods-home-network-addresses-with-multus.md) covers why.
+
+This makes a `NetworkAttachmentDefinition` with a fixed IP and MAC address, so only one pod can use it at a time. To
+use it:
+
+1. Pick an address and [add it to the list](../../docs/names-and-numbers.md#pods-with-their-own-address), and reserve it
+   in janus's DHCP server for the same MAC address.
+2. Add this module's `name` output to `allowed_networks` on the pod's [app-namespace](../app-namespace/).
+3. In the app, pin the pod to the node that has `node_interface`, and give it the annotation
+   `k8s.v1.cni.cncf.io/networks: <name>`. Its rollout has to stop the old pod before it starts the new one.
+
+Multicast, broadcast and the home network's own addresses go through `net1`, and everything else through the pod
+network. On IPv6, the pod uses whatever routes the home network advertises, including those to Thread networks.
+
+NetworkPolicies don't cover `net1`: anything at home can reach any port the pod listens on there. The pod can't reach
+its own node's home network address, or the other way round.
+
+A change to a network only takes effect when its pod restarts.
