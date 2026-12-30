@@ -266,6 +266,20 @@
       "groupName": "kube-prometheus-stack (major)"
     },
     {
+      "description": "Multus's chart and its CRDs' are released together with the same version, so their major updates come in one pull request. Minor and patch updates go in the weekly Platform bundle together",
+      "matchDatasources": [
+        "helm"
+      ],
+      "matchPackageNames": [
+        "rke2-multus",
+        "rke2-multus-crd"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "groupName": "Multus (major)"
+    },
+    {
       "description": "Apps: charts and images for the apps this repo deploys (not the self-deploying ones). Add each new app's charts and images here, following ADR 004. Patch and digest updates are always grouped. The Factorio image isn't listed, as it needs a pull request as soon as it's released",
       "matchDepNames": [
         "itzg/minecraft-server",

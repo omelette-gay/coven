@@ -132,8 +132,8 @@ namespace, and [tfmodules/pod-security](../tfmodules/pod-security/) labels the n
 - **`restricted`** is for the namespaces restore tests run in (`postgres-restore-test`, `mariadb-restore-test` and
   `volume-restore-test`).
 - **`privileged`** is for software that needs access to the host, with a comment by the label saying why:
-  `kube-system` (ServiceLB), `longhorn-system`, `monitoring` (node-exporter and Alloy), `trivy-system` (node-collector)
-  and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these.
+  `kube-system` (ServiceLB), `longhorn-system`, `multus-system`, `monitoring` (node-exporter and Alloy), `trivy-system`
+  (node-collector) and `grist` (`SYS_PTRACE` for its sandbox). Only Terraform and cluster-admins create pods in these.
 - **`host-network`** is for self-deploying apps that need host networking (`home-assistant`). Pod Security can't allow
   host networking without allowing everything, so the namespace is `privileged` and a ValidatingAdmissionPolicy
   enforces the rest of `baseline`. Apps never get plain `privileged`, because their repos can create pods.
@@ -149,6 +149,13 @@ A namespace can only serve the hostnames in its `omelette.gay/allowed-hostnames`
 it creates the namespace. The policies in [tfmodules/hostname-policies](../tfmodules/hostname-policies/) refuse routes
 and DNS names that aren't on the list, so a compromised app can't serve another's hostname. A namespace without the
 annotation can't serve any. See [HTTPS](./https.md#which-hostnames-a-namespace-can-serve).
+
+### Extra networks
+
+Multus, on grimhilde only, can give a pod a second network interface, such as one on the home network. A namespace can
+only use the networks in its `omelette.gay/allowed-networks` annotation, which Terraform sets. Nothing uses it yet: it's
+for moving Home Assistant and the Matter server off host networking (#396). See
+[tfmodules/multus](../tfmodules/multus/) and [ADR 018](./adr/018-give-pods-home-network-addresses-with-multus.md).
 
 ### Resource requests
 
@@ -218,8 +225,8 @@ the rule for each kind of workload).
 
 - **Most workloads have no placement rule**: the taint keeps them on strix, along with their volumes.
 - **What tolerates the taint:** what needs the home network (Home Assistant, the Matter server, Home Assistant's
-  database), the dead man's switch, the per-node agents (Alloy, Loki's canary, node-exporter, Longhorn's own
-  components, Trivy's node collector), the CNPG instances, and stateless operators and jobs that can run anywhere
+  database), the dead man's switch, the per-node agents (Alloy, Loki's canary, node-exporter, Multus, Longhorn's
+  own components, Trivy's node collector), the CNPG instances, and stateless operators and jobs that can run anywhere
   (cert-manager, external-dns, External Secrets, the CNPG and MariaDB operators, CoreDNS, Trivy's scans). Only
   stateless, internal workloads tolerate it without needing to be at home. In this repo, the taint is
   `location_taint` in each stack, and restore tests tolerate it if they're given a zone; the self-deploying apps set
