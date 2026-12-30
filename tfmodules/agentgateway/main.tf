@@ -90,7 +90,7 @@ resource "helm_release" "agentgateway" {
   namespace   = var.namespace
   repository  = "oci://cr.agentgateway.dev/charts"
   chart       = "agentgateway-standalone"
-  version     = "v1.8.1"
+  version     = "v1.9.0"
   atomic      = true
   wait        = true
   max_history = 10
