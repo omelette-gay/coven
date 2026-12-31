@@ -149,6 +149,13 @@ it creates the namespace. The policies in [tfmodules/hostname-policies](../tfmod
 and DNS names that aren't on the list, so a compromised app can't serve another's hostname. A namespace without the
 annotation can't serve any. See [HTTPS](./https.md#which-hostnames-a-namespace-can-serve).
 
+### Published ports
+
+A namespace can only publish the ports in its `omelette.gay/allowed-ports` annotation, such as `31497/UDP`, which
+Terraform sets where it creates the namespace. The policy in [tfmodules/port-policy](../tfmodules/port-policy/) refuses a
+`LoadBalancer` Service on any other port, and all `NodePort` Services and `externalIPs`. The port also has to be [open in
+the firewall](../roles/omelette.firewall/README.md#opening-a-port).
+
 ### Extra networks
 
 Multus, on grimhilde only, can give a pod a second network interface, such as one on the home network. A namespace can
@@ -268,11 +275,12 @@ Three things control traffic coming in:
 - **NetworkPolicies** decide which pods can reach each other. This repo denies traffic between namespaces by default, and
   whoever deploys an app allows what it needs. We're still rolling this out, so not every namespace has its default deny
   yet (#139). See [ADR 017](./adr/017-deny-traffic-between-namespaces-by-default.md).
-- **Admission policies** decide what an app can ask for: the [hostnames](#hostnames) it serves and the
-  [extra networks](#extra-networks) it joins. Terraform lists these on the app's namespace, which the app can't change.
+- **Admission policies** decide what an app can ask for: the [hostnames](#hostnames) it serves, the
+  [ports](#published-ports) it publishes and the [extra networks](#extra-networks) it joins. Terraform lists these on the app's namespace, which the app can't change.
 
-So a public website needs an allowed hostname, and a NetworkPolicy that lets Traefik in. A game server needs its port
-[opened in the firewall](../roles/omelette.firewall/README.md#opening-a-port), and a NetworkPolicy that lets players in.
+So a public website needs an allowed hostname, and a NetworkPolicy that lets Traefik in. A game server needs an
+allowed port, the same port [opened in the firewall](../roles/omelette.firewall/README.md#opening-a-port), and a
+NetworkPolicy that lets players in.
 
 **Not covered yet:** a pod's own address on the home network, which neither the firewall nor NetworkPolicies see (#416).
 
