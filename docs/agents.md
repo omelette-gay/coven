@@ -15,7 +15,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 | [docs/deploying-apps.md](./deploying-apps.md) | Adding or changing an app in `coven/apps/`, whether it deploys itself or is defined here |
 | [docs/resource-requests.md](./resource-requests.md) | Setting or changing CPU and memory requests, or checking a node has room |
 | [docs/secrets.md](./secrets.md) | How Vault, External Secrets and auth fit together, and rotating a secret |
-| [docs/vault.md](./vault.md) | Vault is sealed, or won't let anyone log in |
+| [docs/vault.md](./vault.md) | Vault is sealed, or won't let anyone log in, or to test unsealing its backup |
 | [docs/sso.md](./sso.md) | Adding or changing a Keycloak client, putting an app behind SSO, or giving someone a Keycloak account |
 | [docs/https.md](./https.md) | Exposing a service: Traefik, cert-manager, external-dns |
 | [docs/network-policies.md](./network-policies.md) | Adding or changing a NetworkPolicy, or removing one that broke something |
