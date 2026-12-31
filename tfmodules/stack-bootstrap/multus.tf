@@ -4,4 +4,5 @@ module "multus" {
   source = "../multus"
 
   required_node_labels = var.multus_node_labels
+  network_policy_mode  = var.multus_network_policy_mode
 }

@@ -41,6 +41,15 @@
     mode: '0644'
   register: firewall_unit
 
+# Multus's network policies filter pods' extra networks inside each pod, which can't write to the node's log by default.
+# Only needed while they're in log mode
+- name: Let rules inside pods write to the node's log
+  ansible.posix.sysctl:
+    name: net.netfilter.nf_log_all_netns
+    value: "1"
+    sysctl_file: /etc/sysctl.d/90-omelette-firewall.conf
+  when: firewall_log_pod_networks
+
 - name: Write the rules
   ansible.builtin.template:
     src: rules.nft.j2

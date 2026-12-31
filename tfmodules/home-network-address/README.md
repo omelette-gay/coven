@@ -17,7 +17,11 @@ use it:
 Multicast, broadcast and the home network's own addresses go through `net1`, and everything else through the pod
 network. On IPv6, the pod uses whatever routes the home network advertises, including those to Thread networks.
 
-NetworkPolicies don't cover `net1`: anything at home can reach any port the pod listens on there. The pod can't reach
-its own node's home network address, or the other way round.
+NetworkPolicies don't cover `net1`, so this also makes a `MultiNetworkPolicy`, which [Multus's controller](../multus/#network-policies)
+enforces. The home network can only connect to what's in `allowed_inbound`, which is empty by default. Replies and
+ping are always allowed, and outbound traffic isn't limited. A pod that searches for devices with multicast or broadcast
+needs UDP 32768 to 60999 too: answers come from each device's own address, so they don't count as replies.
+
+The pod can't reach its own node's home network address, or the other way round.
 
 A change to a network only takes effect when its pod restarts.

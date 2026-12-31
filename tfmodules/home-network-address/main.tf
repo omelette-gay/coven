@@ -49,3 +49,27 @@ resource "kubernetes_manifest" "network" {
     }
   }
 }
+
+# Refuses everything from the home network to this address except allowed_inbound. Ordinary NetworkPolicies don't cover it
+resource "kubernetes_manifest" "network_policy" {
+  manifest = {
+    apiVersion = "k8s.cni.cncf.io/v1beta1"
+    kind       = "MultiNetworkPolicy"
+    metadata = {
+      name        = var.name
+      namespace   = var.namespace
+      annotations = { "k8s.v1.cni.cncf.io/policy-for" = kubernetes_manifest.network.manifest.metadata.name }
+    }
+    spec = {
+      podSelector = {}
+      policyTypes = ["Ingress"]
+      ingress = [for rule in var.allowed_inbound : merge(
+        { ports = [merge(
+          { protocol = rule.protocol },
+          rule.port != null ? { port = rule.port } : { port = rule.start_port, endPort = rule.end_port },
+        )] },
+        rule.source == null ? {} : { from = [{ ipBlock = { cidr = rule.source } }] },
+      )]
+    }
+  }
+}

@@ -21,6 +21,13 @@ module "home_assistant_address" {
   node_interface = local.home_network_interface
   ipv4_address   = "192.168.178.21"
   mac_address    = "02:00:c0:a8:b2:c3"
+  allowed_inbound = [
+    { protocol = "UDP", port = 5353 }, # mDNS
+    { protocol = "UDP", port = 1900 }, # SSDP
+    # Devices answer searches from their own address, so the answers don't count as replies. They go to whichever port the
+    # search came from, which Linux picks from this range
+    { protocol = "UDP", start_port = 32768, end_port = 60999 },
+  ]
 }
 
 module "matter_server_address" {
@@ -31,6 +38,10 @@ module "matter_server_address" {
   node_interface = local.home_network_interface
   ipv4_address   = "192.168.178.22"
   mac_address    = "02:00:c0:a8:b2:c4"
+  allowed_inbound = [
+    { protocol = "UDP", port = 5353 },                          # mDNS
+    { protocol = "UDP", start_port = 32768, end_port = 60999 }, # answers to searches, as above
+  ]
 }
 
 module "home_assistant_deployment" {

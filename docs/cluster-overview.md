@@ -282,7 +282,8 @@ So a public website needs an allowed hostname, and a NetworkPolicy that lets Tra
 allowed port, the same port [opened in the firewall](../roles/omelette.firewall/README.md#opening-a-port), and a
 NetworkPolicy that lets players in.
 
-**Not covered yet:** a pod's own address on the home network, which neither the firewall nor NetworkPolicies see (#416).
+**A pod's own address on the home network** has [its own policy](../tfmodules/home-network-address/), as neither the
+firewall nor NetworkPolicies see it. It's only logging what it would refuse for now (#416).
 
 ## Platform services
 
