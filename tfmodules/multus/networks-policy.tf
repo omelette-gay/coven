@@ -54,6 +54,11 @@ resource "kubernetes_manifest" "networks_policy" {
           expression = "variables.networksUnchanged || variables.networks == '' || variables.networks.split(',').all(n, n.trim() in variables.allowedNetworks)"
           message    = "${local.networks_annotation} can only list, by name, networks this namespace is allowed to use: to allow one, add it to the namespace's omelette.gay/allowed-networks annotation in the coven repo."
         },
+        {
+          # Pod Security's baseline level stops a container from adding it back
+          expression = "variables.networksUnchanged || variables.networks == '' || (object.spec.containers + object.spec.?initContainers.orValue([])).all(c, c.?securityContext.?capabilities.?drop.orValue([]).exists(d, d in ['ALL', 'NET_RAW']))"
+          message    = "Every container and init container in a pod with an extra network must drop the NET_RAW capability, so that it can't pretend to be another device on that network."
+        },
       ]
     }
   }
