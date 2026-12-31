@@ -21,6 +21,17 @@ k3s_server:
   disable:
     - local-storage
 
+# Open to anyone, along with SSH. Load balancers are only made on the controllers, so their ports are too
+firewall_public_tcp_ports:
+  - 80 # Traefik
+  - 443 # Traefik
+  - 6443 # the Kubernetes API
+  - 21585 # Minecraft (girlsclub)
+firewall_public_udp_ports:
+  - 8800 # Luna Multiplayer (girlsclub)
+  - 31495 # Factorio (chegsworld)
+  - 31497 # Factorio (girlsclub)
+
 # One CoreDNS replica per location: xdc and gs
 coredns_replicas: 2
 

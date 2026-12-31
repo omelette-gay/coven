@@ -19,6 +19,9 @@ ssh_users:
   github:
     - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFswXN7ws1BL3UmZFIlT77c3S9OV6OYR867hGwd+rNGJ coven-ci
 
+# only log what the firewall would refuse, until we've checked nothing is missing
+firewall_mode: log
+
 wireguard_server_public_key: "{% if not bootstrap|default(false) %}{{ lookup('hashivault', 'wireguard/janus', 'public_key', mount_point=vault_kv_mountpoint, version=2, url=vault_url, verify=kubeconfig_require_secure|default(true)) }}{% endif %}"
 wireguard_server_preshared_key: "{% if not bootstrap|default(false) %}{{ lookup('hashivault', 'wireguard/janus', 'preshared_key', mount_point=vault_kv_mountpoint, version=2, url=vault_url, verify=kubeconfig_require_secure|default(true)) }}{% endif %}"
 wireguard_ipv4_network: 192.168.178.0/24

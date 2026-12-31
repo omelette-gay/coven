@@ -4,6 +4,10 @@ ansible_ssh_host: 192.168.178.36
 k3s_agent:
   node-name: "{{ hostname }}"
 
+  # Its address on the home network, which strix reaches it on
+  node-ip: 192.168.178.36
+  flannel-iface: enp4s0
+
   # Rotate pods' logs at 100Mi rather than the kubelet's 10Mi. Alloy loses the logs of files rotated while it can't
   # reach Loki, so this keeps rotation from happening during an outage (see tfmodules/logging/README.md)
   kubelet-arg:

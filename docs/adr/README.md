@@ -79,3 +79,4 @@ What we gain, what we give up, and what we'll need to watch for.
 | [016](./016-run-the-testlab-from-rockys-cloud-image-in-hyper-v.md) | Run the testlab from Rocky's cloud image in Hyper-V, without Vagrant | Accepted |
 | [017](./017-deny-traffic-between-namespaces-by-default.md) | Deny traffic between namespaces by default, with NetworkPolicies each namespace owns | Accepted |
 | [018](./018-give-pods-home-network-addresses-with-multus.md) | Give pods that need the home network their own address on it, with Multus | Accepted |
+| [019](./019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md) | Filter traffic to the nodes with our own nftables table, refusing inbound by default | Accepted |
