@@ -29,8 +29,8 @@ firewall_public_tcp_ports:
   - 21585 # Minecraft (girlsclub)
 firewall_public_udp_ports:
   - 8800 # Luna Multiplayer (girlsclub)
-  - 31495 # Factorio (chegsworld)
-  - 31497 # Factorio (girlsclub)
+  - 21586 # Factorio (girlsclub)
+  - 21587 # Factorio (chegsworld)
 
 # One CoreDNS replica per location: xdc and gs
 coredns_replicas: 2

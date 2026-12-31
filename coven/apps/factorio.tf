@@ -2,7 +2,7 @@ module "girlsclub_factorio" {
   source = "../../tfmodules/factorio"
 
   server_id = "girlsclub"
-  port      = 31497
+  port      = 21586
   dns = {
     hostname = "omelette.gay"
     zone     = data.hcloud_zone.omelette_gay
@@ -23,7 +23,7 @@ module "chegsworld_factorio" {
   source = "../../tfmodules/factorio"
 
   server_id = "chegsworld"
-  port      = 31495
+  port      = 21587
   dns = {
     hostname = "chegsworld.omelette.gay"
     zone     = data.hcloud_zone.omelette_gay
