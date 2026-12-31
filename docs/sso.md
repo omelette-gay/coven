@@ -55,7 +55,6 @@ That can be acceptable, but it should be a deliberate choice.
 | Vault | `tfmodules/stack-platform/vault.tf` | Vault's OIDC role only accepts tokens with its admin role (`bound_claims`) and audience (`bound_audiences`) | Login refused (1) |
 | Grafana | `tfmodules/stack-platform/monitoring.tf` (via `tfmodules/keycloak-client`); gate in `tfmodules/kube-prometheus-stack/values/grafana.yaml.tftpl` | `role_attribute_path` only gives a role to admins, and `role_attribute_strict` refuses anyone else | Login refused (1) |
 | Home Assistant | `coven/apps/home-assistant.tf`; gate in the `omelette-gay/home-assistant` chart | `auth_oidc` `roles.user` is `resident` and `roles.admin` is `admin`, so users need one of them | Login refused (1) |
-| Wedding | `coven/apps/wedding.tf`; gate in `omelette-gay/wedding` | Django admin requires `is_staff`, which SSO-created users don't have. RSVPs use invite codes, not login | An account that can't see anything (2) |
 | GlitchTip | `tfmodules/glitchtip` (via `tfmodules/keycloak-client`) | Everything is inside organizations. New users belong to none, and only superusers can create them (`ENABLE_ORGANIZATION_CREATION` defaults to false) | An account that can't see anything until invited to an organization (2) |
 | Vikunja | `tfmodules/vikunja` (via `tfmodules/keycloak-client`) | Nothing: Vikunja's OpenID login can't require a role or group claim | Their own empty account, which can create projects but sees nobody else's unless they're shared with it (3). Accepted |
 | Grist | `tfmodules/grist` (via `tfmodules/keycloak-client`) | Nothing: Grist's OIDC login can't require a role or group claim | A personal site, and they can create team sites, but they see nobody else's documents unless they're shared with them (3). Accepted |
@@ -215,6 +214,3 @@ feature: build it in the testlab first, manage it with Terraform, and record the
   None exist today: grant roles to groups instead.
 - **Grants made in the UI last until the apps stack is next applied**, which is on merge to `main`.
 - **GlitchTip's `ENABLE_ORGANIZATION_CREATION` isn't set explicitly.** Set it to `false` in `tfmodules/glitchtip`.
-- **Wedding links logins to existing accounts by email** without checking `email_verified` (`omelette_wedding/auth.py`
-  in the wedding repo). Keycloak doesn't allow two users to share an email, which limits this, but it should match on
-  `sub` or check `email_verified`.

@@ -2,9 +2,8 @@
 
 A CloudNativePG database for one app, installed with the
 [`cluster` chart](https://github.com/cloudnative-pg/charts/tree/main/charts/cluster) in the app's namespace. Every
-Terraform-managed app with a Postgres database uses it (Keycloak, Grafana, GlitchTip, Grist, Outline and Vikunja). The
-self-deploying apps (wedding, Home Assistant) install the chart from their own repos, so changes here need making there
-too.
+Terraform-managed app with a Postgres database uses it (Keycloak, Grafana, GlitchTip, Grist, Outline and Vikunja). Home
+Assistant, which deploys itself, installs the chart from its own repo, so changes here need making there too.
 
 It sets what every database here has in common:
 

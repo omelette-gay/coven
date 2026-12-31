@@ -17,8 +17,8 @@ private repos that Chris has access to), and create a Keycloak client with its c
 ## Adding an app
 
 Each app has a file in [coven/apps/](../coven/apps/) that composes the modules it needs. Copy a similar app's file, such as
-[wedding.tf](../coven/apps/wedding.tf) (which uses most of them) or [moretobooks.tf](../coven/apps/moretobooks.tf) (the
-smallest). The modules are in [tfmodules/](../tfmodules/):
+[home-assistant.tf](../coven/apps/home-assistant.tf) (which uses most of them) or
+[moretobooks.tf](../coven/apps/moretobooks.tf) (the smallest). The modules are in [tfmodules/](../tfmodules/):
 
 | Module | Use it for |
 |---|---|

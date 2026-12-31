@@ -3,8 +3,8 @@
 Checks every week that a PostgreSQL database's backup can be restored. The
 [postgres-cluster](../postgres-cluster/README.md) module sets it up for every database with backups. A self-deploying
 app's database is installed from its own repo, so it needs its own call to this module here, like the one in
-[wedding.tf](../../coven/apps/wedding.tf). When that repo upgrades Postgres to a new major, change the call's
-`postgresql_major` and `backup_server_name` too.
+[home-assistant.tf](../../coven/apps/home-assistant.tf). When that repo upgrades Postgres to a new major,
+change the call's `postgresql_major` and `backup_server_name` too.
 
 The test is a CronJob in the `postgres-restore-test` namespace, which:
 
