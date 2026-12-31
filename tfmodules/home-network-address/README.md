@@ -11,7 +11,8 @@ use it:
    in janus's DHCP server for the same MAC address.
 2. Add this module's `name` output to `allowed_networks` on the pod's [app-namespace](../app-namespace/).
 3. In the app, pin the pod to the node that has `node_interface`, and give it the annotation
-   `k8s.v1.cni.cncf.io/networks: <name>`. Its rollout has to stop the old pod before it starts the new one.
+   `k8s.v1.cni.cncf.io/networks: <name>`. Its rollout has to stop the old pod before it starts the new one. Every
+   container, including init containers, has to drop the `NET_RAW` capability, or the pod is refused.
 
 Multicast, broadcast and the home network's own addresses go through `net1`, and everything else through the pod
 network. On IPv6, the pod uses whatever routes the home network advertises, including those to Thread networks.

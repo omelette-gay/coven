@@ -18,6 +18,8 @@ allows that if:
 - the network is in the pod's own namespace
 - it's in the `omelette.gay/allowed-networks` annotation on the `Namespace`, a list separated by commas
 - the pod only gives its name, and doesn't ask for its own IP or MAC address
+- all of the pod's containers, including init containers, drop the `NET_RAW` capability (or `ALL`), so that it can't
+  pretend to be another device on the network
 
 Terraform makes both the networks and the `Namespace`s. Apps can't change either, as their deploy role doesn't cover
 them. The `v1.multus-cni.io/default-network` annotation, which replaces the pod network, is refused everywhere.
