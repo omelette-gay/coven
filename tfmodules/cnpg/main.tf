@@ -58,8 +58,8 @@ resource "helm_release" "cnpg" {
 }
 
 locals {
-  # Every PostgreSQL cluster refers to the catalog by this name: the postgres-cluster module, and the self-deploying
-  # apps' charts (wedding, home-assistant). Changing it means changing all of them
+  # Every PostgreSQL cluster refers to the catalog by this name: the postgres-cluster module, and Home Assistant's
+  # own chart. Changing it means changing both
   image_catalog_name = "postgresql"
 
   # The upstream catalog of minimal Debian trixie images, at a pinned commit. Renovate updates the commit (weekly, with

@@ -1,9 +1,9 @@
 # Restore a live database from its backups, replacing what's there. Run by a person: see "Restoring a PostgreSQL database",
 # "Restoring a MariaDB database" and "Restoring a volume" in docs/backups-and-recovery.md.
 #
-#   uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres -e namespace=wedding \
-#     -e name=wedding-cluster -e workloads=deployment/wedding [-e chart=~/Code/wedding/charts/wedding] \
-#     [-e time=2026-08-13T04:00:00Z]
+#   uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres -e namespace=home-assistant \
+#     -e name=gs-home-assistant-cluster -e workloads=deployment/gs-home-assistant \
+#     [-e chart=~/Code/home-assistant/charts/home-assistant] [-e time=2026-08-13T04:00:00Z]
 - name: Restore from a backup
   # Only for its variables, as everything here goes through the Kubernetes API
   hosts: k3s_controllers

@@ -412,8 +412,8 @@ uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres \
 - `workloads` is everything that connects to the database. If you miss one, the play stops before changing the database,
   and says what's still connected.
 - `chart` is only for the self-deploying apps, whose database is part of their own chart. It's the chart's folder in a
-  checkout of the app's repo (e.g. `~/Code/wedding/charts/wedding`), which has to be at the commit that's deployed. The
-  play says how to get it there if it isn't.
+  checkout of the app's repo (e.g. `~/Code/home-assistant/charts/home-assistant`), which has to be at the commit that's
+  deployed. The play says how to get it there if it isn't.
 
 It asks for confirmation, then:
 
@@ -495,8 +495,8 @@ both instances streaming. Backups aren't affected: they're taken from the cluste
 Every week, a CronJob in the `postgres-restore-test` namespace restores each database's newest backup into a scratch
 cluster on grimhilde, checks that it's as recent as the live database's archive, reads all of it, and deletes it.
 `PostgresRestoreTestOverdue` fires if that hasn't worked for 8 days. The `postgres-cluster` module sets a test up for
-every database it backs up. A self-deploying app's has to be added by hand, as wedding's is in `coven/apps/wedding.tf`
-and Home Assistant's is in `coven/apps/home-assistant.tf`.
+every database it backs up. A self-deploying app's has to be added by hand, as Home Assistant's is in
+`coven/apps/home-assistant.tf`.
 
 To try a restore yourself, including to a point in time, see
 [running one by hand](../tfmodules/postgres-restore-test/README.md#running-one-by-hand). It doesn't touch the live
