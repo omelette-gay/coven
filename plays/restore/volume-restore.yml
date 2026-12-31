@@ -1,0 +1,186 @@
+# Restore a backup to a new Longhorn volume, and make a PV for it. Nothing here touches the live volume
+- name: Choose a backup, and start restoring it
+  when: new_longhorn_volume.metadata is not defined
+  block:
+    - name: Look up the backups
+      kubernetes.core.k8s_info:
+        api_version: longhorn.io/v1beta2
+        kind: Backup
+        namespace: longhorn-system
+      register: all_backups
+
+    # From any volume the claim has had, as a restore changes its volume. Most backups say which claim they're of, but ones
+    # made by hand may not
+    - name: Find this claim's
+      ansible.builtin.set_fact:
+        claim_backups: >-
+          {%- set found = [] -%}
+          {%- for item in all_backups.resources if item.status.state | default('') == 'Completed' -%}
+          {%- set of = (item.status.labels | default({}, true)).KubernetesStatus | default('{}') | from_json -%}
+          {%- if (of.namespace | default('') == namespace and of.pvcName | default('') == name)
+              or item.status.volumeName in claim_volumes -%}
+          {%- set _ = found.append(item) -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ found | sort(attribute='status.snapshotCreatedAt') }}
+      vars:
+        claim_volumes: >-
+          {{ pvs.resources | selectattr('spec.claimRef', 'defined') | selectattr('spec.csi', 'defined')
+          | selectattr('spec.claimRef.namespace', 'equalto', namespace) | selectattr('spec.claimRef.name', 'equalto', name)
+          | map(attribute='spec.csi.volumeHandle') | list }}
+
+    - name: Choose the one to restore
+      ansible.builtin.set_fact:
+        chosen: "{{ suitable | last | default({}) }}"
+      vars:
+        latest: "{{ target_time | regex_replace('\\.\\d+Z$', 'Z') or '9999' }}"
+        suitable: "{{ claim_backups | selectattr('status.snapshotCreatedAt', 'le', latest) }}"
+
+    - name: Check that there is one
+      ansible.builtin.assert:
+        that: chosen.metadata is defined
+        fail_msg: >-
+          There's no such backup. The ones there are were taken at
+          {{ claim_backups | map(attribute='status.snapshotCreatedAt') | join(', ') or 'no time' }}
+        quiet: true
+
+    # Older PVs have no node affinity, so use the node the volume is on
+    - name: Work out which zone it goes in
+      ansible.builtin.set_fact:
+        new_zone: "{{ zone | default(pv_zone or node_zones[old_longhorn_volume.status.currentNodeID | default('')] | default('')) }}"
+        zones: "{{ node_zones.values() | unique | list }}"
+      vars:
+        pv_zone: >-
+          {{ old_pv.spec.nodeAffinity.required.nodeSelectorTerms | default([]) | map(attribute='matchExpressions') | flatten
+          | selectattr('key', 'equalto', 'topology.kubernetes.io/zone') | map(attribute='values') | flatten | first | default('') }}
+        node_zones: >-
+          {%- set found = {} -%}
+          {%- for node in nodes.resources if not node.spec.unschedulable | default(false) and node.status.conditions
+              | selectattr('type', 'equalto', 'Ready') | map(attribute='status') | first == 'True' -%}
+          {%- set _ = found.update({node.metadata.name: node.metadata.labels['topology.kubernetes.io/zone'] | default('')}) -%}
+          {%- endfor -%}
+          {{ found }}
+
+    - name: Check the zone
+      ansible.builtin.assert:
+        that: new_zone != '' and new_zone in zones
+        fail_msg: >-
+          {{ 'No node in ' ~ new_zone ~ " is ready, or it's cordoned" if new_zone else "Can't tell which zone the app runs in" }}.
+          The zones with a node that's ready are {{ zones | join(' and ') }}. Set zone to choose one
+        quiet: true
+
+    - name: Confirm the restore
+      ansible.builtin.include_tasks: volume-confirm.yml
+      vars:
+        restores_to: >-
+          the backup from {{ chosen.status.snapshotCreatedAt }} ({{ chosen.status.size | int | human_readable }}), losing
+          everything since
+
+    - name: Restore it to a new volume
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: longhorn.io/v1beta2
+          kind: Volume
+          metadata:
+            name: "{{ new_volume }}"
+            namespace: longhorn-system
+            annotations: "{{ {restored_for_annotation: namespace ~ '/' ~ name} }}"
+          spec:
+            fromBackup: "{{ chosen.status.url }}"
+            numberOfReplicas: 1
+            frontend: blockdev
+            accessMode: rwo
+            dataLocality: best-effort
+            staleReplicaTimeout: 30
+            revisionCounterDisabled: true
+            # The claim's labels set these once it's in use
+            restoreVolumeRecurringJob: disabled
+            topologyRequirement:
+              - zone: "{{ new_zone }}"
+                region: ""
+
+    - name: Say how to carry on if this is stopped
+      ansible.builtin.debug:
+        msg: >-
+          Restoring to {{ new_volume }}. The app isn't affected yet. If this is stopped from here on, carry on with:
+          {{ same_command }} -e volume={{ new_volume }}
+
+- name: Wait for Longhorn to restore it
+  kubernetes.core.k8s_info:
+    api_version: longhorn.io/v1beta2
+    kind: Volume
+    namespace: longhorn-system
+    name: "{{ new_volume }}"
+  register: restoring
+  until: >-
+    restoring.resources | default([]) | length == 1 and (restoring.resources[0].status.robustness | default('') == 'faulted'
+    or (restoring.resources[0].status.restoreInitiated | default(false) and not restoring.resources[0].status.restoreRequired
+    and restoring.resources[0].status.state == 'detached'))
+  retries: 720
+  delay: 5
+
+# It could have been restored and used since, in which case it may still be possible to save it
+- name: Check that it isn't a volume that has broken since it was restored
+  ansible.builtin.assert:
+    that: not is_faulted or restoring.resources[0].status.restoreRequired | default(false)
+    fail_msg: "{{ new_volume }} was restored, but is faulted now. Look at it in Longhorn, or restore the backup again"
+    quiet: true
+  vars:
+    is_faulted: "{{ restoring.resources[0].status.robustness | default('') == 'faulted' }}"
+
+- name: Deal with a failed restore
+  when: restoring.resources[0].status.robustness | default('') == 'faulted'
+  block:
+    - name: Look up what went wrong
+      kubernetes.core.k8s_info:
+        kind: Event
+        namespace: longhorn-system
+        field_selectors: [reason=FailedRestore]
+      register: restore_events
+
+    - name: Delete the failed volume
+      kubernetes.core.k8s:
+        state: absent
+        api_version: longhorn.io/v1beta2
+        kind: Volume
+        namespace: longhorn-system
+        name: "{{ new_volume }}"
+
+    - name: Say what went wrong
+      ansible.builtin.fail:
+        msg: >-
+          Longhorn couldn't restore the backup, so nothing has been changed. Try an earlier one, by setting time.
+          {{ restore_events.resources | selectattr('involvedObject.name', 'match', new_volume) | map(attribute='message') | unique | join(' ') }}
+
+# Made last, so that a volume with a PV is always ready to use. The claim is saved on it, as swapping deletes it
+- name: Make a PV for it
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: PersistentVolume
+      metadata:
+        name: "{{ new_volume }}"
+        annotations: "{{ {'pv.kubernetes.io/provisioned-by': 'driver.longhorn.io', saved_claim_annotation: claim_to_save | to_json} }}"
+      spec:
+        capacity:
+          storage: "{{ restoring.resources[0].spec.size | int // 1024 }}Ki"
+        accessModes: [ReadWriteOnce]
+        storageClassName: longhorn
+        persistentVolumeReclaimPolicy: Retain
+        claimRef:
+          namespace: "{{ namespace }}"
+          name: "{{ name }}"
+          uid: "{{ not_reserved }}"
+        csi:
+          driver: driver.longhorn.io
+          fsType: ext4
+          volumeHandle: "{{ new_volume }}"
+        nodeAffinity:
+          required:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: topology.kubernetes.io/zone
+                    operator: In
+                    values: ["{{ restoring.resources[0].spec.topologyRequirement[0].zone }}"]

@@ -1,0 +1,58 @@
+# Wait until nothing is using the claim or its volume, and delete finished pods that used it, as they'd stop the claim from
+# being deleted
+- name: Wait for the pods using it to go
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ namespace }}"
+  register: pods
+  until: >-
+    pods.resources is defined and pods.resources | rejectattr('status.phase', 'in', ['Succeeded', 'Failed'])
+    | map(attribute='spec.volumes', default=[]) | flatten | map(attribute='persistentVolumeClaim.claimName', default='')
+    | select('equalto', name) | length == 0
+  retries: 30
+  delay: 5
+  failed_when: false
+
+- name: Work out which pods are left
+  ansible.builtin.set_fact:
+    pods_left: >-
+      {%- set found = [] -%}
+      {%- for pod in pods.resources if name in pod.spec.volumes | default([]) | map(attribute='persistentVolumeClaim.claimName', default='') -%}
+      {%- set _ = found.append({'name': pod.metadata.name, 'finished': pod.status.phase in ['Succeeded', 'Failed']}) -%}
+      {%- endfor -%}
+      {{ found }}
+
+- name: Check that nothing is using it
+  ansible.builtin.assert:
+    that: pods_left | rejectattr('finished') | length == 0
+    fail_msg: >-
+      Still using the volume: {{ pods_left | rejectattr('finished') | map(attribute='name') | join(', ') }}. Everything that
+      uses it has to be in workloads. If a pod is stuck on a node that has died, delete it with --force
+    quiet: true
+
+- name: Delete finished pods that used it
+  kubernetes.core.k8s:
+    state: absent
+    kind: Pod
+    namespace: "{{ namespace }}"
+    name: "{{ item.name }}"
+    wait: true
+  register: deleted_pod
+  # One of the app's own can finish as it shuts down, and go before this gets to it
+  failed_when: deleted_pod is failed and deleted_pod.reason | default('') != 'Not Found'
+  loop: "{{ pods_left | selectattr('finished') }}"
+  loop_control:
+    label: "{{ item.name }}"
+
+# A backup that's under way keeps it attached
+- name: Wait for its volume to detach
+  kubernetes.core.k8s_info:
+    api_version: longhorn.io/v1beta2
+    kind: Volume
+    namespace: longhorn-system
+    name: "{{ old_longhorn_volume.metadata.name }}"
+  register: old_state
+  until: old_state.resources is defined and old_state.resources | rejectattr('status.state', 'equalto', 'detached') | length == 0
+  retries: 60
+  delay: 5
+  when: old_longhorn_volume.metadata is defined

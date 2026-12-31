@@ -1,0 +1,70 @@
+# Back up the new volume now. It's labelled like the recurring job's, so that the job deletes it when it's old
+- name: Work out which job backs it up
+  ansible.builtin.set_fact:
+    backup_job: >-
+      {{ claim_to_save.metadata.labels | default({}) | dict2items | selectattr('value', 'equalto', 'enabled') | map(attribute='key')
+      | select('match', '^recurring-job\.longhorn\.io/(?!source$)') | map('regex_replace', '^.*/', '') | first | default('') }}
+    after_restore_name: "after-restore-{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}"
+
+- name: Back it up
+  when: backup_job != ''
+  block:
+    - name: Take a snapshot
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: longhorn.io/v1beta2
+          kind: Snapshot
+          metadata:
+            name: "{{ after_restore_name }}"
+            namespace: longhorn-system
+          spec:
+            volume: "{{ new_volume }}"
+            createSnapshot: true
+            labels:
+              RecurringJob: "{{ backup_job }}"
+
+    - name: Wait for the snapshot
+      kubernetes.core.k8s_info:
+        api_version: longhorn.io/v1beta2
+        kind: Snapshot
+        namespace: longhorn-system
+        name: "{{ after_restore_name }}"
+      register: snapshot
+      until: snapshot.resources | default([]) | map(attribute='status.readyToUse', default=false) | select | length == 1
+      retries: 60
+      delay: 5
+
+    - name: Back it up to the bucket
+      kubernetes.core.k8s:
+        state: present
+        definition:
+          apiVersion: longhorn.io/v1beta2
+          kind: Backup
+          metadata:
+            name: "{{ after_restore_name }}"
+            namespace: longhorn-system
+            labels:
+              backup-volume: "{{ new_volume }}"
+          spec:
+            snapshotName: "{{ after_restore_name }}"
+            labels:
+              RecurringJob: "{{ backup_job }}"
+              KubernetesStatus: "{{ {'pvName': new_volume, 'pvStatus': 'Bound', 'namespace': namespace, 'pvcName': name} | to_json }}"
+
+    - name: Wait for the backup
+      kubernetes.core.k8s_info:
+        api_version: longhorn.io/v1beta2
+        kind: Backup
+        namespace: longhorn-system
+        name: "{{ after_restore_name }}"
+      register: new_backup
+      until: new_backup.resources | default([]) | map(attribute='status.state', default='') | select('in', ['Completed', 'Error']) | length == 1
+      retries: 720
+      delay: 5
+
+    - name: Check that the backup worked
+      ansible.builtin.assert:
+        that: new_backup.resources[0].status.state == 'Completed'
+        fail_msg: "The backup failed: {{ new_backup.resources[0].status.error | default('see the longhorn-system events') }}"
+        quiet: true

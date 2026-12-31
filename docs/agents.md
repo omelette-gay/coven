@@ -31,7 +31,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 ## Repo layout
 
 - `plays/` - Ansible playbooks. `configure-hosts.yml` configures hosts; `rolling-reboot.yml` reboots nodes safely;
-  `restore.yml` restores a database from its backups.
+  `restore.yml` restores a database or volume from its backups.
 - `roles/omelette.*` - our Ansible roles. External roles (e.g. `xanmanning.k3s`) come from `requirements.yml`.
 - `coven/` - production: the Ansible inventory (`coven/inventory/`) and three Terraform stacks, applied in order:
   `coven/bootstrap/`, `coven/platform/` and `coven/apps/` (see

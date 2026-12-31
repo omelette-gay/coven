@@ -1,0 +1,19 @@
+# Takes restores_to
+- name: Confirm the restore
+  ansible.builtin.pause:
+    prompt: |
+      This REPLACES a live volume on {{ cluster_domain }}:
+
+        Claim:       {{ namespace }}/{{ name }}
+        Restores to: {{ restores_to }}
+        Stops:       {{ workloads }}
+
+      The old volume is kept. Don't deploy the app until this has finished. Type {{ namespace }}/{{ name }} to go ahead
+  register: confirmation
+  when: confirm is not defined
+
+- name: Check the answer
+  ansible.builtin.assert:
+    that: (confirm | default(confirmation.user_input | default(''))) == namespace ~ '/' ~ name
+    fail_msg: Not confirmed, so nothing has been changed
+    quiet: true

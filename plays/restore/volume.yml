@@ -1,0 +1,200 @@
+# Restore a Longhorn volume. The backup is restored to a new volume while the app is still running, which is then swapped
+# in for the old one. With volume set, this only does the swap, to carry on after a failure or go back to an old volume
+- name: Look up the claim
+  kubernetes.core.k8s_info:
+    kind: PersistentVolumeClaim
+    namespace: "{{ namespace }}"
+    name: "{{ name }}"
+  register: claims
+
+- name: Look up the volumes
+  kubernetes.core.k8s_info:
+    kind: PersistentVolume
+  register: pvs
+
+- name: Look up Longhorn's volumes
+  kubernetes.core.k8s_info:
+    api_version: longhorn.io/v1beta2
+    kind: Volume
+    namespace: longhorn-system
+  register: longhorn_volumes
+
+- name: Work out what's there now
+  ansible.builtin.set_fact:
+    claim: "{{ claims.resources | first | default({}) }}"
+    new_volume: "{{ volume | default(generated_name) }}"
+    old_pv: "{{ pvs.resources | selectattr('metadata.name', 'equalto', current) | first | default({}) }}"
+    saved_claim_annotation: coven.omelette.gay/restored-claim
+    restored_for_annotation: coven.omelette.gay/restored-for
+    # As the UID of the claim a PV belongs to, this keeps the PV from being given to any claim, until the swap clears it
+    not_reserved: not-reserved-until-swapped
+  vars:
+    current: "{{ claims.resources | map(attribute='spec.volumeName', default='') | first | default('') }}"
+    # Longhorn renames a volume whose name is over 40 characters
+    generated_name: "restored-{{ name[:15] | regex_replace('[^a-z0-9]+$', '') }}-{{ now(utc=true, fmt='%Y%m%d%H%M%S') }}"
+
+- name: Work out what's in the way
+  ansible.builtin.set_fact:
+    is_swapped: >-
+      {{ claim.spec.volumeName | default('') == new_volume and claim.status.phase | default('') == 'Bound'
+      and claim.metadata.deletionTimestamp is not defined }}
+    new_pv: "{{ pvs.resources | selectattr('metadata.name', 'equalto', new_volume) | first | default({}) }}"
+    new_longhorn_volume: "{{ longhorn_volumes.resources | selectattr('metadata.name', 'equalto', new_volume) | first | default({}) }}"
+    old_longhorn_volume: >-
+      {{ longhorn_volumes.resources | selectattr('metadata.name', 'equalto', old_pv.spec.csi.volumeHandle | default(''))
+      | first | default({}) }}
+
+- name: Check that there's a claim
+  ansible.builtin.assert:
+    that: claim.metadata is defined
+    fail_msg: >-
+      There's no claim {{ namespace }}/{{ name }}. To carry on with a restore, use the command it printed, with volume set.
+      Otherwise, deploy the app first, which makes an empty volume, then restore over it
+    quiet: true
+  when: volume is not defined
+
+- name: Check that the volume to use belongs to this claim
+  ansible.builtin.assert:
+    that:
+      - new_longhorn_volume.metadata is defined
+      - belongs_to == namespace ~ '/' ~ name
+      - claim.metadata is defined or saved_claim_annotation in new_pv.metadata.annotations | default({})
+    fail_msg: >-
+      {{ new_volume }} isn't a Longhorn volume that {{ namespace }}/{{ name }} has used or been restored to, or the claim has
+      gone and this volume has no copy of it
+    quiet: true
+  vars:
+    belongs_to: >-
+      {{ new_pv.spec.claimRef.namespace ~ '/' ~ new_pv.spec.claimRef.name if new_pv.spec.claimRef is defined
+      else new_longhorn_volume.metadata.annotations[restored_for_annotation] | default('') }}
+  when: volume is defined
+
+- name: Check that this can restore it
+  ansible.builtin.assert:
+    that:
+      - claim.spec.accessModes == ['ReadWriteOnce']
+      - claim.spec.volumeMode | default('Filesystem') == 'Filesystem'
+      - claim.spec.storageClassName == 'longhorn'
+      - claim.spec.resources.requests.storage is match('^\d+[KMGT]i$')
+    fail_msg: This can only restore a ReadWriteOnce filesystem that uses the longhorn StorageClass
+    quiet: true
+  when: claim.metadata is defined
+
+- name: Work out what the new claim needs to be
+  ansible.builtin.set_fact:
+    claim_to_save: "{{ from_live if claim.metadata is defined else new_pv.metadata.annotations[saved_claim_annotation] | from_json }}"
+  vars:
+    own_annotations: '^((pv|volume)(\.beta)?\.kubernetes\.io/|kubectl\.kubernetes\.io/)'
+    # Not its dataSource, which would only matter if this made a volume
+    from_live:
+      metadata:
+        name: "{{ name }}"
+        namespace: "{{ namespace }}"
+        labels: "{{ claim.metadata.labels | default({}) }}"
+        annotations: >-
+          {{ claim.metadata.annotations | default({}) | dict2items | rejectattr('key', 'match', own_annotations) | items2dict }}
+      spec:
+        accessModes: "{{ claim.spec.accessModes }}"
+        storageClassName: "{{ claim.spec.storageClassName }}"
+        resources: "{{ claim.spec.resources }}"
+
+# Before restoring anything, as it can take a while
+- name: Check the workloads
+  ansible.builtin.include_tasks: check-workloads.yml
+
+- name: Look up the pods
+  kubernetes.core.k8s_info:
+    kind: Pod
+    namespace: "{{ namespace }}"
+  register: all_pods
+
+- name: Check that all the pods using the volume are the workloads'
+  ansible.builtin.assert:
+    that: other_users | trim == 'x'
+    fail_msg: "Also using the volume: {{ (other_users | trim)[2:] }}. Everything that uses it has to be in workloads"
+    quiet: true
+  vars:
+    # A Deployment's pods belong to a ReplicaSet with a hash on the end of its name
+    other_users: >-
+      x{% for pod in all_pods.resources if pod.status.phase not in ['Succeeded', 'Failed']
+      and name in pod.spec.volumes | default([]) | map(attribute='persistentVolumeClaim.claimName', default='') -%}
+      {%- set owner = pod.metadata.ownerReferences | default([{'kind': '', 'name': ''}]) | first -%}
+      {%- set workload = 'deployment/' ~ owner.name | regex_replace('-[a-z0-9]+$', '') if owner.kind == 'ReplicaSet'
+      else owner.kind | lower ~ '/' ~ owner.name -%}
+      {%- if workload not in workloads.split(',') %} {{ pod.metadata.name }}{% endif -%}
+      {%- endfor %}
+
+- name: Confirm switching to that volume
+  ansible.builtin.include_tasks: volume-confirm.yml
+  vars:
+    restores_to: "{{ new_volume }}, instead of {{ claim.spec.volumeName | default('none') }}"
+  when:
+    - volume is defined
+    - claim.metadata is defined
+    - not is_swapped
+
+- name: Restore the backup to a new volume
+  ansible.builtin.include_tasks: volume-restore.yml
+  when: new_pv.metadata is not defined
+
+- name: Swap it in
+  ansible.builtin.include_tasks: volume-swap.yml
+  when: not is_swapped
+
+- name: Start the app, and tidy up
+  block:
+    - name: Wait for the app
+      ansible.builtin.include_tasks: start-workloads.yml
+      vars:
+        wait_until_ready: true
+
+    # Like any other volume's. The old one's stays as Retain
+    - name: Delete the volume with its claim from now on
+      kubernetes.core.k8s:
+        state: patched
+        kind: PersistentVolume
+        name: "{{ new_volume }}"
+        definition:
+          metadata:
+            annotations: "{{ {saved_claim_annotation: none} }}"
+          spec:
+            persistentVolumeReclaimPolicy: Delete
+
+    # Again, as a run that did nothing else skipped it
+    - name: Make sure no other volume can be given to the claim
+      ansible.builtin.include_tasks: volume-unreserve.yml
+
+    - name: Take a backup
+      ansible.builtin.include_tasks: volume-backup.yml
+  rescue:
+    - name: Say how to carry on
+      ansible.builtin.fail:
+        msg: >-
+          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see above') }}. The restored volume
+          is in use. Fix the problem, then finish off with: {{ same_command }} -e volume={{ new_volume }}. To go back to an
+          old volume instead, use its name
+
+- name: Look up the volumes that have been replaced
+  kubernetes.core.k8s_info:
+    kind: PersistentVolume
+  register: final_pvs
+
+- name: Say what's left to do
+  ansible.builtin.debug:
+    msg: "{{ [outcome] + (old_volume_steps if old_names else []) }}"
+  vars:
+    outcome: >-
+      {{ name ~ ' was already using ' ~ new_volume ~ ', so this run has not restored or swapped anything. The app is running.'
+      if is_swapped else name ~ ' now uses ' ~ new_volume ~ ', and the app is running. Check its data.' }}
+    old_names: >-
+      {{ final_pvs.resources | selectattr('status.phase', 'equalto', 'Released') | selectattr('spec.claimRef', 'defined')
+      | selectattr('spec.claimRef.namespace', 'equalto', namespace) | selectattr('spec.claimRef.name', 'equalto', name)
+      | selectattr('spec.csi.driver', 'defined') | selectattr('spec.csi.driver', 'equalto', 'driver.longhorn.io')
+      | map(attribute='metadata.name') | list }}
+    old_volume_steps:
+      - "Other volumes this claim has used, or that were restored for it: {{ old_names | join(', ') }}"
+      - "To switch to one: {{ same_command }} -e volume=<name>"
+      - "Once you're sure you don't need one, delete it, then its backups, which no longer expire:"
+      - "kubectl --context {{ kubectl_context }} delete pv <name>"
+      - "kubectl --context {{ kubectl_context }} delete volumes.longhorn.io -n longhorn-system <name>"
+      - "kubectl --context {{ kubectl_context }} delete backupvolumes.longhorn.io -n longhorn-system -l backup-volume=<name>"

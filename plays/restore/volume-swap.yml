@@ -1,0 +1,134 @@
+# Stop the app, and replace its claim with the same one for the new volume. A deploy while there's no claim does no harm, as
+# the new volume's PV is reserved for whichever claim has its name
+- name: Stop the app, and get ready to swap
+  block:
+    - name: Make the new volume big enough
+      ansible.builtin.include_tasks: volume-expand.yml
+
+    # Before stopping the app, as a StatefulSet can be set to delete its claims when it's scaled down
+    - name: Keep the old volume when its claim is deleted
+      kubernetes.core.k8s:
+        state: patched
+        kind: PersistentVolume
+        name: "{{ old_pv.metadata.name }}"
+        definition:
+          spec:
+            persistentVolumeReclaimPolicy: Retain
+      when: old_pv.metadata is defined
+
+    - name: Stop the app
+      ansible.builtin.include_tasks: stop-workloads.yml
+
+    - name: Check that nothing is using the volume
+      ansible.builtin.include_tasks: volume-check-unused.yml
+
+    - name: Look up the claim again
+      kubernetes.core.k8s_info:
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        name: "{{ name }}"
+      register: claims_now
+
+    - name: Look up the old volume again
+      kubernetes.core.k8s_info:
+        kind: PersistentVolume
+        name: "{{ old_pv.metadata.name }}"
+      register: old_pv_now
+      when: old_pv.metadata is defined
+
+    # Something else could have replaced it while the backup was restoring. It can also have gone, if scaling the app down
+    # deleted it
+    - name: Check that it's the same one, and its volume will be kept
+      ansible.builtin.assert:
+        that:
+          - claims_now.resources | rejectattr('metadata.uid', 'equalto', claim.metadata.uid | default('')) | length == 0
+          - claims_now.resources | map(attribute='spec.volumeName', default='')
+            | reject('equalto', claim.spec.volumeName | default('')) | length == 0
+          - >-
+            old_pv_now.resources | default([]) | rejectattr('spec.persistentVolumeReclaimPolicy', 'equalto', 'Retain')
+            | length == 0
+        fail_msg: "{{ namespace }}/{{ name }} has changed since this started"
+        quiet: true
+
+    - name: Make sure no other volume can be given to the claim
+      ansible.builtin.include_tasks: volume-unreserve.yml
+
+    - name: Save the claim on the new PV, and reserve that for it
+      kubernetes.core.k8s:
+        state: patched
+        kind: PersistentVolume
+        name: "{{ new_volume }}"
+        definition:
+          metadata:
+            annotations: "{{ {saved_claim_annotation: claim_to_save | to_json} }}"
+          spec:
+            claimRef:
+              namespace: "{{ namespace }}"
+              name: "{{ name }}"
+              uid: null
+              resourceVersion: null
+  rescue:
+    - name: Remember what went wrong
+      ansible.builtin.set_fact:
+        swap_failure: "\"{{ ansible_failed_task.name }}\" failed: {{ ansible_failed_result.msg | default('see above') }}"
+
+    - name: Check that the app still has its claim
+      kubernetes.core.k8s_info:
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        name: "{{ name }}"
+      register: claims_left
+
+    # Without its claim, a StatefulSet would make an empty volume
+    - name: Start the app again
+      ansible.builtin.include_tasks: start-workloads.yml
+      vars:
+        wait_until_ready: false
+      when: claims_left.resources | length > 0
+
+    - name: Say what went wrong
+      ansible.builtin.fail:
+        msg: >-
+          {{ swap_failure }}. The volume hasn't been swapped, and the app
+          {{ 'has been started again' if claims_left.resources else 'is stopped, as its claim has gone' }}. Fix the problem, then
+          carry on with: {{ same_command }} -e volume={{ new_volume }}
+
+- name: Swap the volumes
+  block:
+    - name: Delete the claim
+      kubernetes.core.k8s:
+        state: absent
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        name: "{{ name }}"
+        delete_options:
+          preconditions:
+            uid: "{{ claim.metadata.uid }}"
+        wait: true
+        wait_timeout: 120
+      when: claim.metadata is defined
+
+    - name: Make it again, for the new volume
+      kubernetes.core.k8s:
+        state: present
+        definition: >-
+          {{ {'apiVersion': 'v1', 'kind': 'PersistentVolumeClaim'}
+          | combine(claim_to_save, {'spec': {'volumeName': new_volume}}, recursive=true) }}
+
+    - name: Wait for it to have the volume
+      kubernetes.core.k8s_info:
+        kind: PersistentVolumeClaim
+        namespace: "{{ namespace }}"
+        name: "{{ name }}"
+      register: swapped
+      until: >-
+        swapped.resources | default([]) | length == 1 and swapped.resources[0].status.phase == 'Bound'
+        and swapped.resources[0].spec.volumeName == new_volume
+      retries: 24
+      delay: 5
+  rescue:
+    - name: Say how to carry on
+      ansible.builtin.fail:
+        msg: >-
+          "{{ ansible_failed_task.name }}" failed: {{ ansible_failed_result.msg | default('see above') }}. The app is stopped,
+          and the old volume has been kept. Fix the problem, then carry on with: {{ same_command }} -e volume={{ new_volume }}
