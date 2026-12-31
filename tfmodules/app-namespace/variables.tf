@@ -17,6 +17,16 @@ variable "allowed_hostnames" {
   }
 }
 
+variable "allowed_ports" {
+  description = "Ports the namespace's LoadBalancer Services can use on the node, e.g. [\"25565/TCP\"]. Websites don't need any, as they go through Traefik. This only permits them: the firewall's list is in the inventory"
+  type        = list(string)
+  default     = []
+  validation {
+    condition     = alltrue([for p in var.allowed_ports : can(regex("^[1-9][0-9]{0,4}/(TCP|UDP)$", p))])
+    error_message = "allowed_ports must be a port and a protocol, e.g. 25565/TCP."
+  }
+}
+
 variable "allowed_networks" {
   description = "Names of the extra networks the namespace's pods can use (see tfmodules/multus). This only permits them: make each with tfmodules/home-network-address"
   type        = list(string)

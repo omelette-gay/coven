@@ -12,3 +12,5 @@ spec:
       - http01:
           ingress:
             class: traefik
+            # Traefik doesn't need the NodePort that cert-manager's Services have by default
+            serviceType: ClusterIP

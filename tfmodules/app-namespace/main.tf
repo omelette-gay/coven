@@ -17,6 +17,7 @@ terraform {
 locals {
   annotations = merge(
     length(var.allowed_hostnames) == 0 ? {} : { "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames) },
+    length(var.allowed_ports) == 0 ? {} : { "omelette.gay/allowed-ports" = join(",", var.allowed_ports) },
     length(var.allowed_networks) == 0 ? {} : { "omelette.gay/allowed-networks" = join(",", var.allowed_networks) },
   )
 }
