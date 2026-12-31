@@ -23,6 +23,7 @@ in the rest of [docs/](./), which is written with AI agents in mind. Read the re
 | [docs/ci.md](./ci.md) | Changing anything in `.github/` or GitHub's settings, approving a Terraform plan, or working out why CI can't log in |
 | [docs/names-and-numbers.md](./names-and-numbers.md) | Naming hosts/domains, IP ranges |
 | [docs/bootstrapping.md](./bootstrapping.md) | Building something from scratch |
+| [docs/adding-a-node.md](./adding-a-node.md) | Adding a node, or changing one's `host_vars` |
 | [docs/adr/](./adr/README.md) | Before reversing a deliberate choice; when making a hard-to-undo decision |
 | [docs/incidents/](./incidents/README.md) | When an alert or symptom looks familiar; after fixing an incident |
 | [docs/testlab.md](./testlab.md) | Setting up or using the testlab |

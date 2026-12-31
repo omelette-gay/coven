@@ -56,6 +56,7 @@ Everything runs against the nodes themselves, as root:
 - `omelette.ssh-users` - SSH users and keys (the `ssh_users` group var)
 - `omelette.wireguard` - the WireGuard tunnel from strix to the home network (see [Networking](#networking)), plus a
   textfile exporter for handshake metrics
+- `omelette.firewall` - the nodes' firewall (see [What can reach what](#what-can-reach-what))
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
 - `omelette.k3s-audit-log` - the API server's audit policy and log directory (controller only)
@@ -206,7 +207,8 @@ that only affect one node, or that started after an OS update on one node.
   database's preferred zone refers to it, and Longhorn and the scheduler read it too.
 - See [names and numbers](./names-and-numbers.md) for naming conventions and IP ranges.
 
-The inventory for these hosts is in [coven/inventory/](../coven/inventory/).
+The inventory for these hosts is in [coven/inventory/](../coven/inventory/). [Adding a node](./adding-a-node.md) covers what
+a new one needs.
 
 ### Placement
 
@@ -237,10 +239,8 @@ the rule for each kind of workload).
   volume to another zone](./backups-and-recovery.md#moving-a-volume-to-another-zone)).
 - **Changing Longhorn's tolerations means stopping everything with a volume**, as Longhorn only applies them to some of
   its components while no volume is attached (see [its README](../tfmodules/longhorn/README.md#tolerations)).
-- **Every node needs a `topology.kubernetes.io/zone` label**, set in its `host_vars` with `node-label`. Without one,
-  Longhorn creates zonal volumes with no topology, and only logs a warning. A new node at home also needs the taint
-  (`node-taint` in its `host_vars`). k3s adds a new `node-label` to an existing node when it restarts, but doesn't
-  remove one that's taken out of `host_vars`: use `kubectl label node <node> <label>-` for that.
+- **Every node needs a `topology.kubernetes.io/zone` label**, and a new node at home also needs the taint: see
+  [adding a node](./adding-a-node.md#easy-to-miss).
 
 ## Networking
 
@@ -256,6 +256,25 @@ the rule for each kind of workload).
   there will be unreachable. Expect `LocationUnreachable` first, then `WireguardPeerDown`, `LonghornNodeDown` and
   failing HTTP probes. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix loses
   its storage; Home Assistant's database fails over to its standby on strix.
+
+### What can reach what
+
+Three things control traffic coming in:
+
+- **The node firewall** decides what can reach a node from outside, and what pods can reach on their own node. Ansible
+  sets it up ([roles/omelette.firewall](../roles/omelette.firewall/)), and the ports open to the internet are listed in
+  the inventory. On coven it only logs what it would refuse for now (`firewall_mode`). See
+  [ADR 019](./adr/019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md).
+- **NetworkPolicies** decide which pods can reach each other. This repo denies traffic between namespaces by default, and
+  whoever deploys an app allows what it needs. We're still rolling this out, so not every namespace has its default deny
+  yet (#139). See [ADR 017](./adr/017-deny-traffic-between-namespaces-by-default.md).
+- **Admission policies** decide what an app can ask for: the [hostnames](#hostnames) it serves and the
+  [extra networks](#extra-networks) it joins. Terraform lists these on the app's namespace, which the app can't change.
+
+So a public website needs an allowed hostname, and a NetworkPolicy that lets Traefik in. A game server needs its port
+[opened in the firewall](../roles/omelette.firewall/README.md#opening-a-port), and a NetworkPolicy that lets players in.
+
+**Not covered yet:** a pod's own address on the home network, which neither the firewall nor NetworkPolicies see (#416).
 
 ## Platform services
 

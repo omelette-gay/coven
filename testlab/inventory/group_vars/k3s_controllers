@@ -10,3 +10,9 @@ k3s_server:
   # as on coven: Longhorn is our storage
   disable:
     - local-storage
+
+# Open to anyone, along with SSH
+firewall_public_tcp_ports:
+  - 80 # Traefik
+  - 443 # Traefik
+  - 6443 # the Kubernetes API

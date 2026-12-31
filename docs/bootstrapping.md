@@ -82,6 +82,8 @@ migration, delete them locally first, as there's nothing to import on a fresh cl
 
 ## Deploying to physical hardware on Hetzner
 
+This covers installing the OS. [Adding a node](./adding-a-node.md) covers the inventory, which comes before the playbook.
+
 Once a Hetzner server is configured, you are launched into [Hetzner's rescue system](https://docs.hetzner.com/robot/dedicated-server/troubleshooting/hetzner-rescue-system/).
 If we ever want to rebuild a server, we can use Hetzner's Robot to reboot a system into the rescue system. You can
 then SSH into the box as `root` using the public key selected when rebooting into the rescue system.

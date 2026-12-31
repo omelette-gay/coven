@@ -1,0 +1,9 @@
+# Set in each environment's group_vars:
+# firewall_mode: `log` only logs what it would refuse, `enforce` refuses it
+
+# Ports open to anyone, as well as SSH. The k3s_controllers group adds the load balancers' and the Kubernetes API
+firewall_public_tcp_ports: []
+firewall_public_udp_ports: []
+
+# How long to wait for the new rules to be confirmed before going back to the old ones
+firewall_rollback_after: 5min
