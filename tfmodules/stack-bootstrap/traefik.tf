@@ -73,6 +73,8 @@ resource "kubernetes_annotations" "kube_system_allowed_ports" {
   annotations = {
     "omelette.gay/allowed-ports" = "80/TCP,443/TCP"
   }
+  # Without its own name, this and the pod-security module's labels would each remove the other's changes
+  field_manager = "Terraform-allowed-ports"
 }
 
 # Redirects HTTP to HTTPS, for every ingress to use
