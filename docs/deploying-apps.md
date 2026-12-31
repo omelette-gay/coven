@@ -135,6 +135,17 @@ working.
 
 The list is for the namespace, so repos that share one, such as `pling-org-uk`'s, can all serve its hostnames.
 
+## Publishing a port
+
+Websites don't need this, as they go through Traefik. For anything else, such as a game server, use a `LoadBalancer`
+Service. First, in this repo:
+
+1. Add the port to `allowed_ports` in the app's file in `coven/apps/`, such as `["25565/TCP"]`. An
+   [admission policy](../tfmodules/port-policy/) refuses any other port, and all `NodePort` Services and `externalIPs`.
+2. [Open it in the firewall](../roles/omelette.firewall/README.md#opening-a-port).
+
+Merge both before deploying the app with it.
+
 ## Labelling an app
 
 Label every pod the app runs, and give each of its `Probe`s a `part_of` label, with the app's name:

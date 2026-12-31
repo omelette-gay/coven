@@ -960,6 +960,9 @@ kubectl -n <namespace> describe replicaset <name>      # or the Job, StatefulSet
 kubectl get ns <namespace> --show-labels
 ```
 
+If the policy is `service-ports`, `hostnames-*` or anything else that isn't about pods, there's no event: the error is in
+the output of the deploy that was refused.
+
 The event names the check that failed (e.g. `hostPath volumes`, or the policy's message). Either the workload changed
 and asks for more than it needs, which is fixed in the chart values or the app's repo, or it needs an exception, which
 is a reviewed change to the namespace's level in this repo, with a comment saying why. A refused
