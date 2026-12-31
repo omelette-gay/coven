@@ -17,3 +17,5 @@ kubectl_context: local
 # for the secrets host configuration reads from Vault
 vault_url: "https://vault.{{ cluster_domain }}"
 vault_kv_mountpoint: secret
+
+firewall_mode: enforce

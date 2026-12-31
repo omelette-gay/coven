@@ -56,6 +56,7 @@ Everything runs against the nodes themselves, as root:
 - `omelette.ssh-users` - SSH users and keys (the `ssh_users` group var)
 - `omelette.wireguard` - the WireGuard tunnel from strix to the home network (see [Networking](#networking)), plus a
   textfile exporter for handshake metrics
+- `omelette.firewall` - the nodes' firewall (see [Networking](#networking))
 - `omelette.k3s-backup` - a systemd timer snapshotting the k3s datastore to GCS every 6 hours, and restoring it if it's
   missing (controller only)
 - `omelette.k3s-audit-log` - the API server's audit policy and log directory (controller only)
@@ -252,6 +253,11 @@ the rule for each kind of workload).
   internet connection.
 - The tunnel uses an MTU of 1392 and TCP MSS clamping (to 1220) on strix's public interface, which were added to fix
   connectivity problems in the cluster.
+- **Each node has a firewall**, which refuses inbound traffic that isn't listed. Every node accepts SSH, controllers also
+  accept the Kubernetes API and the load balancers' ports (`firewall_public_tcp_ports` and `firewall_public_udp_ports` in
+  the inventory), and the rest is only for the other nodes. While `firewall_mode` is `log`, it only logs what it would
+  refuse. See [the role](../roles/omelette.firewall/) and
+  [ADR 019](./adr/019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md).
 - If the tunnel, the home internet connection or janus goes down, grimhilde will become `NotReady`, and anything running
   there will be unreachable. Expect `LocationUnreachable` first, then `WireguardPeerDown`, `LonghornNodeDown` and
   failing HTTP probes. Only Home Assistant's volumes and the CNPG standbys are on grimhilde, so nothing on strix loses

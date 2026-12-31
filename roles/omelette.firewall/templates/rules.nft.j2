@@ -1,0 +1,73 @@
+{% set refuse = 'drop' if firewall_mode == 'enforce' else 'accept' %}
+{% set log_rate = '10/minute' if firewall_mode == 'enforce' else '20/second' %}
+{% set other_nodes = groups['all'] | difference([inventory_hostname]) | map('extract', hostvars, 'firewall_node_address') | list %}
+# Managed by Ansible (roles/omelette.firewall). This only touches our own table, as k3s has its rules in others
+
+# Replaces the table in one go. Creating it first means deleting it can't fail
+table inet omelette_firewall
+delete table inet omelette_firewall
+
+table inet omelette_firewall {
+  # Runs before k3s's port forwarding, so it sees the ports that were asked for. That covers NodePorts and load
+  # balancers as well as what runs on the node itself
+  chain prerouting {
+    type filter hook prerouting priority -160; policy accept;
+
+    iifname "lo" accept
+    iifname { "cni0", "flannel.1" } goto from_pods
+    goto from_outside
+  }
+
+  chain from_pods {
+    # VXLAN is only for flannel, between the nodes
+    udp dport 8472 goto refused
+  }
+
+  chain from_outside {
+    ct state established,related accept
+
+    # Pod and service addresses aren't reachable from outside, even for something that sends them to this node
+    fib daddr type != { local, broadcast, multicast } goto refused
+
+    # Includes IPv6's neighbour discovery and router advertisements
+    meta l4proto { icmp, ipv6-icmp, igmp } accept
+    udp sport 67 udp dport 68 accept comment "DHCP"
+    ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept comment "DHCPv6"
+
+    tcp dport { {{ ([22] + firewall_public_tcp_ports) | join(', ') }} } accept
+{% if firewall_public_udp_ports %}
+    udp dport { {{ firewall_public_udp_ports | join(', ') }} } accept
+{% endif %}
+{% if other_nodes %}
+
+    iifname "{{ firewall_node_interface }}" ip saddr { {{ other_nodes | join(', ') }} } jump from_nodes
+{% endif %}
+
+    # Discovery by other devices, which nothing on the node uses. Not logged, as there's enough to hide everything else
+    fib daddr type { broadcast, multicast } counter {{ refuse }}
+    goto refused
+  }
+{% if other_nodes %}
+
+  chain from_nodes {
+    udp dport 8472 accept comment "flannel's VXLAN"
+    tcp dport { 9100, 10250 } accept comment "node-exporter and the kubelet, for Prometheus and metrics-server"
+  }
+{% endif %}
+
+  # What pods can reach on the node itself. This is after k3s's port forwarding, so services aren't affected
+  chain input {
+    type filter hook input priority -10; policy accept;
+
+    iifname != { "cni0", "flannel.1" } accept
+    ct state established,related accept
+    meta l4proto { icmp, ipv6-icmp, igmp } accept
+    tcp dport { 6443, 9100, 10250 } accept comment "The Kubernetes API, node-exporter and the kubelet"
+    goto refused
+  }
+
+  chain refused {
+    limit rate {{ log_rate }} log prefix "omelette-firewall {{ firewall_mode }}: "
+    counter {{ refuse }}
+  }
+}

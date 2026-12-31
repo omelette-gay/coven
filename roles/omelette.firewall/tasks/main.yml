@@ -1,0 +1,63 @@
+---
+- name: Install nftables
+  ansible.builtin.dnf:
+    name: nftables
+
+- name: Remove firewalld, which filters the traffic k3s forwards
+  ansible.builtin.dnf:
+    name: firewalld
+    state: absent
+
+- name: Create the config directory
+  ansible.builtin.file:
+    path: /etc/omelette-firewall
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the rollback script
+  ansible.builtin.copy:
+    src: omelette-firewall-rollback.sh
+    dest: /usr/local/sbin/omelette-firewall-rollback
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: Install the systemd unit
+  ansible.builtin.copy:
+    src: omelette-firewall.service
+    dest: /etc/systemd/system/omelette-firewall.service
+    owner: root
+    group: root
+    mode: '0644'
+  register: firewall_unit
+
+- name: Write the rules
+  ansible.builtin.template:
+    src: rules.nft.j2
+    dest: /etc/omelette-firewall/new-rules.nft
+    owner: root
+    group: root
+    mode: '0644'
+    validate: nft -c -f %s
+
+- name: Compare them with the rules in use
+  ansible.builtin.shell: >-
+    cmp -s /etc/omelette-firewall/new-rules.nft /etc/omelette-firewall/rules.nft
+    && nft list table inet omelette_firewall > /dev/null
+  register: firewall_rules_in_use
+  changed_when: false
+  failed_when: false
+  check_mode: false
+
+- name: Apply the rules
+  ansible.builtin.include_tasks: apply.yml
+  when: firewall_rules_in_use.rc != 0
+
+- name: Load the rules at boot
+  ansible.builtin.systemd_service:
+    name: omelette-firewall.service
+    enabled: true
+    state: started
+    daemon_reload: "{{ firewall_unit.changed }}"

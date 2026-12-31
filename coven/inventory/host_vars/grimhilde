@@ -17,3 +17,7 @@ k3s_agent:
   # registers; the bootstrap stack taints the existing node (coven/bootstrap/node-taint.tf)
   node-taint:
     - coven.omelette.gay/location=gs:NoSchedule
+
+# where the other nodes' traffic arrives
+firewall_node_address: 192.168.178.36
+firewall_node_interface: enp4s0

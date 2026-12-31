@@ -1,0 +1,54 @@
+# The new rules only stay if we can still get in, and the nodes can still reach each other. Otherwise the play stops
+# here, and the timer puts the old ones back
+- name: Clear any timer left by an earlier run
+  ansible.builtin.systemd_service:
+    name: omelette-firewall-rollback.timer
+    state: stopped
+  failed_when: false # there usually isn't one
+
+- name: Go back to the old rules if these aren't confirmed
+  ansible.builtin.command: >-
+    systemd-run --unit=omelette-firewall-rollback --collect --on-active={{ firewall_rollback_after }}
+    /usr/local/sbin/omelette-firewall-rollback
+  changed_when: true
+
+- name: Load the new rules
+  ansible.builtin.command: nft -f /etc/omelette-firewall/new-rules.nft
+  changed_when: true
+
+- name: Close the SSH connection, so that the next task needs a new one
+  ansible.builtin.meta: reset_connection
+
+- name: Check that we can still connect
+  ansible.builtin.wait_for_connection:
+    timeout: 60
+
+# Skipped on a new machine, which has no pod network yet, and when the other nodes aren't part of this run
+- name: Check that the other nodes' kubelets answer
+  ansible.builtin.wait_for:
+    host: "{{ hostvars[item].firewall_node_address }}"
+    port: 10250
+    timeout: 30
+  loop: "{{ groups['all'] | difference([inventory_hostname]) }}"
+  when: "'cni0' in ansible_facts and 'cni0' in hostvars[item].ansible_facts"
+
+- name: Check that the pod network reaches the other nodes
+  ansible.builtin.command: "ping -c 3 -W 5 {{ hostvars[item].ansible_facts['cni0'].ipv4.address }}"
+  changed_when: false
+  loop: "{{ groups['all'] | difference([inventory_hostname]) }}"
+  when: "'cni0' in ansible_facts and 'cni0' in hostvars[item].ansible_facts"
+
+# This comes before keeping the rules. If the timer has already gone off, this fails, and the next run tries again
+- name: Cancel going back to the old rules
+  ansible.builtin.systemd_service:
+    name: omelette-firewall-rollback.timer
+    state: stopped
+
+- name: Keep the new rules
+  ansible.builtin.copy:
+    src: /etc/omelette-firewall/new-rules.nft
+    dest: /etc/omelette-firewall/rules.nft
+    remote_src: true
+    owner: root
+    group: root
+    mode: '0644'

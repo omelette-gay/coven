@@ -7,6 +7,7 @@
     - omelette.auto-updates
     - omelette.ssh-users
     - omelette.wireguard
+    - omelette.firewall
     - omelette.k3s-backup
     - role: omelette.k3s-audit-log
       when: "'k3s_controllers' in group_names"

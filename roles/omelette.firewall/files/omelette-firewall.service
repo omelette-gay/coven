@@ -1,0 +1,17 @@
+[Unit]
+Description=Host firewall
+# Our own unit because stopping or reloading nftables.service clears every rule, including k3s's
+Documentation=https://github.com/omelette-gay/coven/tree/main/roles/omelette.firewall
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/omelette-firewall/rules.nft
+ExecStop=/usr/sbin/nft delete table inet omelette_firewall
+
+[Install]
+WantedBy=multi-user.target
