@@ -59,6 +59,81 @@ gcloud storage operations list gs://coven-backups
 Add `--allow-overwrite` to go back to an earlier version of objects that have been overwritten. To recover a single
 object, give its full path without `--async` or the time.
 
+## Restoring an app's data
+
+`plays/restore.yml` restores one database or volume at a time. This is how to put an app back, whether it's defined
+here or deploys itself. The sections for each kind have the details: [volumes](#restoring-a-volume),
+[PostgreSQL](#restoring-a-postgresql-database) and [MariaDB](#restoring-a-mariadb-database).
+
+1. **See if the app can undo it.** A restore takes the whole app back, so it also loses everyone else's changes since
+   then. Grist keeps old versions of each document (see its [README](../tfmodules/grist/README.md)).
+2. **Find out what the app has.** Some things aren't backed up, such as Valkey's volumes. The second command lists each
+   workload with the claims it mounts:
+
+   ```shell
+   kubectl get clusters.postgresql.cnpg.io,mariadbs.k8s.mariadb.com,pvc -n <namespace>
+   kubectl get deployments,statefulsets -n <namespace> \
+     -o custom-columns='KIND:.kind,NAME:.metadata.name,CLAIMS:.spec.template.spec.volumes[*].persistentVolumeClaim.claimName'
+   ```
+
+   A claim a StatefulSet makes isn't in the last column. It's named `<claim template>-<StatefulSet>-0`.
+3. **Decide what to restore, and to when.** Pick a time before the damage, in UTC:
+
+   | What's damaged | What to restore |
+   |---|---|
+   | The database | Just the database. Files added since then are left on the volume, but nothing refers to them |
+   | The volume | The volume. The database can refer to files that aren't on it any more, so restore that to match if it matters more than losing the database's changes |
+   | Both, or everything has to match | Both, as below |
+
+4. **Get ready.** Log in with `./login.sh --coven` and `gcloud auth login`. Check that no deploy is running, and don't
+   start or merge anything until you've finished. For a self-deploying app's database, check its repo out at the
+   deployed commit.
+5. **Run the play** for each part.
+6. **Check the app's data,** then run a self-deploying app's deploy workflow if its database went back to an earlier
+   time, as the play doesn't run its migrations.
+7. **Delete the old volumes** once you're sure you don't need them, with the commands the play printed.
+
+### Restoring a database and a volume to match
+
+Restore the volume first, as it can only go back to one of its backups, which are 12 hours apart. A PostgreSQL database
+can go back to any moment, so restore that to when the volume's backup was taken.
+
+1. Restore the volume, with `time` set to the time you picked. List the app in `workloads` as well as the object store,
+   so that nothing uses the files while they change. For Vikunja:
+
+   ```shell
+   uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=volume -e namespace=vikunja \
+     -e name=vikunja-object-store-data -e workloads=deployment/vikunja-rustfs,deployment/vikunja -e time=<time>
+   ```
+
+   When it asks for confirmation, **note when the backup was taken**, which is after "Restores to".
+2. Restore the database to exactly that time:
+
+   ```shell
+   uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=postgres -e namespace=vikunja \
+     -e name=db-cluster -e workloads=deployment/vikunja -e time=<when the volume's backup was taken>
+   ```
+
+The app runs in between, with files older than its database. Ask people not to use it until both are done, as the
+second restore loses anything they do.
+
+These have both:
+
+| App | Volume and its workloads | Database and its workloads |
+|---|---|---|
+| Vikunja (`vikunja`) | `vikunja-object-store-data`: `deployment/vikunja-rustfs,deployment/vikunja` | PostgreSQL `db-cluster`: `deployment/vikunja` |
+| Outline (`outline`) | `outline-object-store-data`: `deployment/outline-rustfs,deployment/outline` | PostgreSQL `db-cluster`: `deployment/outline` |
+| Grist (`grist`) | `grist-object-store-data`: `deployment/grist-rustfs,deployment/grist` | PostgreSQL `db-cluster`: `deployment/grist` |
+| GlitchTip (`glitchtip`) | `glitchtip-rustfs-data`: `deployment/glitchtip-rustfs,deployment/glitchtip-web` | PostgreSQL `db-cluster`: `deployment/glitchtip-web` |
+| chrisn.xyz (`chrisn-xyz`) | `chrisn-xyz-object-store-data`: `deployment/chrisn-xyz-rustfs,deployment/chrisn-xyz` | MariaDB `chrisn-xyz-mariadb-cluster`: `deployment/chrisn-xyz` |
+
+- **Grist has to be stopped with its volume.** It keeps working copies of open documents, and would save them over the
+  restored ones.
+- **chrisn.xyz's database can't match exactly.** MariaDB is only backed up nightly, so the same `time` restores the
+  last backup before then. Any uploads since that backup are left on the volume, but not in the media library.
+- **Home Assistant** (`home-assistant`) has a PostgreSQL database and two volumes, but keeps its settings on the
+  volumes and its history in the database, so they don't have to match.
+
 ## Disk volumes
 
 Longhorn will back up any volume where the PVC has the correct labels on it. The labels to add are:
@@ -87,9 +162,9 @@ uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=volume \
 ```
 
 `workloads` is everything that mounts the volume. Leave them running, as the play stops them and has to know how many
-replicas to start again. For an [object store](../tfmodules/object-store/README.md), that's RustFS's deployment, not the
-app's. `time` restores the last backup before then. Without it, the newest one is restored. The play says which when it
-asks for confirmation. Then it:
+replicas to start again. For an [object store](../tfmodules/object-store/README.md), that's RustFS's deployment, and
+list the app's too, so that it doesn't use the files while they change. `time` restores the last backup before then.
+Without it, the newest one is restored. The play says which when it asks for confirmation. Then it:
 
 1. Restores the backup to a new Longhorn volume, while the app is still running
 2. Stops the workloads, and waits for the old volume to detach
