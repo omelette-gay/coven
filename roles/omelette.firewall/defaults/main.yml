@@ -5,5 +5,8 @@
 firewall_public_tcp_ports: []
 firewall_public_udp_ports: []
 
+# Let the rules Multus puts inside pods write to the node's log
+firewall_log_pod_networks: false
+
 # How long to wait for the new rules to be confirmed before going back to the old ones
 firewall_rollback_after: 5min

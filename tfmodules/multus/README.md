@@ -26,6 +26,19 @@ them. The `v1.multus-cni.io/default-network` annotation, which replaces the pod 
 
 The policy checks changes, not what's already there. Taking a network off a list doesn't disconnect the pods using it.
 
+## Network policies
+
+NetworkPolicies only cover the pod network. The chart's
+[controller](https://github.com/k8snetworkplumbingwg/multi-networkpolicy-nftables) enforces `MultiNetworkPolicy`s, the
+same thing for extra networks, with nftables rules inside each pod. [home-network-address](../home-network-address/)
+makes one for each address. Apps can't change them.
+
+- **A pod starts without its rules**, and gets them a moment later. If the controller isn't running, that's not until
+  it's back. Pods that already have their rules keep them.
+- **Refused traffic isn't logged.** Set `network_policy_mode` to `log` to let everything through and log it instead,
+  except on the ports used to discover devices: mDNS, SSDP and UDP 32768-60999. The node also needs `firewall_log_pod_networks: true` in its `host_vars`. Then:
+  `sudo journalctl -k --grep "extra-network log"`.
+
 ## When Multus isn't running
 
 Every pod that starts on a node with Multus goes through it, even with no extra networks, and it has to reach the API

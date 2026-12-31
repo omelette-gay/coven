@@ -70,6 +70,6 @@ maintain, or rebuild the cluster anyway.
 - **The rules know k3s's and flannel's interface names** (`cni0` and `flannel.1`). If those change, pods are treated as
   outside traffic, which is refused.
 - **Pods' own addresses on the home network aren't covered**, as that traffic doesn't pass through the node's rules. They
-  need rules of their own.
+  have policies of their own ([ADR 018](./018-give-pods-home-network-addresses-with-multus.md)).
 - **The testlab has one node**, so it can't show that traffic between nodes still works. The log mode covers that on
   coven first.

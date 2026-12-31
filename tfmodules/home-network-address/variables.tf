@@ -36,3 +36,31 @@ variable "mac_address" {
     error_message = "mac_address must be a lowercase MAC address starting with 02."
   }
 }
+
+variable "allowed_inbound" {
+  description = "What the home network can connect to on this address: a protocol (TCP or UDP), either a port or a range from start_port to end_port, and optionally the only addresses it can come from, e.g. { protocol = \"UDP\", start_port = 10000, end_port = 10100, source = \"192.168.178.50/32\" }. Replies are always allowed, but answers to multicast and broadcast searches need UDP 32768 to 60999"
+  type = list(object({
+    protocol   = string
+    port       = optional(number)
+    start_port = optional(number)
+    end_port   = optional(number)
+    source     = optional(string)
+  }))
+  default = []
+  validation {
+    condition     = alltrue([for rule in var.allowed_inbound : contains(["TCP", "UDP"], rule.protocol)])
+    error_message = "allowed_inbound protocols must be TCP or UDP."
+  }
+  validation {
+    condition = alltrue([for rule in var.allowed_inbound : (
+      rule.port != null
+      ? rule.start_port == null && rule.end_port == null
+      : try(rule.start_port < rule.end_port, false)
+    )])
+    error_message = "Each allowed_inbound rule needs either port, or both start_port and a higher end_port."
+  }
+  validation {
+    condition     = alltrue([for rule in var.allowed_inbound : rule.source == null || can(cidrhost(rule.source, 0))])
+    error_message = "allowed_inbound sources must be in CIDR form, e.g. 192.168.178.50/32."
+  }
+}

@@ -4,6 +4,15 @@ variable "namespace" {
   default     = "multus-system"
 }
 
+variable "network_policy_mode" {
+  description = "`enforce` refuses inbound traffic to pods' extra networks unless it's allowed. `log` lets it through and logs it, for finding out what enforcing would break"
+  type        = string
+  validation {
+    condition     = contains(["log", "enforce"], var.network_policy_mode)
+    error_message = "network_policy_mode must be log or enforce."
+  }
+}
+
 variable "required_node_labels" {
   description = "Node labels Multus must run on, e.g. { \"coven.omelette.gay/location\" = \"gs\" }. Pods that use an extra network must be pinned to the same nodes: on any other, they start without it"
   type        = map(string)

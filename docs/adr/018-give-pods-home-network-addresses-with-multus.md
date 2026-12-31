@@ -60,9 +60,10 @@ fire if Multus isn't running or pods can't start. Neither plugin reports a pod t
 
 - **Network policies apply to Home Assistant and the Matter server**, on the pod network, and other pods' policies
   apply to them.
-- **They don't cover the home network interface.** These pods can still reach everything at home, and devices at home can
-  reach any port they listen on there. Multus has its own kind of network policy that could cover this, with another
-  component to enforce it. We haven't looked into it yet.
+- **They don't cover the home network interface.** These pods can still reach everything at home. What can connect to them
+  from home is limited by Multus's own kind of network policy, `MultiNetworkPolicy`, enforced by the controller in its
+  chart. It leaves a pod unfiltered for a moment when it starts, and pods that search for devices need high UDP ports
+  open. We chose it over a CNI plugin of our own, which could avoid both, because someone else maintains it.
 - **Every new pod on grimhilde now depends on Multus**, even those with no extra network. If it's stopped, running pods
   carry on, but new ones wait for it. We chose that over letting pods start without the network they need.
 - **Removing Multus takes a manual step on the node**, or no new pod can start there. See

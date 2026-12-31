@@ -142,6 +142,11 @@ variable "multus_node_labels" {
   type        = map(string)
 }
 
+variable "multus_network_policy_mode" {
+  description = "`enforce` refuses inbound traffic to pods' extra networks unless it's allowed, `log` only logs it"
+  type        = string
+}
+
 variable "observability_node_labels" {
   description = "Node labels Prometheus, Alertmanager, Loki and Loki's object store must run on, or none to run anywhere. The platform stack's must match"
   type        = map(string)
