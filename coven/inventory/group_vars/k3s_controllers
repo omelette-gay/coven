@@ -9,12 +9,6 @@ k3s_server:
     - audit-log-maxsize=100
     - audit-log-maxbackup=3
     - audit-log-maxage=7
-  kube-controller-manager-arg:
-    - "bind-address=0.0.0.0"
-  kube-proxy-arg:
-    - "metrics-bind-address=0.0.0.0"
-  kube-scheduler-arg:
-    - "bind-address=0.0.0.0"
   etcd-expose-metrics: true
   # Longhorn is our storage. k3s re-applies its packaged manifests on every start, so local-path kept becoming the
   # default storage class again until it was disabled.
