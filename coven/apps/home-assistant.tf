@@ -27,6 +27,7 @@ module "home_assistant_address" {
     # Tuya Local listens on these for a few seconds every 10 minutes, to find devices that are new or have moved
     { protocol = "UDP", start_port = 6666, end_port = 6667 },
     { protocol = "UDP", port = 7000 },
+    { protocol = "TCP", port = 18555 }, # go2rtc, for streaming cameras. We don't have any yet
     # Devices answer searches from their own address, so the answers don't count as replies. They go to whichever port the
     # search came from, which Linux picks from this range
     { protocol = "UDP", start_port = 32768, end_port = 60999 },
