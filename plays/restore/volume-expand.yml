@@ -1,0 +1,48 @@
+# Make the new volume as big as the claim, which can have been expanded since the backup. It has to be before the swap: a
+# claim that's bigger than the PV reserved for it gets a new, empty volume instead
+- name: Work out how big it needs to be
+  ansible.builtin.set_fact:
+    current_size: "{{ expanding.spec.size | int }}"
+    new_size: "{{ [expanding.spec.size | int, requested[:-2] | int * units[requested[-2:]]] | max }}"
+  vars:
+    expanding: "{{ restoring.resources[0] if restoring.resources is defined else new_longhorn_volume }}"
+    requested: "{{ claim_to_save.spec.resources.requests.storage }}"
+    units: {Ki: 1024, Mi: 1048576, Gi: 1073741824, Ti: 1099511627776}
+
+- name: Expand it
+  kubernetes.core.k8s:
+    state: patched
+    api_version: longhorn.io/v1beta2
+    kind: Volume
+    namespace: longhorn-system
+    name: "{{ new_volume }}"
+    definition:
+      spec:
+        size: "{{ new_size | string }}"
+  when: current_size | int < new_size | int
+
+# Even if it's the right size, as an earlier run could have been stopped here
+- name: Wait for it to be expanded
+  kubernetes.core.k8s_info:
+    api_version: longhorn.io/v1beta2
+    kind: Engine
+    namespace: longhorn-system
+    label_selectors: ["longhornvolume={{ new_volume }}"]
+  register: engines
+  until: >-
+    engines.resources | default([]) | length == 1
+    and engines.resources[0].status.currentSize | default(0) | int == new_size | int
+    and engines.resources[0].status.currentState == 'stopped'
+  retries: 60
+  delay: 5
+
+# Kubernetes doesn't know that it's grown. Longhorn grows the filesystem when it's next mounted
+- name: Update its PV
+  kubernetes.core.k8s:
+    state: patched
+    kind: PersistentVolume
+    name: "{{ new_volume }}"
+    definition:
+      spec:
+        capacity:
+          storage: "{{ new_size | int // 1024 }}Ki"

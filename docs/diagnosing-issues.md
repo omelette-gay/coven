@@ -567,9 +567,9 @@ kubectl -n longhorn-system get nodes.longhorn.io
 ```
 
 If the node came back, Longhorn usually salvages the replica by itself and the volume recovers. If it doesn't, or
-the replica's disk is gone, restore the volume from its Longhorn backup (see
-[backups and recovery](./backups-and-recovery.md)), which needs a human. A CNPG instance's volume doesn't need
-restoring: [rebuild the instance](./backups-and-recovery.md#rebuilding-an-instance) from the primary.
+the replica's disk is gone, [restore the volume from its Longhorn backup](./backups-and-recovery.md#restoring-a-volume),
+which needs a human. A CNPG instance's volume doesn't need restoring:
+[rebuild the instance](./backups-and-recovery.md#rebuilding-an-instance) from the primary.
 
 ### `LonghornVolumeExtraReplicas`
 

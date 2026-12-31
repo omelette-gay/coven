@@ -1,0 +1,23 @@
+# Stop volumes from abandoned restores being given to the claim, if it's ever made again
+- name: Look up the volumes that could be
+  kubernetes.core.k8s_info:
+    kind: PersistentVolume
+  register: reserved_pvs
+
+# Retain, as Kubernetes would otherwise delete a volume whose claim it thinks has gone
+- name: Stop them being given to it
+  kubernetes.core.k8s:
+    state: patched
+    kind: PersistentVolume
+    name: "{{ item.metadata.name }}"
+    definition:
+      spec:
+        persistentVolumeReclaimPolicy: Retain
+        claimRef:
+          uid: "{{ not_reserved }}"
+  loop: >-
+    {{ reserved_pvs.resources | selectattr('status.phase', 'equalto', 'Available') | selectattr('spec.claimRef', 'defined')
+    | selectattr('spec.claimRef.namespace', 'equalto', namespace) | selectattr('spec.claimRef.name', 'equalto', name)
+    | rejectattr('metadata.name', 'equalto', new_volume) }}
+  loop_control:
+    label: "{{ item.metadata.name }}"

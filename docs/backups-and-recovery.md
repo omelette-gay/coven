@@ -68,16 +68,58 @@ Longhorn will back up any volume where the PVC has the correct labels on it. The
       recurring-job.longhorn.io/nightly-backup: enabled
 ```
 
-To restore, first stop any service that's using that volume (e.g., uninstall the Helm chart for the service, or scale
-the deployment to 0 `kubectl -n <namespace> scale deployment/<app-name> --replicas=0`). 
-
-You can now rollback the volume in the Longhorn UI (access this with `kubectl -n longhorn-system port-forward svc/longhorn-frontend 8000:80`
-and accessing http://localhost:8000/). Find the volume you want to restore and then you can revert to a previous snapshot
-if you want to do so in place using the menu options. You can now restart the service that was using the volume.
+They're backed up twice a day, at 07:30 and 19:30 UTC, and the last 14 backups are kept, which is a week's worth.
 
 Volumes without the labels above aren't backed up, and have no snapshots to revert to. Longhorn trims their filesystems
 weekly (`weekly-trim`), so space their apps free goes back to the node. Backed-up volumes aren't trimmed, as the
 snapshot each backup leaves holds their data.
+
+### Restoring a volume
+
+`plays/restore.yml` replaces a live volume with one restored from its Longhorn backups. It works for any claim that's
+labelled for backup, whether Terraform, Helm or a StatefulSet made it. Log in with `./login.sh --coven`, then run it from
+the repo root:
+
+```shell
+uv run ansible-playbook -i coven/inventory plays/restore.yml -e kind=volume \
+  -e namespace=<namespace> -e name=<claim> -e workloads=deployment/<app>[,statefulset/<other>] \
+  [-e time=<UTC, e.g. 2026-08-13T04:00:00Z>]
+```
+
+`workloads` is everything that mounts the volume. Leave them running, as the play stops them and has to know how many
+replicas to start again. For an [object store](../tfmodules/object-store/README.md), that's RustFS's deployment, not the
+app's. `time` restores the last backup before then. Without it, the newest one is restored. The play says which when it
+asks for confirmation. Then it:
+
+1. Restores the backup to a new Longhorn volume, while the app is still running
+2. Stops the workloads, and waits for the old volume to detach
+3. Replaces the claim with the same one for the new volume, keeping the old volume
+4. Starts the workloads, and takes a backup of the new volume
+
+So the app is only down for steps 2 to 4, not while the backup downloads. Everything written since the backup is lost from
+the app, but is still on the old volume.
+
+If the backup can't be restored, the app hasn't been touched. If it fails before replacing the claim, it starts the
+workloads again. **If it stops at any point after it starts restoring, fix the problem and run the command it printed**,
+which has `-e volume=<new volume>` instead of `time`. It carries on from wherever it had got to. The exception is a backup
+that Longhorn can't restore: the play deletes the new volume, so start again with an earlier `time`.
+
+**To go back to the old volume**, or any other the claim has had or that was restored for it, run it again with
+`-e volume=<its name>`. It finishes by listing them, and printing how to delete one and its backups once you're sure you
+don't need it. Do that by hand, as Longhorn no longer expires an old volume's backups.
+
+Try not to deploy the app until it has finished. If a deploy does make the claim again before the play does, it gets the
+restored volume, not an empty one.
+
+- **If the claim has gone,** for example because the namespace was deleted, deploy the app first, which makes an empty
+  volume. Then restore over it, with `time` set to before the empty volume's first backup, if it has had one.
+- **If it can't tell which zone the app runs in,** set `zone`. This happens when an older volume, whose PV has no node
+  affinity, isn't attached to a node. The zone needs a node that's ready, but the others can be down.
+- **If the app's old pod is stuck on a node that has died,** delete it with `kubectl delete pod --force`, or the play stops
+  because it's still using the volume. This hasn't been tried.
+- **To restore Vault's volume,** use `./bootstrap-auth.sh --coven` for access if Vault is down. Vault starts sealed, so
+  [unseal it](./vault.md#restarting-and-unsealing) while the play waits for it to be ready. This hasn't been tried.
+- **If strix has been rebuilt,** follow [its own steps](#disaster-recovery-rebuilding-the-controller) instead.
 
 ### Testing volume restores
 
@@ -238,7 +280,7 @@ kubectl -n $NS delete pod restic-restore
 kubectl -n $NS scale deployment/$ID-minecraft --replicas=1
 ```
 
-If the restic volume itself is lost, restore it from Longhorn's backups first (see [Disk volumes](#disk-volumes)).
+If the restic volume itself is lost, [restore it from Longhorn's backups](#restoring-a-volume) first.
 
 ## PostgreSQL databases
 
