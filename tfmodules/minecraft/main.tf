@@ -35,9 +35,10 @@ resource "kubernetes_namespace_v1" "this" {
     labels = {
       "pod-security.kubernetes.io/enforce" = "baseline"
     }
-    annotations = var.dns == null ? null : {
-      "omelette.gay/allowed-hostnames" = "minecraft-svc.${var.dns.hostname}"
-    }
+    annotations = merge(
+      { "omelette.gay/allowed-ports" = "${var.port}/TCP" },
+      var.dns == null ? {} : { "omelette.gay/allowed-hostnames" = "minecraft-svc.${var.dns.hostname}" },
+    )
   }
 }
 

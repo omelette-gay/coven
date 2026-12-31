@@ -63,6 +63,18 @@ resource "kubernetes_manifest" "traefik_config" {
   }
 }
 
+# The ports Traefik's Service can use on the node. k3s creates the namespace, so this only adds the annotation
+resource "kubernetes_annotations" "kube_system_allowed_ports" {
+  api_version = "v1"
+  kind        = "Namespace"
+  metadata {
+    name = "kube-system"
+  }
+  annotations = {
+    "omelette.gay/allowed-ports" = "80/TCP,443/TCP"
+  }
+}
+
 # Redirects HTTP to HTTPS, for every ingress to use
 resource "kubernetes_manifest" "redirect_https" {
   manifest = {
