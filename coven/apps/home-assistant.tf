@@ -24,6 +24,9 @@ module "home_assistant_address" {
   allowed_inbound = [
     { protocol = "UDP", port = 5353 }, # mDNS
     { protocol = "UDP", port = 1900 }, # SSDP
+    # Tuya Local listens on these for a few seconds every 10 minutes, to find devices that are new or have moved
+    { protocol = "UDP", start_port = 6666, end_port = 6667 },
+    { protocol = "UDP", port = 7000 },
     # Devices answer searches from their own address, so the answers don't count as replies. They go to whichever port the
     # search came from, which Linux picks from this range
     { protocol = "UDP", start_port = 32768, end_port = 60999 },
@@ -39,8 +42,11 @@ module "matter_server_address" {
   ipv4_address   = "192.168.178.22"
   mac_address    = "02:00:c0:a8:b2:c4"
   allowed_inbound = [
-    { protocol = "UDP", port = 5353 },                          # mDNS
-    { protocol = "UDP", start_port = 32768, end_port = 60999 }, # answers to searches, as above
+    { protocol = "UDP", port = 5353 }, # mDNS
+    # Matter's own traffic, on a port Linux picks from this range. Battery-powered devices can report hours apart, by when
+    # the connection has been forgotten, so the report doesn't count as a reply
+    # (https://github.com/matter-js/matterjs-server/blob/main/docs/os_requirements.md#stateful-firewalls-host-vm-hypervisor)
+    { protocol = "UDP", start_port = 32768, end_port = 60999 },
   ]
 }
 
