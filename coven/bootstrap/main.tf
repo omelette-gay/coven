@@ -104,9 +104,8 @@ module "bootstrap" {
   observability_node_labels = { "node-role.kubernetes.io/control-plane" = "true" }
 
   # Only grimhilde is on the home network, so strix's networking stays as it is
-  multus_node_labels = { "coven.omelette.gay/location" = "gs" }
-  # only log what would be refused, until we've checked nothing is missing
-  multus_network_policy_mode = "log"
+  multus_node_labels         = { "coven.omelette.gay/location" = "gs" }
+  multus_network_policy_mode = "enforce"
 
   # Keycloak's and Grafana's databases serve from strix, with the apps using them (ADR 013)
   postgresql_preferred_zone = "xdc"
