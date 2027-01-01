@@ -14,6 +14,18 @@ Roll policies out one namespace, or a small group, at a time. After each one:
 If something stops connecting, see
 [Connections refused by a network policy](./diagnosing-issues.md#connections-refused-by-a-network-policy).
 
+## Writing and testing a policy
+
+Use the chart's own policy if it has one that fits. If it doesn't, write our own, with a comment saying why. Render the
+chart's first, as some also limit egress or let in the whole namespace.
+
+Test it on the testlab from throwaway pods: one with each allowed caller's labels, one that isn't listed, and one in another
+namespace with an allowed caller's label. Two things can make a working policy look broken:
+
+- **A new pod is refused for its first few seconds**, until the policy controller has picked it up. Wait 15 seconds before
+  connecting.
+- **A pod that's shutting down still shows as running.** After a restart, make sure you're connecting to the new pod.
+
 ## Denying egress
 
 Set `default_deny_egress` on a [namespace](../tfmodules/namespace/) if nothing in it ever connects out. It's all or
