@@ -38,7 +38,8 @@ module "namespace" {
 
   name = var.namespace
   # Multus installs itself into the node's CNI directories, so it mounts host paths and runs privileged
-  pod_security = "privileged"
+  pod_security         = "privileged"
+  default_deny_ingress = false
 }
 
 moved {

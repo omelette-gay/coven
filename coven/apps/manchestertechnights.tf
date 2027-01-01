@@ -1,8 +1,9 @@
 module "manchestertechnights_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "manchestertechnights"
-  allowed_hostnames = ["manchestertechnights.org", "www.manchestertechnights.org"]
+  name                 = "manchestertechnights"
+  allowed_hostnames    = ["manchestertechnights.org", "www.manchestertechnights.org"]
+  default_deny_ingress = false
 }
 
 module "manchestertechnights_ghcr_credentials" {

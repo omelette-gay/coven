@@ -16,8 +16,9 @@ terraform {
 module "namespace" {
   source = "../namespace"
 
-  name              = "glitchtip"
-  allowed_hostnames = [var.host]
+  name                 = "glitchtip"
+  allowed_hostnames    = [var.host]
+  default_deny_ingress = false
 }
 
 moved {

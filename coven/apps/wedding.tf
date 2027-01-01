@@ -1,8 +1,9 @@
 module "wedding_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "wedding"
-  allowed_hostnames = ["wedding.omelette.gay"]
+  name                 = "wedding"
+  allowed_hostnames    = ["wedding.omelette.gay"]
+  default_deny_ingress = false
 }
 
 module "wedding_ghcr_credentials" {

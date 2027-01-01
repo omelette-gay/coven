@@ -1,9 +1,10 @@
 module "home_assistant_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "home-assistant"
-  allowed_hostnames = ["home.gs.omelette.gay"]
-  allowed_networks  = [module.home_assistant_address.name, module.matter_server_address.name]
+  name                 = "home-assistant"
+  allowed_hostnames    = ["home.gs.omelette.gay"]
+  allowed_networks     = [module.home_assistant_address.name, module.matter_server_address.name]
+  default_deny_ingress = false
 }
 
 module "home_assistant_ghcr_credentials" {

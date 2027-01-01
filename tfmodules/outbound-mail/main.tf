@@ -29,7 +29,8 @@ terraform {
 module "namespace" {
   source = "../namespace"
 
-  name = var.namespace
+  name                 = var.namespace
+  default_deny_ingress = false
 }
 
 moved {

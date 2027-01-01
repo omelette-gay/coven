@@ -141,6 +141,39 @@ working.
 
 The list is for the namespace, so repos that share one, such as `pling-org-uk`'s, can all serve its hostnames.
 
+## Letting traffic in
+
+A new app's namespace refuses traffic from other namespaces, including Traefik and Prometheus, unless a NetworkPolicy
+allows it (see [network policies](./network-policies.md)). Put the allows in the app's own chart, next to the ports and
+labels they use. For a website:
+
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: example
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080 # the pod's port, not the Service's
+```
+
+For metrics, allow `monitoring` and `app.kubernetes.io/name: prometheus` in the same way. Pods in the same namespace can
+already reach each other, and Let's Encrypt's challenges work without an allow.
+
+Apps with `default_deny_ingress = false` in their file in `coven/apps/` don't have this yet.
+
 ## Publishing a port
 
 Websites don't need this, as they go through Traefik. For anything else, such as a game server, use a `LoadBalancer`

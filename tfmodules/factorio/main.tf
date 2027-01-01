@@ -28,9 +28,10 @@ locals {
 module "namespace" {
   source = "../namespace"
 
-  name              = "factorio-${var.server_id}"
-  allowed_hostnames = var.dns == null ? [] : ["factorio-svc.${var.dns.hostname}"]
-  allowed_ports     = ["${var.port}/UDP"]
+  name                 = "factorio-${var.server_id}"
+  allowed_hostnames    = var.dns == null ? [] : ["factorio-svc.${var.dns.hostname}"]
+  allowed_ports        = ["${var.port}/UDP"]
+  default_deny_ingress = false
 }
 
 moved {

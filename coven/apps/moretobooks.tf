@@ -1,8 +1,9 @@
 module "moretobooks_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "moretobooks"
-  allowed_hostnames = ["moretobooks.com", "www.moretobooks.com"]
+  name                 = "moretobooks"
+  allowed_hostnames    = ["moretobooks.com", "www.moretobooks.com"]
+  default_deny_ingress = false
 }
 
 module "moretobooks_ghcr_credentials" {

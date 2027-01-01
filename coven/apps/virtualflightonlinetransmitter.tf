@@ -1,8 +1,9 @@
 module "virtualflightonlinetransmitter_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "virtualflightonlinetransmitter"
-  allowed_hostnames = ["radar.omelette.gay"]
+  name                 = "virtualflightonlinetransmitter"
+  allowed_hostnames    = ["radar.omelette.gay"]
+  default_deny_ingress = false
 }
 
 module "virtualflightonlinetransmitter_deployment" {

@@ -22,8 +22,9 @@ locals {
 module "namespace" {
   source = "../namespace"
 
-  name              = var.namespace
-  allowed_hostnames = [local.host]
+  name                 = var.namespace
+  allowed_hostnames    = [local.host]
+  default_deny_ingress = false
 }
 
 moved {
