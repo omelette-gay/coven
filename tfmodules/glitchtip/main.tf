@@ -288,6 +288,21 @@ resource "helm_release" "this" {
       valkey = {
         podLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
         resources = { requests = { cpu = "10m", memory = "32Mi" } }
+        networkPolicy = {
+          ingress = [
+            {
+              from  = [{ podSelector = { matchLabels = { "app.kubernetes.io/name" = "glitchtip" } } }]
+              ports = [{ port = 6379, protocol = "TCP" }]
+            },
+            {
+              from = [{
+                namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = "monitoring" } }
+                podSelector       = { matchLabels = { "app.kubernetes.io/name" = "prometheus" } }
+              }]
+              ports = [{ port = 9121, protocol = "TCP" }]
+            },
+          ]
+        }
         metrics = {
           enabled  = true
           exporter = { resources = { requests = { cpu = "10m", memory = "48Mi" } } }
