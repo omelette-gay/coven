@@ -132,10 +132,10 @@ module "keycloak_client" {
   client_name         = "Example"
   valid_redirect_uris = ["https://${var.domain}/oidc/callback"]
   client_roles        = ["admin", "user"]
-  k8s_namespace       = kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace       = module.namespace.name
   k8s_secret_name     = "example-oidc"
 
-  depends_on = [kubernetes_namespace_v1.this]
+  depends_on = [module.namespace]
 }
 ```
 

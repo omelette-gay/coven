@@ -17,7 +17,7 @@ locals {
     expression = "namespaceObject.metadata.?annotations[?'omelette.gay/allowed-hostnames'].orValue('').split(',').filter(h, h != '')"
   }
 
-  allowed_message = "to allow it, add it to the namespace's omelette.gay/allowed-hostnames annotation in the coven repo (allowed_hostnames in the app-namespace module, for a self-deploying app)."
+  allowed_message = "to allow it, add it to the namespace's omelette.gay/allowed-hostnames annotation in the coven repo (allowed_hostnames in the namespace module)."
 
   policies = {
     hostnames-ingress = {

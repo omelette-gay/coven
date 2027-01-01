@@ -19,16 +19,16 @@ locals {
   base_path = trimprefix(var.url, "https://${local.host}")
 }
 
-resource "kubernetes_namespace_v1" "keycloak" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = {
-      "omelette.gay/allowed-hostnames" = local.host
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = var.namespace
+  allowed_hostnames = [local.host]
+}
+
+moved {
+  from = kubernetes_namespace_v1.keycloak
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 locals {
@@ -42,7 +42,7 @@ locals {
 module "keycloak_db" {
   source = "../postgres-cluster"
 
-  namespace        = kubernetes_namespace_v1.keycloak.metadata[0].name
+  namespace        = module.namespace.name
   database         = "keycloak"
   postgresql_major = local.postgresql_major
   instances        = var.postgresql_instances
@@ -77,7 +77,7 @@ resource "kubernetes_secret_v1" "keycloak_bootstrap_admin" {
 
   metadata {
     name      = "keycloak-bootstrap-admin"
-    namespace = kubernetes_namespace_v1.keycloak.metadata[0].name
+    namespace = module.namespace.name
   }
 
   data = {
@@ -90,7 +90,7 @@ resource "kubernetes_secret_v1" "keycloak_bootstrap_admin" {
 # provider, which needs Keycloak running.
 resource "helm_release" "keycloak" {
   name        = "keycloak"
-  namespace   = kubernetes_namespace_v1.keycloak.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://codecentric.github.io/helm-charts"
   chart       = "keycloakx"
   version     = "7.4.1"
@@ -100,7 +100,7 @@ resource "helm_release" "keycloak" {
   max_history = 10
 
   values = [yamlencode({
-    podLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.keycloak.metadata[0].name }
+    podLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
     command = [
       "/opt/keycloak/bin/kc.sh",
       "start",

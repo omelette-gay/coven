@@ -5,7 +5,7 @@ module "longhorn" {
 
   backup_bucket = var.backup_bucket
 
-  monitoring_namespace         = kubernetes_namespace_v1.monitoring.metadata[0].name
+  monitoring_namespace         = module.monitoring_namespace.name
   over_provisioning_percentage = var.longhorn_over_provisioning_percentage
 
   # its ServiceMonitor needs the CRDs

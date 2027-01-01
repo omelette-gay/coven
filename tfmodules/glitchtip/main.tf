@@ -13,16 +13,16 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name = "glitchtip"
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = {
-      "omelette.gay/allowed-hostnames" = var.host
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = "glitchtip"
+  allowed_hostnames = [var.host]
+}
+
+moved {
+  from = kubernetes_namespace_v1.this
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # GlitchTip's Django SECRET_KEY, kept in Vault and synced by External Secrets Operator, so it isn't in Terraform state.
@@ -35,7 +35,7 @@ module "secret_key" {
   keys                     = { SECRET_KEY = 64 }
   vault_secret_name        = "glitchtip/secret-key"
   k8s_secret_name          = "glitchtip-secret-key"
-  k8s_namespace            = kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace            = module.namespace.name
   k8s_service_account_name = "glitchtip-secret-key"
   vault_role_name          = "glitchtip-secret-key"
 
@@ -52,7 +52,7 @@ module "keycloak_client" {
   client_id           = "glitchtip"
   client_name         = "GlitchTip"
   valid_redirect_uris = ["https://${var.host}/accounts/oidc/keycloak/login/callback/"]
-  k8s_namespace       = kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace       = module.namespace.name
   k8s_secret_name     = "glitchtip-oidc"
 }
 
@@ -60,8 +60,8 @@ module "object_store" {
   source = "../object-store"
 
   name      = "glitchtip"
-  namespace = kubernetes_namespace_v1.this.metadata[0].name
-  part_of   = kubernetes_namespace_v1.this.metadata[0].name
+  namespace = module.namespace.name
+  part_of   = module.namespace.name
   buckets   = ["glitchtip"]
 
   memory_request = "112Mi"
@@ -79,7 +79,7 @@ locals {
 module "block_metrics_path" {
   source = "../traefik-block-path"
 
-  namespace       = kubernetes_namespace_v1.this.metadata[0].name
+  namespace       = module.namespace.name
   host            = var.host
   path_regexp     = "^/metrics"
   tls_secret_name = local.tls_secret_name
@@ -104,7 +104,7 @@ module "backup_gcp_credentials" {
   credential_type               = "sa-key"
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
-  k8s_namespace                 = kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace                 = module.namespace.name
   k8s_secret_name               = "glitchtip-gcp-backup-creds"
   test_restore                  = true
 }
@@ -115,7 +115,7 @@ module "backup_gcp_credentials" {
 module "db" {
   source = "../postgres-cluster"
 
-  namespace        = kubernetes_namespace_v1.this.metadata[0].name
+  namespace        = module.namespace.name
   database         = "glitchtip"
   owner            = "glitchtip"
   postgresql_major = local.postgresql_major
@@ -146,7 +146,7 @@ resource "kubernetes_labels" "object_store_backup" {
   kind        = "PersistentVolumeClaim"
   metadata {
     name      = "glitchtip-rustfs-data"
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
+    namespace = module.namespace.name
   }
   labels = {
     "recurring-job.longhorn.io/${var.longhorn_recurring_job_name}" = "enabled"
@@ -168,7 +168,7 @@ module "object_store_restore_test" {
 
 resource "helm_release" "this" {
   name          = "glitchtip"
-  namespace     = kubernetes_namespace_v1.this.metadata[0].name
+  namespace     = module.namespace.name
   repository    = "https://gitlab.com/api/v4/projects/16325141/packages/helm/stable"
   chart         = "glitchtip"
   version       = "9.2.0"
@@ -291,7 +291,7 @@ resource "helm_release" "this" {
       # The chart's default requests are well above what Valkey uses; its default limits stay. The chart can only label
       # Valkey's pods, not GlitchTip's own
       valkey = {
-        podLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.this.metadata[0].name }
+        podLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
         resources = { requests = { cpu = "10m", memory = "32Mi" } }
         metrics = {
           enabled  = true
@@ -328,7 +328,7 @@ resource "terraform_data" "oidc_secret_revision" {
 resource "kubernetes_job_v1" "configure_oidc" {
   metadata {
     name      = "glitchtip-configure-oidc"
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
+    namespace = module.namespace.name
   }
 
   spec {
@@ -425,7 +425,7 @@ resource "kubernetes_manifest" "probe" {
     kind       = "Probe"
     metadata = {
       name      = "glitchtip-https"
-      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      namespace = module.namespace.name
     }
     spec = {
       interval = "60s"
@@ -434,7 +434,7 @@ resource "kubernetes_manifest" "probe" {
       targets = {
         staticConfig = {
           static = ["https://${var.host}/"]
-          labels = { part_of = kubernetes_namespace_v1.this.metadata[0].name }
+          labels = { part_of = module.namespace.name }
         }
       }
     }

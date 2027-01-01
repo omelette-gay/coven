@@ -13,14 +13,17 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "longhorn" {
-  metadata {
-    name = var.namespace
-    labels = {
-      # Longhorn's manager, engine and CSI pods are privileged and mount host paths, to manage disks on the node
-      "pod-security.kubernetes.io/enforce" = "privileged"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+  # Longhorn's manager, engine and CSI pods are privileged and mount host paths, to manage disks on the node
+  pod_security = "privileged"
+}
+
+moved {
+  from = kubernetes_namespace_v1.longhorn
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # The host packages Longhorn needs (iSCSI) are installed by Ansible. The backup target's credentials and the recurring
@@ -28,7 +31,7 @@ resource "kubernetes_namespace_v1" "longhorn" {
 # resources.
 resource "helm_release" "longhorn" {
   name        = "longhorn"
-  namespace   = kubernetes_namespace_v1.longhorn.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://charts.longhorn.io"
   chart       = "longhorn"
   version     = "1.13.1"
@@ -85,7 +88,7 @@ resource "helm_release" "longhorn" {
 resource "kubernetes_network_policy_v1" "longhorn_ui" {
   metadata {
     name      = "longhorn-ui"
-    namespace = kubernetes_namespace_v1.longhorn.metadata[0].name
+    namespace = module.namespace.name
   }
 
   spec {

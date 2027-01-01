@@ -1,17 +1,18 @@
 # Holds several releases, so the stack makes it rather than a module. The platform stack has a copy of the name (in its
 # main.tf).
-resource "kubernetes_namespace_v1" "monitoring" {
-  metadata {
-    name = "monitoring"
-    labels = {
-      # node-exporter uses the host's namespaces and mounts host paths to report on the node, and Alloy mounts host
-      # paths to read pod logs
-      "pod-security.kubernetes.io/enforce" = "privileged"
-    }
-    annotations = {
-      "omelette.gay/allowed-hostnames" = var.grafana_host
-    }
-  }
+module "monitoring_namespace" {
+  source = "../namespace"
+
+  name              = "monitoring"
+  allowed_hostnames = [var.grafana_host]
+  # node-exporter uses the host's namespaces and mounts host paths to report on the node, and Alloy mounts host
+  # paths to read pod logs
+  pod_security = "privileged"
+}
+
+moved {
+  from = kubernetes_namespace_v1.monitoring
+  to   = module.monitoring_namespace.kubernetes_namespace_v1.this
 }
 
 # The Prometheus Operator's CRDs, on their own so they can be installed before Longhorn, whose ServiceMonitor needs them,
@@ -20,7 +21,7 @@ resource "kubernetes_namespace_v1" "monitoring" {
 # chart keeps the CRDs if the release is ever deleted.
 resource "helm_release" "prometheus_operator_crds" {
   name        = "prometheus-operator-crds"
-  namespace   = kubernetes_namespace_v1.monitoring.metadata[0].name
+  namespace   = module.monitoring_namespace.name
   repository  = "https://prometheus-community.github.io/helm-charts"
   chart       = "prometheus-operator-crds"
   version     = "34.0.0"
@@ -35,7 +36,7 @@ resource "helm_release" "prometheus_operator_crds" {
 module "kube_prometheus_stack" {
   source = "../kube-prometheus-stack"
 
-  namespace          = kubernetes_namespace_v1.monitoring.metadata[0].name
+  namespace          = module.monitoring_namespace.name
   cluster_domain     = var.cluster_domain
   grafana_host       = var.grafana_host
   cluster_issuer     = var.cluster_issuer

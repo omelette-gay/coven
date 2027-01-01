@@ -5,7 +5,7 @@ so one with no list can't publish any. Called by the bootstrap stack.
 
 The list is the `omelette.gay/allowed-ports` annotation on the `Namespace`, such as `80/TCP,443/TCP`. Terraform sets it
 where it creates the namespace: the game servers' modules fill it in from their own port, and self-deploying apps' come
-from `allowed_ports` in [app-namespace](../app-namespace/). Apps can't edit their own `Namespace`, so they can't change
+from `allowed_ports` in [namespace](../namespace/). Apps can't edit their own `Namespace`, so they can't change
 it.
 
 - **`LoadBalancer`** Services can only use ports on the list. k3s opens these on the node itself.

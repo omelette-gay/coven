@@ -13,16 +13,16 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "vault" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = {
-      "omelette.gay/allowed-hostnames" = var.host
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = var.namespace
+  allowed_hostnames = [var.host]
+}
+
+moved {
+  from = kubernetes_namespace_v1.vault
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 locals {
@@ -34,7 +34,7 @@ locals {
 module "block_metrics_path" {
   source = "../traefik-block-path"
 
-  namespace       = kubernetes_namespace_v1.vault.metadata[0].name
+  namespace       = module.namespace.name
   host            = var.host
   path_regexp     = "^/v1/sys/metrics"
   tls_secret_name = local.tls_secret_name
@@ -44,7 +44,7 @@ module "block_metrics_path" {
 # doesn't restart Vault's pod when it's upgraded, so upgrades don't seal it: that only happens when the pod next restarts.
 resource "helm_release" "vault" {
   name        = "vault"
-  namespace   = kubernetes_namespace_v1.vault.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://helm.releases.hashicorp.com"
   chart       = "vault"
   version     = "0.35.0"
@@ -58,7 +58,7 @@ resource "helm_release" "vault" {
     }
     server = {
       # The StatefulSet only updates its pod when the pod is deleted, so the label reaches it at the next restart
-      extraLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.vault.metadata[0].name }
+      extraLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
       ingress = {
         enabled = true
         hosts   = [{ host = var.host }]
@@ -107,7 +107,7 @@ resource "helm_release" "vault" {
     # with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft
     # rule is enough.
     injector = {
-      extraLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.vault.metadata[0].name }
+      extraLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
       resources   = { requests = { cpu = "10m", memory = "80Mi" } }
       affinity = {
         podAntiAffinity = {

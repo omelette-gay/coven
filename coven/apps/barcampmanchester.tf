@@ -1,9 +1,14 @@
 module "barcampmanchester_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "barcampmanchester"
   allowed_hostnames = ["barcampmanchester.co.uk", "www.barcampmanchester.co.uk"]
-  ghcr_secret_name  = "ghcr-credentials"
+}
+
+module "barcampmanchester_ghcr_credentials" {
+  source = "../../tfmodules/ghcr-credentials"
+
+  namespace = module.barcampmanchester_namespace.name
 }
 
 module "barcampmanchester_deployment" {

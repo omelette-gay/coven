@@ -51,7 +51,7 @@ resource "kubernetes_manifest" "policy" {
         },
         {
           expression = "object.spec.type != 'LoadBalancer' || object.spec.ports.all(p, (string(p.port) + '/' + p.protocol) in variables.allowedPorts)"
-          message    = "Every LoadBalancer port must be one this namespace is allowed to use: to allow it, add it to the namespace's omelette.gay/allowed-ports annotation in the coven repo (allowed_ports in the app-namespace module, for a self-deploying app)."
+          message    = "Every LoadBalancer port must be one this namespace is allowed to use: to allow it, add it to the namespace's omelette.gay/allowed-ports annotation in the coven repo (allowed_ports in the namespace module)."
         },
       ]
     }

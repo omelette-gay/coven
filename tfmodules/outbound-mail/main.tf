@@ -26,13 +26,15 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "mail" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+}
+
+moved {
+  from = kubernetes_namespace_v1.mail
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 locals {
@@ -92,7 +94,7 @@ module "dkim_key" {
   vault_kv_mountpoint           = var.vault_kv_mountpoint
   vault_kubernetes_auth_backend = var.vault_kubernetes_auth_backend
   k8s_secret_name               = "dkim"
-  k8s_namespace                 = kubernetes_namespace_v1.mail.metadata[0].name
+  k8s_namespace                 = module.namespace.name
   k8s_service_account_name      = "outbound-mail-dkim"
   vault_role_name               = "outbound-mail-dkim"
 }
@@ -132,7 +134,7 @@ resource "hcloud_zone_rrset" "dmarc" {
 
 resource "helm_release" "mail" {
   name        = "mail"
-  namespace   = kubernetes_namespace_v1.mail.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://bokysan.github.io/docker-postfix"
   chart       = "mail"
   version     = "5.2.1"
@@ -142,7 +144,7 @@ resource "helm_release" "mail" {
 
   values = [yamlencode(merge(
     {
-      pod = { labels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.mail.metadata[0].name } }
+      pod = { labels = { "app.kubernetes.io/part-of" = module.namespace.name } }
       config = {
         general = { ALLOWED_SENDER_DOMAINS = var.domain }
         postfix = { myhostname = var.domain }

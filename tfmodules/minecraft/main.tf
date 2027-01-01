@@ -29,17 +29,17 @@ locals {
   init_image_tag = "1.38.0"
 }
 
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name = "minecraft-${var.server_id}"
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = merge(
-      { "omelette.gay/allowed-ports" = "${var.port}/TCP" },
-      var.dns == null ? {} : { "omelette.gay/allowed-hostnames" = "minecraft-svc.${var.dns.hostname}" },
-    )
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = "minecraft-${var.server_id}"
+  allowed_hostnames = var.dns == null ? [] : ["minecraft-svc.${var.dns.hostname}"]
+  allowed_ports     = ["${var.port}/TCP"]
+}
+
+moved {
+  from = kubernetes_namespace_v1.this
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # The RCON password lets the backup sidecar talk to the server. It's kept in Vault and synced by External Secrets
@@ -52,7 +52,7 @@ module "rcon" {
   keys                     = { "rcon-password" = 32 }
   vault_secret_name        = "minecraft/${var.server_id}/rcon"
   k8s_secret_name          = "${var.server_id}-rcon-password"
-  k8s_namespace            = resource.kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace            = module.namespace.name
   k8s_service_account_name = "minecraft-${var.server_id}-rcon"
   vault_role_name          = "minecraft-${var.server_id}-rcon"
 }
@@ -66,7 +66,7 @@ module "restic" {
   keys                     = { "restic-password" = 32 }
   vault_secret_name        = "minecraft/${var.server_id}/restic"
   k8s_secret_name          = "${var.server_id}-restic-password"
-  k8s_namespace            = resource.kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace            = module.namespace.name
   k8s_service_account_name = "minecraft-${var.server_id}-restic"
   vault_role_name          = "minecraft-${var.server_id}-restic"
 }
@@ -78,7 +78,7 @@ resource "kubernetes_persistent_volume_claim_v1" "backups" {
 
   metadata {
     name      = "${var.server_id}-minecraft-restic"
-    namespace = resource.kubernetes_namespace_v1.this.metadata[0].name
+    namespace = module.namespace.name
     labels = var.longhorn_recurring_job_name != null ? {
       "recurring-job.longhorn.io/source"                             = "enabled"
       "recurring-job.longhorn.io/${var.longhorn_recurring_job_name}" = "enabled"
@@ -106,7 +106,7 @@ resource "kubernetes_persistent_volume_claim_v1" "backups" {
 
 resource "helm_release" "minecraft" {
   name        = var.server_id
-  namespace   = resource.kubernetes_namespace_v1.this.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://itzg.github.io/minecraft-server-charts/"
   chart       = "minecraft"
   version     = "5.4.2"
@@ -114,7 +114,7 @@ resource "helm_release" "minecraft" {
   max_history = 10
   values = [
     yamlencode({
-      podLabels = { "app.kubernetes.io/part-of" = resource.kubernetes_namespace_v1.this.metadata[0].name }
+      podLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
       image = {
         tag        = local.server_image_tag
         pullPolicy = "IfNotPresent"
@@ -312,7 +312,7 @@ resource "hcloud_zone_rrset" "srv" {
 resource "kubernetes_config_map_v1" "prometheus_exporter_config" {
   metadata {
     name      = "${var.server_id}-minecraft-prometheus-config"
-    namespace = resource.kubernetes_namespace_v1.this.metadata[0].name
+    namespace = module.namespace.name
   }
 
   data = {
@@ -362,7 +362,7 @@ resource "kubernetes_manifest" "minecraft_pod_monitor" {
     kind       = "PodMonitor"
     metadata = {
       name      = "${var.server_id}-minecraft"
-      namespace = resource.kubernetes_namespace_v1.this.metadata[0].name
+      namespace = module.namespace.name
     }
     spec = {
       # Selects the Minecraft pod created by the helm chart

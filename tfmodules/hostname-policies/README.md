@@ -5,7 +5,7 @@ namespace, so one with no list can't serve any. Called by the bootstrap stack.
 
 The list is the `omelette.gay/allowed-hostnames` annotation on the `Namespace`, separated by commas. Terraform sets it
 where it creates the namespace: each service's module fills it in from its own hostname, and self-deploying apps' come
-from `allowed_hostnames` in [app-namespace](../app-namespace/). Apps can't edit their own `Namespace`, so they can't
+from `allowed_hostnames` in [namespace](../namespace/). Apps can't edit their own `Namespace`, so they can't
 change it.
 
 | Policy | What it checks |

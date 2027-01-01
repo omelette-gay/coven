@@ -1,5 +1,5 @@
 module "virtualflightonlinetransmitter_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "virtualflightonlinetransmitter"
   allowed_hostnames = ["radar.omelette.gay"]

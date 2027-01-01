@@ -51,8 +51,8 @@ pods from their neighbours, so that one compromised pod can't reach the rest of 
 
 ### Who owns what
 
-- **This repo denies.** It creates every namespace, so it adds the default deny there. For self-deploying apps that's
-  the `app-namespace` module, so a new app is protected even if nobody thinks about it.
+- **This repo denies.** It creates every namespace, so it adds the default deny there, in
+  the `namespace` module, so a new app is protected even if nobody thinks about it.
 - **Whoever deploys the workload allows.** For services in this repo, that's the service's module. Self-deploying apps
   put their allows (Traefik, Prometheus, their database's operator) in their own Helm charts, next to the ports and
   labels they refer to.

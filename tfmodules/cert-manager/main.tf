@@ -13,18 +13,20 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "cert_manager" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+}
+
+moved {
+  from = kubernetes_namespace_v1.cert_manager
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 resource "helm_release" "cert_manager" {
   name        = "cert-manager"
-  namespace   = kubernetes_namespace_v1.cert_manager.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://charts.jetstack.io"
   chart       = "cert-manager"
   version     = "v1.22.0"
@@ -51,7 +53,7 @@ resource "helm_release" "cert_manager" {
 # ClusterIssuer is made by platform, as it needs Vault configured.
 resource "helm_release" "letsencrypt_issuer" {
   name        = "letsencrypt-issuer"
-  namespace   = kubernetes_namespace_v1.cert_manager.metadata[0].name
+  namespace   = module.namespace.name
   chart       = "${path.module}/charts/letsencrypt-issuer"
   atomic      = true
   wait        = true
