@@ -22,7 +22,5 @@ k3s_agent:
   node-taint:
     - coven.omelette.gay/location=gs:NoSchedule
 
-firewall_mode: enforce
-
 # while multus_network_policy_mode is log, in coven/bootstrap/main.tf
 firewall_log_pod_networks: true

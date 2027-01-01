@@ -270,8 +270,7 @@ Three things control traffic coming in:
 
 - **The node firewall** decides what can reach a node from outside, and what pods can reach on their own node. Ansible
   sets it up ([roles/omelette.firewall](../roles/omelette.firewall/)), and the ports open to the internet are listed in
-  the inventory. On strix it only logs what it would refuse for now (`firewall_mode`). See
-  [ADR 019](./adr/019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md).
+  the inventory. See [ADR 019](./adr/019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md).
 - **NetworkPolicies** decide which pods can reach each other. This repo denies traffic between namespaces by default, and
   whoever deploys an app allows what it needs. We're still rolling this out, so not every namespace has its default deny
   yet (#139). See [ADR 017](./adr/017-deny-traffic-between-namespaces-by-default.md).
