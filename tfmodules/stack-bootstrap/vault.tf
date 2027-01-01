@@ -10,7 +10,6 @@ module "vault" {
     helm_release.prometheus_operator_crds,
     module.longhorn,
     module.cert_manager,
-    kubernetes_manifest.redirect_https,
   ]
 }
 
