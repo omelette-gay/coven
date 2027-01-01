@@ -10,8 +10,9 @@ to the right service based on this (each ingress usually registers a hostname an
 To finetune the Traefik configuration for a specific ingress, Traefik will look at the annotations on the Ingress
 object in k8s and alter its configuration accordingly. [The list of annotations that can be added to an Ingress is in the Traefik documentation](https://doc.traefik.io/traefik/routing/providers/kubernetes-ingress/).
 
-One annotation we can add is `traefik.ingress.kubernetes.io/router.middlewares: kube-system-redirect-https@kubernetescrd`
-which will redirect all http traffic to https.
+Traefik redirects all HTTP traffic to HTTPS, so an Ingress doesn't need to do anything for that. Older ones have a
+`traefik.ingress.kubernetes.io/router.middlewares: kube-system-redirect-https@kubernetescrd` annotation, which is no
+longer needed.
 
 ## Which hostnames a namespace can serve
 
@@ -28,6 +29,8 @@ access logs with `{namespace="kube-system", log_type="access"} | json`. Useful f
 `RequestPath`, `ClientHost` (the visitor's IP), `DownstreamStatus`, `RouterName` (which ingress handled it),
 `request_User-Agent` and `downstream_Content-Type`. Only the `User-Agent`, `Referer` and `Content-Type` headers are kept,
 so cookies and `Authorization` never reach Loki, and query strings are dropped from `RequestPath`.
+
+Requests on port 80 aren't logged, as Traefik redirects them before they reach a site. The HTTPS request that follows is.
 
 Requests that matched a router also get a `host` label (the site, lowercase), so you can select one site cheaply:
 `{log_type="access", host="example.org"}`. Requests to hosts we don't serve (mostly scanners) have no `host` label, to
