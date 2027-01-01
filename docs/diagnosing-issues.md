@@ -979,6 +979,10 @@ Only `main`'s copy of three reusable workflows, in the right environment, can lo
 - **GCP** (the `login to GCP` step, or the first Google API call): `unauthorized_client` from the token exchange
   (`sts.googleapis.com`), or `403` / `Permission ... denied` when Terraform or Ansible first uses Google.
 
+If it's a self-deploying app's own deploy that's refused, and the claim is `ref`, it isn't running on the app's `main`
+branch (see [what the app's repo needs](./deploying-apps.md#what-the-apps-repo-needs)). The rest of this is about this
+repository's workflows.
+
 Work out which claim didn't match:
 
 1. **Is the job running `main`'s copy of the reusable workflow?** The run's page shows which workflow file and ref each

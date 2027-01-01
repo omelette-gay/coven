@@ -81,10 +81,6 @@ module "example_sso" {                            # optional
 }
 ```
 
-In the app's deploy workflow, set these inputs of
-[vault-k8s-login-action](https://github.com/omelette-gay/vault-k8s-login-action/): `vault-github-role` and
-`vault-k8s-role` to `github-<role_name>` (`github-example-app` here), and `vault-k8s-namespace` to the namespace.
-
 The values in Vault aren't in the repo: write them with the Vault UI or CLI before the app uses them.
 
 The namespace's [Pod Security](./cluster-overview.md#pod-security) level is `baseline` unless `pod_security` sets it to
@@ -101,6 +97,19 @@ managed in the Keycloak UI. Any user in the realm can log in to any client, so r
 client to an app.
 
 Like every other change, it's applied when it's merged to `main` (see the [cluster overview](./cluster-overview.md)).
+
+## What the app's repo needs
+
+- **A default branch called `main`.** Vault only lets workflows running on `main` log in, so other branches, tags and
+  pull requests can't deploy. Any workflow on `main` can, whatever its file is called.
+- **A deploy workflow** that runs on pushes to `main`. Its deploy job needs the `id-token: write` permission, and these
+  inputs of [vault-k8s-login-action](https://github.com/omelette-gay/vault-k8s-login-action/): `vault-github-role` and
+  `vault-k8s-role` set to `github-<role_name>` (`github-example-app` above), and `vault-k8s-namespace` set to the
+  namespace.
+- **No `pull_request_target` workflows that run a pull request's code.** They run as `main`, even for a pull request
+  from a fork, so they could let anyone deploy.
+
+Anyone who can push to `main` can deploy, including Renovate, so only give write access to people who should be able to.
 
 ## What a deploy can manage
 
