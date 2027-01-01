@@ -26,6 +26,22 @@ alertmanager:
 %{ for rule in chain_rules ~}
       - ${jsonencode(rule)}
 %{ endfor ~}
+  # Only lets in what uses Alertmanager. The chart already allows Prometheus
+  networkPolicy:
+    enabled: true
+    additionalIngress:
+      - from:
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: grafana
+          # Its ruler sends our alerts on logs
+          - podSelector:
+              matchLabels:
+                app.kubernetes.io/name: loki
+                app.kubernetes.io/component: single-binary
+        ports:
+          - port: 9093
+            protocol: TCP
   # stop adding namespace restriction when installing alerting rules
   alertmanagerSpec:
     alertmanagerConfigMatcherStrategy:

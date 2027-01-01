@@ -84,6 +84,70 @@ resource "helm_release" "loki" {
   ]
 }
 
+locals {
+  loki_pod_labels = {
+    "app.kubernetes.io/name"     = "loki"
+    "app.kubernetes.io/instance" = "loki"
+  }
+}
+
+# Only lets in what uses Loki. The ports are named, as each of Loki's components has its own numbers.
+#
+# We don't use the chart's own policies (networkPolicy.enabled) because they also limit egress to this namespace and DNS.
+# That stops the rules sidecar reaching the Kubernetes API, so Loki never becomes ready. They'd also let in every pod in
+# the namespace
+resource "kubernetes_network_policy_v1" "loki" {
+  metadata {
+    name      = "loki"
+    namespace = var.namespace
+  }
+
+  spec {
+    # Loki, its gateway, its caches and its canary
+    pod_selector {
+      match_labels = local.loki_pod_labels
+    }
+    policy_types = ["Ingress"]
+
+    ingress {
+      from {
+        pod_selector {
+          match_labels = local.loki_pod_labels
+        }
+      }
+    }
+
+    # Only the gateway has this port
+    ingress {
+      from {
+        pod_selector {
+          match_expressions {
+            key      = "app.kubernetes.io/name"
+            operator = "In"
+            values   = ["alloy", "grafana"]
+          }
+        }
+      }
+      ports {
+        port     = "http"
+        protocol = "TCP"
+      }
+    }
+
+    ingress {
+      from {
+        pod_selector {
+          match_labels = { "app.kubernetes.io/name" = "prometheus" }
+        }
+      }
+      ports {
+        port     = "http-metrics"
+        protocol = "TCP"
+      }
+    }
+  }
+}
+
 # Our LogQL alert rules, one file per group in values/rules/. Loki's sidecar picks them up, so they need no restart
 resource "kubernetes_config_map_v1" "loki_alert_rules" {
   metadata {

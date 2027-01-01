@@ -30,6 +30,9 @@ Alloy skips Trivy's scan pods: their output is the scan report as compressed bas
 that's strix, so logging keeps working there when the WireGuard link is down (see
 [the cluster overview](../../docs/cluster-overview.md#nodes)). Alloy and Loki's canary run on every node regardless.
 
+A NetworkPolicy only lets in Alloy, Grafana, Prometheus and Loki's own pods. Anything else that needs to
+read or send logs has to be added to it. `kubectl port-forward` still works.
+
 ## When Loki can't be reached
 
 grimhilde's Alloy can't reach Loki while the home link is down, and neither node's can while Loki itself is down. Alloy
