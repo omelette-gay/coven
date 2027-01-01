@@ -46,8 +46,9 @@ pods from their neighbours, so that one compromised pod can't reach the rest of 
   tighten others where it's worth it: databases, and namespaces that several apps share.
 - **An allow for another namespace always names that namespace and a port**, and the pods in it where we can. A pod
   label alone isn't enough, as any app can put any label on its pods.
-- **`kube-system` is the exception**, as it runs what everything else depends on and takes traffic from outside. Game
-  servers accept players from anywhere, on their game ports only. Any other exception needs a comment saying why.
+- **`kube-system` is the exception**, as it runs what everything else depends on and takes traffic from outside. Only
+  Traefik's dashboard has a policy there. Game servers accept players from anywhere, on their game ports only. Any other
+  exception needs a comment saying why.
 
 ### Who owns what
 

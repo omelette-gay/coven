@@ -63,6 +63,7 @@ These stop what's deployed in one namespace from affecting others:
 | `mariadb-references` | MariaDB resources that point at a database in another namespace |
 | `traefik-forward-auth` | `forwardAuth` middlewares |
 | `traefik-internal-services` | `IngressRoute`s that use Traefik's internal services, such as its dashboard, apart from `noop@internal` |
+| `traefik-middleware-services` | `errors` and `tap` middlewares that use Traefik's internal services |
 | `default-network-policies` | Changing or deleting the NetworkPolicies the [namespace](../namespace/) module creates, except by someone who can delete the namespace |
 
 ## Egress

@@ -78,8 +78,8 @@ kubectl -n kube-system port-forward deployments/traefik 8080:8080
 kubectl -n longhorn-system port-forward svc/longhorn-frontend 8000:80
 ```
 
-The Traefik dashboard is enabled in "insecure" mode, which is fine as it isn't exposed anywhere other than through a
-port-forward.
+The Traefik dashboard is enabled in "insecure" mode. Its port isn't published, and a NetworkPolicy refuses connections to
+it from other pods, so a port-forward is the only way in.
 
 ## Web UIs
 
