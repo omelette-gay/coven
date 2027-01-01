@@ -28,6 +28,15 @@ moved {
 locals {
   # Created by cert-manager for the Ingress, and also used by the router that blocks the metrics path
   tls_secret_name = "vault-tls"
+
+  # Everything that connects to Vault, by namespace and pod labels. People and CI come through Traefik
+  clients = [
+    { namespace = "kube-system", pod_labels = { "app.kubernetes.io/name" = "traefik" } },
+    { namespace = "monitoring", pod_labels = { "app.kubernetes.io/name" = "prometheus" } },
+    { namespace = "external-secrets", pod_labels = { "app.kubernetes.io/name" = "external-secrets" } },
+    # For certificates from the vault ClusterIssuer
+    { namespace = "cert-manager", pod_labels = { "app.kubernetes.io/name" = "cert-manager" } },
+  ]
 }
 
 # Hides Vault's metrics from the web. Prometheus scrapes them inside the cluster.
@@ -69,6 +78,16 @@ resource "helm_release" "vault" {
         tls = [{
           hosts      = [var.host]
           secretName = local.tls_secret_name
+        }]
+      }
+      networkPolicy = {
+        enabled = true
+        ingress = [{
+          from = [for client in local.clients : {
+            namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = client.namespace } }
+            podSelector       = { matchLabels = client.pod_labels }
+          }]
+          ports = [{ port = 8200, protocol = "TCP" }]
         }]
       }
       dataStorage = {
