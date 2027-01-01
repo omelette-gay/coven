@@ -59,6 +59,5 @@ module "kube_prometheus_stack" {
     module.longhorn,
     module.cnpg,
     module.cert_manager,
-    kubernetes_manifest.redirect_https,
   ]
 }

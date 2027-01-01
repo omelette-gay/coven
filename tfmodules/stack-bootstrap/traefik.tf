@@ -88,25 +88,6 @@ resource "kubernetes_annotations" "kube_system_allowed_ports" {
   field_manager = "Terraform-allowed-ports"
 }
 
-# Traefik redirects to HTTPS itself (above), so Ingresses no longer need this. Traefik drops routes whose middleware is
-# missing, so only remove it once nothing uses it, including self-deploying apps
-resource "kubernetes_manifest" "redirect_https" {
-  manifest = {
-    apiVersion = "traefik.io/v1alpha1"
-    kind       = "Middleware"
-    metadata = {
-      name      = "redirect-https"
-      namespace = "kube-system"
-    }
-    spec = {
-      redirectScheme = {
-        scheme    = "https"
-        permanent = true
-      }
-    }
-  }
-}
-
 # Adds Traefik's HTTP routing resources to the built-in admin role, which apps' deploy roles use (see
 # docs/deploying-apps.md). TLSOptions and TLSStores are left out, as one named "default" applies to the whole cluster, and
 # so are TraefikServices, which could use Traefik's internal services.
