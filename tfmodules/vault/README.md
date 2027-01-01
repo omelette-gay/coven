@@ -7,3 +7,6 @@ Vault is configured by the platform stack, through the vault provider, once it h
 (see [bootstrapping](../../docs/bootstrapping.md)). The chart doesn't restart Vault's pod when it's upgraded, so an
 upgrade doesn't seal it; that only happens when the pod next restarts. After changing Vault's config, restart it yourself
 and unseal it (see [running Vault](../../docs/vault.md#restarting-and-unsealing)).
+
+Only Traefik, Prometheus, External Secrets and cert-manager can connect to Vault, through the chart's NetworkPolicy. To
+let something else connect, add it to `clients` in `main.tf`.

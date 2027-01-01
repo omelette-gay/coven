@@ -28,6 +28,15 @@ moved {
 locals {
   # Created by cert-manager for the Ingress, and also used by the router that blocks the metrics path
   tls_secret_name = "vault-tls"
+
+  # Everything that connects to Vault, by namespace and pod labels. People and CI come through Traefik
+  clients = [
+    { namespace = "kube-system", pod_labels = { "app.kubernetes.io/name" = "traefik" } },
+    { namespace = "monitoring", pod_labels = { "app.kubernetes.io/name" = "prometheus" } },
+    { namespace = "external-secrets", pod_labels = { "app.kubernetes.io/name" = "external-secrets" } },
+    # For certificates from the vault ClusterIssuer
+    { namespace = "cert-manager", pod_labels = { "app.kubernetes.io/name" = "cert-manager" } },
+  ]
 }
 
 # Hides Vault's metrics from the web. Prometheus scrapes them inside the cluster.
@@ -71,6 +80,16 @@ resource "helm_release" "vault" {
           secretName = local.tls_secret_name
         }]
       }
+      networkPolicy = {
+        enabled = true
+        ingress = [{
+          from = [for client in local.clients : {
+            namespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = client.namespace } }
+            podSelector       = { matchLabels = client.pod_labels }
+          }]
+          ports = [{ port = 8200, protocol = "TCP" }]
+        }]
+      }
       dataStorage = {
         labels = var.data_storage_labels
       }
@@ -103,30 +122,8 @@ resource "helm_release" "vault" {
       }
     }
     ui = { enabled = true }
-    # The chart's default is a hard anti-affinity, so a rollout's new pod can't start on the node the old one is on, and
-    # with a single node (the testlab, or coven with a node down) the rollout never finishes. With one replica a soft
-    # rule is enough.
-    injector = {
-      extraLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
-      resources   = { requests = { cpu = "10m", memory = "80Mi" } }
-      affinity = {
-        podAntiAffinity = {
-          preferredDuringSchedulingIgnoredDuringExecution = [{
-            weight = 100
-            podAffinityTerm = {
-              labelSelector = {
-                matchLabels = {
-                  "app.kubernetes.io/name"     = "vault-agent-injector"
-                  "app.kubernetes.io/instance" = "vault"
-                  component                    = "webhook"
-                }
-              }
-              topologyKey = "kubernetes.io/hostname"
-            }
-          }]
-        }
-      }
-    }
+    # Our apps get their secrets through External Secrets, so nothing needs the injector
+    injector = { enabled = false }
     serverTelemetry = {
       serviceMonitor = { enabled = true }
     }
