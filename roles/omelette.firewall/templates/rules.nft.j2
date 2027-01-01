@@ -75,6 +75,8 @@ table inet omelette_firewall {
     type filter hook forward priority -10; policy accept;
 
     iifname != { "cni0", "flannel.1" } accept
+    # Pods only have link-local IPv6 addresses, which don't leave the node. `ip daddr` doesn't match IPv6 at all
+    meta nfproto ipv6 accept
     ip daddr != {{ firewall_home_network }} accept
     ct state established,related accept
 {% if other_nodes %}
