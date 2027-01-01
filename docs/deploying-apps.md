@@ -147,6 +147,8 @@ refuse anything else when the app deploys, and the error says which rule it brok
   only add other matchers with `&&`. Use backticks, and a route for each host instead of `||`.
 - **external-dns annotations**: only `external-dns.kubernetes.io/hostname`, with hostnames from the list. Most apps
   don't need it, as external-dns uses the hosts in the `Ingress`.
+- **Certificates**: get them from cert-manager's `ClusterIssuer`s, for hostnames from the list or the app's own Services.
+  An `Issuer` is refused, and so is a Secret with a `tls.crt` from anything else, including External Secrets.
 
 To give an app another hostname, add it to the list and merge that before deploying the app with it. To take one away,
 remove it from the app first: the policies only check changes, so taking it off the list leaves existing routes

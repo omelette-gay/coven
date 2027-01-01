@@ -9,8 +9,8 @@ terraform {
   }
 }
 
-# Each file has the policies for one area. They all need rules and validations, and can have variables and
-# matchConditions.
+# Each file has the policies for one area. They all need rules and validations, and can have variables, matchConditions
+# and excluded_namespaces.
 locals {
   policies = merge(
     local.hostname_policies,
@@ -18,6 +18,7 @@ locals {
     local.database_policies,
     local.traefik_policies,
     local.network_policy_policies,
+    local.certificate_policies,
   )
 
   # Whether the request is from Terraform, an admin, or Kubernetes deleting everything in a namespace that's being
@@ -47,7 +48,7 @@ resource "kubernetes_manifest" "policy" {
   }
 }
 
-# With no matchResources, these apply to every namespace
+# These apply to every namespace, apart from any in excluded_namespaces
 resource "kubernetes_manifest" "binding" {
   for_each = local.policies
 
@@ -57,9 +58,20 @@ resource "kubernetes_manifest" "binding" {
     metadata = {
       name = each.key
     }
-    spec = {
-      policyName        = kubernetes_manifest.policy[each.key].manifest.metadata.name
-      validationActions = ["Deny"]
-    }
+    spec = merge(
+      {
+        policyName        = kubernetes_manifest.policy[each.key].manifest.metadata.name
+        validationActions = ["Deny"]
+      },
+      { for field, namespaces in { matchResources = try(each.value.excluded_namespaces, []) } : field => {
+        namespaceSelector = {
+          matchExpressions = [{
+            key      = "kubernetes.io/metadata.name"
+            operator = "NotIn"
+            values   = namespaces
+          }]
+        }
+      } if length(namespaces) > 0 },
+    )
   }
 }

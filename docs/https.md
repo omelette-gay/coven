@@ -57,7 +57,8 @@ Rather than creating and managing certificates ourselves, we can use [cert-manag
 For each certificate we want, we can then instead an annotation to the ingress of `cert-manager.io/cluster-issuer: letsencrypt`
 and then configure the `tls` option to specify the secret the cert will be stored in. Cert manager will then request a
 certificate and store it in this secret - when Traefik goes and looks at the Ingress definition, it will then read the
-certificate from the secret which is managed by cert-manager.
+certificate from the secret which is managed by cert-manager. Certificates can only be for
+[hostnames the namespace can serve](#which-hostnames-a-namespace-can-serve), and only cert-manager can write them.
 
 Finally, we will need to create DNS entries for our services. [external-dns](https://kubernetes-sigs.github.io/external-dns/)
 can be used to do this to create entries in Hetzner's DNS manager based on the hostnames specified in the Ingress.

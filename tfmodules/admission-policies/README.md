@@ -25,6 +25,21 @@ so they're checked too.
 Taking a hostname off a list doesn't remove the routes that use it. The policies cover the kinds of route we use. Before
 letting apps create another kind, such as `IngressRouteTCP` or the Gateway API's routes, add a policy for it.
 
+## Certificates
+
+Certificates follow the same list, so that an app can't make one for another service's hostname:
+
+| Policy | What it checks |
+|---|---|
+| `certificates-names` | Every name on a cert-manager `Certificate` is on the list, is one of the namespace's own Services, or has no dots in it |
+| `certificates-databases` | The same, for the extra names a PostgreSQL or MariaDB database can add to its certificate, and for a `DatabaseRole` with a client certificate. Databases and their extra Services can't have dots in their own names |
+| `certificates-requests` | Only cert-manager creates `CertificateRequest`s, and apps can't create an `Issuer`. It doesn't apply to cert-manager's own namespace |
+| `certificates-secrets` | Only cert-manager and the PostgreSQL and MariaDB operators write a Secret's `tls.crt`. It doesn't apply to the namespaces of components that make their own |
+
+Terraform and admins can still write any `CertificateRequest`, `Issuer` or Secret. Before adding another operator that makes
+certificates in apps' namespaces, add its service account to `certificates-secrets`, and check what names it lets an app
+add.
+
 ## Ports
 
 A namespace can only publish the ports in its `omelette.gay/allowed-ports` annotation, such as `80/TCP,443/TCP`. It's set
@@ -50,4 +65,6 @@ These stop what's deployed in one namespace from affecting others:
 | `traefik-internal-services` | `IngressRoute`s that use Traefik's internal services, such as its dashboard, apart from `noop@internal` |
 | `default-network-policies` | Changing or deleting the NetworkPolicies the [namespace](../namespace/) module creates, except by someone who can delete the namespace |
 
-The limits on monitoring resources are settings in [kube-prometheus-stack](../kube-prometheus-stack/).
+The limits on monitoring resources are settings in [kube-prometheus-stack](../kube-prometheus-stack/). They don't stop an
+app's monitors and rules from setting another namespace's labels on its metrics and alerts. We accept that, as preventing
+it would mean changing how Prometheus labels everything.
