@@ -209,6 +209,13 @@ Service. First, in this repo:
 
 Merge both before deploying the app with it.
 
+## Reaching the home network
+
+Pods can't connect to anything on the home network, such as janus or a smart plug. The only way for an app to is its own
+address there, from [home-network-address](../tfmodules/home-network-address/), whose README covers what to add in this
+repo and in the app. The app has to run on grimhilde. Don't use host networking or add a firewall exception instead (see
+[ADR 019](./adr/019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md)).
+
 ## Labelling an app
 
 Label every pod the app runs, and give each of its `Probe`s a `part_of` label, with the app's name:

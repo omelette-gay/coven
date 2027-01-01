@@ -63,7 +63,8 @@ An existing app's allows are deployed before its namespace's deny is turned on.
 
 **Egress isn't denied by default**, but we limit it where that's cheap:
 
-- Public sites can't connect to the home network.
+- Pods can't connect to the home network, which the node firewall refuses (see
+  [ADR 019](./019-filter-traffic-to-the-nodes-with-our-own-nftables-table.md)).
 - Pods that never need to connect out, such as static sites, have no egress.
 - Services that make requests on users' behalf can't reach private addresses, as Grist and Outline already can't.
 

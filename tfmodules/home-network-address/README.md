@@ -1,7 +1,8 @@
 # Home network address
 
 Gives one pod its own address on the home network, as a second interface, `net1`, next to its normal one on the pod
-network. It needs [Multus](../multus/) on the node.
+network. It needs [Multus](../multus/) on the node. This is the only way for a workload to reach the home network: [the
+firewall](../../roles/omelette.firewall/README.md#pods-and-the-home-network) refuses everything else.
 [ADR 018](../../docs/adr/018-give-pods-home-network-addresses-with-multus.md) covers why.
 
 This makes a `NetworkAttachmentDefinition` with a fixed IP and MAC address, so only one pod can use it at a time. To

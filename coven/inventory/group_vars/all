@@ -21,6 +21,11 @@ ssh_users:
 
 firewall_mode: enforce
 
+firewall_home_network: "{{ wireguard_ipv4_network }}"
+firewall_home_network_mode: enforce
+firewall_home_network_dns_servers:
+  - 192.168.178.1 # janus, which grimhilde uses
+
 wireguard_server_public_key: "{% if not bootstrap|default(false) %}{{ lookup('hashivault', 'wireguard/janus', 'public_key', mount_point=vault_kv_mountpoint, version=2, url=vault_url, verify=kubeconfig_require_secure|default(true)) }}{% endif %}"
 wireguard_server_preshared_key: "{% if not bootstrap|default(false) %}{{ lookup('hashivault', 'wireguard/janus', 'preshared_key', mount_point=vault_kv_mountpoint, version=2, url=vault_url, verify=kubeconfig_require_secure|default(true)) }}{% endif %}"
 wireguard_ipv4_network: 192.168.178.0/24

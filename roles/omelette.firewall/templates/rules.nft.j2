@@ -1,5 +1,7 @@
 {% set refuse = 'drop' if firewall_mode == 'enforce' else 'accept' %}
 {% set log_rate = '10/minute' if firewall_mode == 'enforce' else '20/second' %}
+{% set home_refuse = 'drop' if firewall_home_network_mode == 'enforce' else 'accept' %}
+{% set home_log_rate = '10/minute' if firewall_home_network_mode == 'enforce' else '20/second' %}
 {% set other_nodes = groups['all'] | difference([inventory_hostname]) | map('extract', hostvars, ['k3s_agent', 'node-ip']) | list %}
 # Managed by Ansible (roles/omelette.firewall). This only touches our own table, as k3s has its rules in others
 
@@ -66,6 +68,30 @@ table inet omelette_firewall {
     goto refused
   }
 
+{% if firewall_home_network %}
+  # What pods can reach on the home network. This has to be after k3s's port forwarding, as ServiceLB sends Traefik's
+  # traffic to the node's own address there. Pods with their own address on the home network don't pass through here
+  chain forward {
+    type filter hook forward priority -10; policy accept;
+
+    iifname != { "cni0", "flannel.1" } accept
+    ip daddr != {{ firewall_home_network }} accept
+    ct state established,related accept
+{% if other_nodes %}
+    ip daddr { {{ other_nodes | join(', ') }} } tcp dport { 9100, 10250 } accept comment "node-exporter and the kubelet, for Prometheus and metrics-server"
+{% endif %}
+{% if firewall_home_network_dns_servers %}
+    ip daddr { {{ firewall_home_network_dns_servers | join(', ') }} } meta l4proto { tcp, udp } th dport 53 accept comment "CoreDNS's lookups"
+{% endif %}
+    goto refused_home_network
+  }
+
+  chain refused_home_network {
+    limit rate {{ home_log_rate }} log prefix "omelette-firewall home {{ firewall_home_network_mode }}: "
+    counter {{ home_refuse }}
+  }
+
+{% endif %}
   chain refused {
     limit rate {{ log_rate }} log prefix "omelette-firewall {{ firewall_mode }}: "
     counter {{ refuse }}

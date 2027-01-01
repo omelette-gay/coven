@@ -442,6 +442,16 @@ packets that another policy goes on to allow.
 The fix is an allow in code. If it can't wait, see
 [removing a bad policy](./network-policies.md#removing-a-bad-policy).
 
+### A pod can't reach the home network
+
+Connections from pods to 192.168.178.0/24 time out, because the node firewall drops them. That's deliberate: a workload
+that needs the home network has to have [its own address on it](../tfmodules/home-network-address/). To check that it's the
+firewall, run this on the pod's node, where `SRC` is the pod's address:
+
+```shell
+sudo journalctl -k --grep "omelette-firewall home"
+```
+
 ### `PodMissingExtraNetwork`
 
 A pod asked for an [extra network](./cluster-overview.md#extra-networks), such as an address on the home network, but

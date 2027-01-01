@@ -31,6 +31,17 @@ sudo journalctl -k --grep omelette-firewall
 In a log line, `IN` is the interface it arrived on, `SRC` the sender, and `DPT` the port it asked for. To see the rules
 and how many packets have been refused, run `sudo nft list table inet omelette_firewall`.
 
+## Pods and the home network
+
+With `firewall_home_network` set, pods can only connect to the home network for what the cluster itself needs: the other
+nodes' kubelets and node-exporters, and CoreDNS's lookups. Replies are always allowed.
+
+Don't add exceptions for apps, as they'd apply to every pod. Anything else that needs the home network gets [its own
+address on it](../../tfmodules/home-network-address/), which doesn't pass through these rules.
+
+It has its own mode, `firewall_home_network_mode`, and its log lines start with `omelette-firewall home`. In one, `SRC` is
+the pod's address.
+
 ## Changing the rules safely
 
 Set `firewall_mode: log` to find out what a change would refuse without refusing it. Ansible puts the old rules back after
