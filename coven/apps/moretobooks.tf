@@ -1,9 +1,14 @@
 module "moretobooks_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "moretobooks"
   allowed_hostnames = ["moretobooks.com", "www.moretobooks.com"]
-  ghcr_secret_name  = "ghcr-credentials"
+}
+
+module "moretobooks_ghcr_credentials" {
+  source = "../../tfmodules/ghcr-credentials"
+
+  namespace = module.moretobooks_namespace.name
 }
 
 module "moretobooks_deployment" {

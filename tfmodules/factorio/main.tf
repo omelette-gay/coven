@@ -25,17 +25,17 @@ locals {
   image_tag = "stable-2.1.28"
 }
 
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name = "factorio-${var.server_id}"
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = merge(
-      { "omelette.gay/allowed-ports" = "${var.port}/UDP" },
-      var.dns == null ? {} : { "omelette.gay/allowed-hostnames" = "factorio-svc.${var.dns.hostname}" },
-    )
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = "factorio-${var.server_id}"
+  allowed_hostnames = var.dns == null ? [] : ["factorio-svc.${var.dns.hostname}"]
+  allowed_ports     = ["${var.port}/UDP"]
+}
+
+moved {
+  from = kubernetes_namespace_v1.this
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 module "game_password" {
@@ -44,14 +44,14 @@ module "game_password" {
 
   vault_secret_name        = "factorio/${var.server_id}"
   k8s_secret_name          = local.password_secret_name
-  k8s_namespace            = kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace            = module.namespace.name
   k8s_service_account_name = "secret-reader"
   vault_role_name          = "factorio-${var.server_id}"
 }
 
 resource "helm_release" "factorio" {
   name        = var.server_id
-  namespace   = kubernetes_namespace_v1.this.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://sqljames.github.io/factorio-server-charts/"
   chart       = "factorio-server-charts"
   version     = "2.5.2"

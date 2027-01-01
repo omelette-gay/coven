@@ -17,19 +17,21 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "cnpg" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+}
+
+moved {
+  from = kubernetes_namespace_v1.cnpg
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # The CloudNativePG operator, which runs every PostgreSQL cluster (each app installs its own with the `cluster` chart)
 resource "helm_release" "cnpg" {
   name        = "cnpg"
-  namespace   = kubernetes_namespace_v1.cnpg.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://cloudnative-pg.github.io/charts"
   chart       = "cloudnative-pg"
   version     = "0.30.0"
@@ -87,7 +89,7 @@ data "http" "image_catalog" {
 # kubernetes_manifest (see ADR 002 and ADR 009)
 resource "helm_release" "image_catalog" {
   name        = "image-catalog"
-  namespace   = kubernetes_namespace_v1.cnpg.metadata[0].name
+  namespace   = module.namespace.name
   chart       = "${path.module}/charts/image-catalog"
   atomic      = true
   wait        = true
@@ -112,7 +114,7 @@ resource "helm_release" "image_catalog" {
 # Lets the PostgreSQL clusters back up to GCS (see docs/backups-and-recovery.md)
 resource "helm_release" "plugin_barman_cloud" {
   name        = "plugin-barman-cloud"
-  namespace   = kubernetes_namespace_v1.cnpg.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://cloudnative-pg.github.io/charts"
   chart       = "plugin-barman-cloud"
   version     = "0.9.0"

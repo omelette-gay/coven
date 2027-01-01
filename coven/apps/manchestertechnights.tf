@@ -1,9 +1,14 @@
 module "manchestertechnights_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "manchestertechnights"
   allowed_hostnames = ["manchestertechnights.org", "www.manchestertechnights.org"]
-  ghcr_secret_name  = "ghcr-credentials"
+}
+
+module "manchestertechnights_ghcr_credentials" {
+  source = "../../tfmodules/ghcr-credentials"
+
+  namespace = module.manchestertechnights_namespace.name
 }
 
 module "manchestertechnights_deployment" {

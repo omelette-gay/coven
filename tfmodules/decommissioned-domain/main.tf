@@ -9,16 +9,16 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name = var.name
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = {
-      "omelette.gay/allowed-hostnames" = join(",", var.hostnames)
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = var.name
+  allowed_hostnames = var.hostnames
+}
+
+moved {
+  from = kubernetes_namespace_v1.this
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # Traefik ignores an Ingress whose backend service doesn't exist, so the Ingresses point at this service, which has no
@@ -26,7 +26,7 @@ resource "kubernetes_namespace_v1" "this" {
 resource "kubernetes_service_v1" "noop" {
   metadata {
     name      = "noop"
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
+    namespace = module.namespace.name
   }
 
   spec {
@@ -45,7 +45,7 @@ resource "kubernetes_manifest" "redirect" {
     kind       = "Middleware"
     metadata = {
       name      = "redirect"
-      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      namespace = module.namespace.name
     }
     spec = {
       redirectRegex = {
@@ -60,10 +60,10 @@ resource "kubernetes_manifest" "redirect" {
 resource "kubernetes_ingress_v1" "this" {
   metadata {
     name      = var.name
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
+    namespace = module.namespace.name
     annotations = {
       "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-      "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd,${kubernetes_namespace_v1.this.metadata[0].name}-${kubernetes_manifest.redirect.manifest.metadata.name}@kubernetescrd"
+      "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd,${module.namespace.name}-${kubernetes_manifest.redirect.manifest.metadata.name}@kubernetescrd"
     }
   }
 

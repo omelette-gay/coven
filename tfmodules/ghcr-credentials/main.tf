@@ -13,63 +13,38 @@ terraform {
   }
 }
 
-# Apps can't edit their own Namespace, so its labels and annotations can only be changed here
 locals {
-  annotations = merge(
-    length(var.allowed_hostnames) == 0 ? {} : { "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames) },
-    length(var.allowed_ports) == 0 ? {} : { "omelette.gay/allowed-ports" = join(",", var.allowed_ports) },
-    length(var.allowed_networks) == 0 ? {} : { "omelette.gay/allowed-networks" = join(",", var.allowed_networks) },
-  )
-}
-
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name        = var.name
-    labels      = { "pod-security.kubernetes.io/enforce" = var.pod_security }
-    annotations = length(local.annotations) == 0 ? null : local.annotations
-  }
-}
-
-locals {
-  ghcr_enabled = var.ghcr_secret_name != null
-
   # Every namespace that pulls from GHCR has the same names, and the Vault role is per namespace
   ghcr_service_account_name = "ghcr-creds-reader"
-  ghcr_vault_role_name      = "${var.name}-ghcr-creds"
+  ghcr_vault_role_name      = "${var.namespace}-ghcr-creds"
 }
 
 # A ServiceAccount that Vault trusts to read the shared GHCR credentials, so the namespace can pull private images. It's
 # only an identity for Vault (External Secrets Operator requests a token for it), so it doesn't need a token mounted
 resource "kubernetes_service_account_v1" "ghcr_reader" {
-  count = local.ghcr_enabled ? 1 : 0
-
   metadata {
     name      = local.ghcr_service_account_name
-    namespace = kubernetes_namespace_v1.this.metadata[0].name
+    namespace = var.namespace
   }
 
   automount_service_account_token = false
 }
 
 resource "vault_kubernetes_auth_backend_role" "ghcr_reader" {
-  count = local.ghcr_enabled ? 1 : 0
-
   backend                          = "kubernetes"
   role_name                        = local.ghcr_vault_role_name
   bound_service_account_names      = [local.ghcr_service_account_name]
-  bound_service_account_namespaces = [kubernetes_namespace_v1.this.metadata[0].name]
+  bound_service_account_namespaces = [var.namespace]
   token_policies                   = [var.ghcr_policy_name]
 }
 
 resource "kubernetes_manifest" "ghcr_secret_store" {
-  count = local.ghcr_enabled ? 1 : 0
-
   manifest = {
     apiVersion = "external-secrets.io/v1"
     kind       = "SecretStore"
     metadata = {
       name      = "ghcr"
-      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      namespace = var.namespace
     }
     spec = {
       provider = {
@@ -97,14 +72,12 @@ resource "kubernetes_manifest" "ghcr_secret_store" {
 }
 
 resource "kubernetes_manifest" "ghcr_credentials" {
-  count = local.ghcr_enabled ? 1 : 0
-
   manifest = {
     apiVersion = "external-secrets.io/v1"
     kind       = "ExternalSecret"
     metadata = {
       name      = "ghcr-credentials"
-      namespace = kubernetes_namespace_v1.this.metadata[0].name
+      namespace = var.namespace
     }
     spec = {
       refreshInterval = "1h"
@@ -113,7 +86,7 @@ resource "kubernetes_manifest" "ghcr_credentials" {
         kind = "SecretStore"
       }
       target = {
-        name = var.ghcr_secret_name
+        name = var.k8s_secret_name
         template = {
           type = "kubernetes.io/dockerconfigjson"
           data = {

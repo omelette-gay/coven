@@ -18,7 +18,7 @@ terraform {
 }
 
 locals {
-  namespace = kubernetes_namespace_v1.this.metadata[0].name
+  namespace = module.namespace.name
 
   # Vikunja's PostgreSQL major version. Changing it upgrades the database in place, with downtime: read "Major upgrades"
   # in docs/backups-and-recovery.md first
@@ -57,16 +57,16 @@ locals {
 
 # Names that are global rather than per namespace (Vault paths and roles, the Keycloak client ID and the backup path) are
 # built from the namespace, so a second install in another namespace doesn't clash with the first
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = {
-      "omelette.gay/allowed-hostnames" = var.host
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = var.namespace
+  allowed_hostnames = [var.host]
+}
+
+moved {
+  from = kubernetes_namespace_v1.this
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # Vikunja's service.secret, kept in Vault and synced by External Secrets Operator, so it isn't in Terraform state. It

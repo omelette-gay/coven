@@ -7,6 +7,6 @@ The repo's GitHub Actions log in to Vault with their OIDC token, using
 with Kubernetes's built-in `admin` role, only in that namespace. See [what a deploy can
 manage](../../docs/deploying-apps.md#what-a-deploy-can-manage) for what that covers.
 
-The namespace comes from [app-namespace](../app-namespace/), and secrets and SSO from
+The namespace comes from [namespace](../namespace/), and secrets and SSO from
 [vault-k8s-secret](../vault-k8s-secret/) and [keycloak-client](../keycloak-client/). Several repos can share a namespace,
 so call this module once per repo.

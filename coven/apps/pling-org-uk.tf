@@ -1,9 +1,14 @@
 module "pling_org_uk_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "pling-org-uk"
   allowed_hostnames = ["pling.org.uk", "www.pling.org.uk"]
-  ghcr_secret_name  = "ghcr-credentials"
+}
+
+module "pling_org_uk_ghcr_credentials" {
+  source = "../../tfmodules/ghcr-credentials"
+
+  namespace = module.pling_org_uk_namespace.name
 }
 
 module "pling_org_uk_www_deployment" {

@@ -9,20 +9,23 @@ locals {
   restore_test = "postgres-restore-test"
 }
 
-resource "kubernetes_namespace_v1" "restore_test" {
-  metadata {
-    name = local.restore_test
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "restricted"
-    }
-  }
+module "restore_test_namespace" {
+  source = "../namespace"
+
+  name         = local.restore_test
+  pod_security = "restricted"
+}
+
+moved {
+  from = kubernetes_namespace_v1.restore_test
+  to   = module.restore_test_namespace.kubernetes_namespace_v1.this
 }
 
 # The restored data is real, so only the tests and the CNPG operator can reach it
 resource "kubernetes_network_policy_v1" "restored_databases" {
   metadata {
     name      = "restored-databases"
-    namespace = kubernetes_namespace_v1.restore_test.metadata[0].name
+    namespace = module.restore_test_namespace.name
   }
 
   spec {
@@ -46,7 +49,7 @@ resource "kubernetes_network_policy_v1" "restored_databases" {
     ingress {
       from {
         namespace_selector {
-          match_labels = { "kubernetes.io/metadata.name" = kubernetes_namespace_v1.cnpg.metadata[0].name }
+          match_labels = { "kubernetes.io/metadata.name" = module.namespace.name }
         }
       }
       ports {
@@ -60,14 +63,14 @@ resource "kubernetes_network_policy_v1" "restored_databases" {
 resource "kubernetes_service_account_v1" "restore_test" {
   metadata {
     name      = local.restore_test
-    namespace = kubernetes_namespace_v1.restore_test.metadata[0].name
+    namespace = module.restore_test_namespace.name
   }
 }
 
 resource "kubernetes_role_v1" "restore_test" {
   metadata {
     name      = local.restore_test
-    namespace = kubernetes_namespace_v1.restore_test.metadata[0].name
+    namespace = module.restore_test_namespace.name
   }
 
   rule {
@@ -86,7 +89,7 @@ resource "kubernetes_role_v1" "restore_test" {
 resource "kubernetes_role_binding_v1" "restore_test" {
   metadata {
     name      = local.restore_test
-    namespace = kubernetes_namespace_v1.restore_test.metadata[0].name
+    namespace = module.restore_test_namespace.name
   }
 
   role_ref {

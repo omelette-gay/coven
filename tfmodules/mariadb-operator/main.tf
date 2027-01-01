@@ -13,18 +13,20 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "mariadb" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+}
+
+moved {
+  from = kubernetes_namespace_v1.mariadb
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 resource "helm_release" "mariadb_operator_crds" {
   name        = "mariadb-operator-crds"
-  namespace   = kubernetes_namespace_v1.mariadb.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://helm.mariadb.com/mariadb-operator"
   chart       = "mariadb-operator-crds"
   version     = "26.10.2"
@@ -35,7 +37,7 @@ resource "helm_release" "mariadb_operator_crds" {
 
 resource "helm_release" "mariadb_operator" {
   name        = "mariadb-operator"
-  namespace   = kubernetes_namespace_v1.mariadb.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://helm.mariadb.com/mariadb-operator"
   chart       = "mariadb-operator"
   version     = "26.10.2"

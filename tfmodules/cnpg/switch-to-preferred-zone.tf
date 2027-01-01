@@ -12,7 +12,7 @@ locals {
 resource "kubernetes_service_account_v1" "switch_to_preferred_zone" {
   metadata {
     name      = local.switch_to_preferred_zone
-    namespace = kubernetes_namespace_v1.cnpg.metadata[0].name
+    namespace = module.namespace.name
   }
 }
 
@@ -58,7 +58,7 @@ resource "kubernetes_cluster_role_binding_v1" "switch_to_preferred_zone" {
 resource "kubernetes_config_map_v1" "switch_to_preferred_zone" {
   metadata {
     name      = local.switch_to_preferred_zone
-    namespace = kubernetes_namespace_v1.cnpg.metadata[0].name
+    namespace = module.namespace.name
   }
 
   data = {
@@ -69,7 +69,7 @@ resource "kubernetes_config_map_v1" "switch_to_preferred_zone" {
 resource "kubernetes_cron_job_v1" "switch_to_preferred_zone" {
   metadata {
     name      = local.switch_to_preferred_zone
-    namespace = kubernetes_namespace_v1.cnpg.metadata[0].name
+    namespace = module.namespace.name
   }
 
   spec {

@@ -22,7 +22,7 @@ resource "vault_policy" "admin" {
   )
 }
 
-# lets pods pull private images from GHCR (see the app-namespace module)
+# lets pods pull private images from GHCR (see the ghcr-credentials module)
 resource "vault_policy" "ghcr_creds_read" {
   name = "ghcr-creds-read"
 

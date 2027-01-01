@@ -33,20 +33,23 @@ locals {
   )
 }
 
-resource "kubernetes_namespace_v1" "multus" {
-  metadata {
-    name = var.namespace
-    labels = {
-      # Multus installs itself into the node's CNI directories, so it mounts host paths and runs privileged
-      "pod-security.kubernetes.io/enforce" = "privileged"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+  # Multus installs itself into the node's CNI directories, so it mounts host paths and runs privileged
+  pod_security = "privileged"
+}
+
+moved {
+  from = kubernetes_namespace_v1.multus
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # RKE2 releases the two charts together, so keep their versions the same (Renovate groups their updates)
 resource "helm_release" "multus_crd" {
   name        = "multus-crd"
-  namespace   = kubernetes_namespace_v1.multus.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://rke2-charts.rancher.io"
   chart       = "rke2-multus-crd"
   version     = "4.3.215"
@@ -57,7 +60,7 @@ resource "helm_release" "multus_crd" {
 
 resource "helm_release" "multus" {
   name        = "multus"
-  namespace   = kubernetes_namespace_v1.multus.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://rke2-charts.rancher.io"
   chart       = "rke2-multus"
   version     = "4.3.215"

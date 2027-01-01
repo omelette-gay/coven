@@ -1,10 +1,15 @@
 module "home_assistant_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "home-assistant"
   allowed_hostnames = ["home.gs.omelette.gay"]
   allowed_networks  = [module.home_assistant_address.name, module.matter_server_address.name]
-  ghcr_secret_name  = "ghcr-credentials"
+}
+
+module "home_assistant_ghcr_credentials" {
+  source = "../../tfmodules/ghcr-credentials"
+
+  namespace = module.home_assistant_namespace.name
 }
 
 # Home Assistant and the Matter server find devices with multicast and broadcast, so each has its own address on the

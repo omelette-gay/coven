@@ -13,17 +13,17 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "this" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-    annotations = merge(
-      { "omelette.gay/allowed-ports" = "8800/UDP" }, # the chart's default
-      var.host == null ? {} : { "omelette.gay/allowed-hostnames" = var.host },
-    )
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name              = var.namespace
+  allowed_hostnames = var.host == null ? [] : [var.host]
+  allowed_ports     = ["8800/UDP"] # the chart's default
+}
+
+moved {
+  from = kubernetes_namespace_v1.this
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # The server config goes into a Secret, as it can contain the server password, which is filled in from Vault. The chart
@@ -35,7 +35,7 @@ module "secret_store" {
   k8s_secret_name          = "${var.instance_name}-config"
   template_data            = var.config
   vault_secret_name        = var.vault_secret_name
-  k8s_namespace            = kubernetes_namespace_v1.this.metadata[0].name
+  k8s_namespace            = module.namespace.name
   k8s_service_account_name = "${var.namespace}-${var.instance_name}-config"
   vault_role_name          = "${var.namespace}-${var.instance_name}-config"
 }
@@ -49,7 +49,7 @@ locals {
 
 resource "helm_release" "this" {
   name             = var.instance_name
-  namespace        = kubernetes_namespace_v1.this.metadata[0].name
+  namespace        = module.namespace.name
   create_namespace = false
   repository       = "https://omelette-gay.github.io/luna-multiplayer-helm-chart"
   chart            = "luna-multiplayer"
@@ -59,7 +59,7 @@ resource "helm_release" "this" {
 
   values = [
     yamlencode({
-      podLabels = { "app.kubernetes.io/part-of" = kubernetes_namespace_v1.this.metadata[0].name }
+      podLabels = { "app.kubernetes.io/part-of" = module.namespace.name }
 
       # Pinned by digest, which Renovate keeps up to date. Upstream only publishes `master` (a moving tag) and a few
       # release tags, and the running build doesn't match any release tag, so we track master.

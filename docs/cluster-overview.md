@@ -99,7 +99,7 @@ On coven, bootstrap also has the cloud resources:
 
 ### Self-deploying apps
 
-Apps with a file in [coven/apps/](../coven/apps/) that uses the `app-namespace` and `github-deployment-role` modules
+Apps with a file in [coven/apps/](../coven/apps/) that uses the `namespace` and `github-deployment-role` modules
 (e.g. `wedding`, `home-assistant`, `weight-tracker`, `pling-org-uk`, `chrisn-xyz`) deploy themselves from their own
 GitHub repos, using Vault to obtain credentials scoped to their namespace. This repo only sets up the namespace's
 access, secrets and SSO client. If an alert is for one of those namespaces, the workload itself is defined in the app's

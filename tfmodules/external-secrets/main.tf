@@ -13,20 +13,22 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "external_secrets" {
-  metadata {
-    name = var.namespace
-    labels = {
-      "pod-security.kubernetes.io/enforce" = "baseline"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = var.namespace
+}
+
+moved {
+  from = kubernetes_namespace_v1.external_secrets
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 # Syncs secrets from Vault into Kubernetes. It's here rather than in platform because platform creates SecretStores and
 # ExternalSecrets with kubernetes_manifest, which needs the CRDs to exist when platform is planned (see ADR 002).
 resource "helm_release" "external_secrets" {
   name        = "external-secrets"
-  namespace   = kubernetes_namespace_v1.external_secrets.metadata[0].name
+  namespace   = module.namespace.name
   repository  = "https://charts.external-secrets.io"
   chart       = "external-secrets"
   version     = "3.0.0"

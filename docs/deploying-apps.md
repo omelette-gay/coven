@@ -22,7 +22,8 @@ Each app has a file in [coven/apps/](../coven/apps/) that composes the modules i
 
 | Module | Use it for |
 |---|---|
-| [app-namespace](../tfmodules/app-namespace/) | The namespace, and optionally the GHCR pull secret. One per namespace |
+| [namespace](../tfmodules/namespace/) | The namespace. One per namespace |
+| [ghcr-credentials](../tfmodules/ghcr-credentials/) | The GHCR pull secret, if the app uses private images. One per namespace |
 | [github-deployment-role](../tfmodules/github-deployment-role/) | Letting a GitHub repo deploy to the namespace. One per repo, so several repos can share a namespace |
 | [home-network-address](../tfmodules/home-network-address/) | An address on the home network for one of the app's pods, if it has to find or reach devices at home. Needs `allowed_networks` on the namespace |
 | [vault-k8s-secret](../tfmodules/vault-k8s-secret/) | Syncing a Vault secret into the namespace as a Kubernetes Secret. One per secret |
@@ -34,13 +35,18 @@ Each app has a file in [coven/apps/](../coven/apps/) that composes the modules i
 
 ```hcl
 module "example_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "example-app"
   allowed_hostnames = ["example.omelette.gay"]    # every hostname the app can serve: any others are refused
   allowed_networks  = []                          # optional: extra networks its pods can use: any others are refused
-  ghcr_secret_name  = "ghcr-credentials"          # optional: creates this Secret for imagePullSecrets
   pod_security      = "baseline"                  # optional: baseline (the default) or restricted
+}
+
+module "example_ghcr_credentials" {              # optional: creates the ghcr-credentials Secret, for imagePullSecrets
+  source = "../../tfmodules/ghcr-credentials"
+
+  namespace = module.example_namespace.name
 }
 
 module "example_deployment" {
@@ -106,7 +112,7 @@ CRDs. It only covers an operator's custom resources if a ClusterRole labelled
 
 | Custom resources | Added by |
 |---|---|
-| cert-manager, External Secrets, MariaDB | Their charts, by default. For External Secrets, only `ExternalSecret` and `PushSecret` can be changed: get a `SecretStore` from [vault-k8s-secret](../tfmodules/vault-k8s-secret/) or [app-namespace](../tfmodules/app-namespace/) |
+| cert-manager, External Secrets, MariaDB | Their charts, by default. For External Secrets, only `ExternalSecret` and `PushSecret` can be changed: get a `SecretStore` from [vault-k8s-secret](../tfmodules/vault-k8s-secret/) or [ghcr-credentials](../tfmodules/ghcr-credentials/) |
 | CloudNativePG | `rbac.aggregateClusterRoles` in [cnpg](../tfmodules/cnpg/) |
 | CloudNativePG backups (`ObjectStore`) | A ClusterRole in [cnpg](../tfmodules/cnpg/) |
 | Prometheus Operator | `global.rbac.createAggregateClusterRoles` in [kube-prometheus-stack](../tfmodules/kube-prometheus-stack/) |

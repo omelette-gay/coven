@@ -1,5 +1,5 @@
 module "weight_tracker_namespace" {
-  source = "../../tfmodules/app-namespace"
+  source = "../../tfmodules/namespace"
 
   name              = "weight-tracker"
   allowed_hostnames = ["chris.weight-tracker.omelette.gay", "meg.weight-tracker.omelette.gay"]

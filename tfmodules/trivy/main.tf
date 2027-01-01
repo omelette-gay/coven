@@ -13,15 +13,18 @@ terraform {
   }
 }
 
-resource "kubernetes_namespace_v1" "trivy_system" {
-  metadata {
-    name = "trivy-system"
-    labels = {
-      # Trivy's node-collector Jobs, which check node configuration for the CIS compliance report, use the host PID
-      # namespace and mount host paths
-      "pod-security.kubernetes.io/enforce" = "privileged"
-    }
-  }
+module "namespace" {
+  source = "../namespace"
+
+  name = "trivy-system"
+  # Trivy's node-collector Jobs, which check node configuration for the CIS compliance report, use the host PID
+  # namespace and mount host paths
+  pod_security = "privileged"
+}
+
+moved {
+  from = kubernetes_namespace_v1.trivy_system
+  to   = module.namespace.kubernetes_namespace_v1.this
 }
 
 resource "helm_release" "trivy_operator" {
@@ -30,7 +33,7 @@ resource "helm_release" "trivy_operator" {
   chart            = "trivy-operator"
   version          = "0.39.0"
   atomic           = true
-  namespace        = kubernetes_namespace_v1.trivy_system.metadata[0].name
+  namespace        = module.namespace.name
   create_namespace = false
   max_history      = 10
 
