@@ -56,11 +56,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.outline
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # Encrypts some of what Outline keeps in the database. NEVER rotate it: data encrypted with the old key can't be read
 # with a new one, and a database restore needs it
 module "secret_key" {

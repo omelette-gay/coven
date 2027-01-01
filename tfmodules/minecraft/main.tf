@@ -38,11 +38,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.this
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # The RCON password lets the backup sidecar talk to the server. It's kept in Vault and synced by External Secrets
 # Operator, so it isn't in Terraform state. The Secret is named differently to the one Terraform used to make, as ESO
 # won't take over an existing Secret.

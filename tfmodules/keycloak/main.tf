@@ -27,11 +27,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.keycloak
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 locals {
   # Keycloak's PostgreSQL major version. Changing it upgrades the database in place, with downtime: read "Major upgrades"
   # in docs/backups-and-recovery.md first

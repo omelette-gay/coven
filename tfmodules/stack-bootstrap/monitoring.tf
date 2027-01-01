@@ -11,11 +11,6 @@ module "monitoring_namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.monitoring
-  to   = module.monitoring_namespace.kubernetes_namespace_v1.this
-}
-
 # The Prometheus Operator's CRDs, on their own so they can be installed before Longhorn, whose ServiceMonitor needs them,
 # while kube-prometheus-stack needs Longhorn for its volumes. Keep this in step with the operator version of
 # kube-prometheus-stack (tfmodules/kube-prometheus-stack): the CRDs must never be older than the chart (Renovate groups their major updates). The

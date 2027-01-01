@@ -20,11 +20,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.mariadb
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 resource "helm_release" "mariadb_operator_crds" {
   name        = "mariadb-operator-crds"
   namespace   = module.namespace.name

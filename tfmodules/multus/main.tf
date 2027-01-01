@@ -42,11 +42,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.multus
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # RKE2 releases the two charts together, so keep their versions the same (Renovate groups their updates)
 resource "helm_release" "multus_crd" {
   name        = "multus-crd"

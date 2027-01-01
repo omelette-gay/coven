@@ -22,11 +22,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.this
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # The server config goes into a Secret, as it can contain the server password, which is filled in from Vault. The chart
 # copies the files in it over its own defaults
 module "secret_store" {

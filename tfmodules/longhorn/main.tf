@@ -22,11 +22,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.longhorn
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # The host packages Longhorn needs (iSCSI) are installed by Ansible. The backup target's credentials and the recurring
 # backup and trim jobs are made by platform, as the credentials come from Vault and the jobs are Longhorn custom
 # resources.

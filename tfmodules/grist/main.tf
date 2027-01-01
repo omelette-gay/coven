@@ -74,11 +74,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.grist
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # Signs Grist's session cookies. Increasing `revision` to rotate it logs everyone out
 module "session_secret" {
   source = "../generated-secret"

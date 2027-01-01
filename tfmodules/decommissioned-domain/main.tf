@@ -17,11 +17,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.this
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # Traefik ignores an Ingress whose backend service doesn't exist, so the Ingresses point at this service, which has no
 # pods behind it. The redirect middleware answers every request before it gets that far.
 resource "kubernetes_service_v1" "noop" {

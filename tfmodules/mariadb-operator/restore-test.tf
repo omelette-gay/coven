@@ -17,11 +17,6 @@ module "restore_test_namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.restore_test
-  to   = module.restore_test_namespace.kubernetes_namespace_v1.this
-}
-
 # The restored data is real, so only the tests and the operator can reach it
 resource "kubernetes_network_policy_v1" "restored_databases" {
   metadata {

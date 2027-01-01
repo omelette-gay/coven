@@ -21,11 +21,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.this
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # GlitchTip's Django SECRET_KEY, kept in Vault and synced by External Secrets Operator, so it isn't in Terraform state.
 # It only signs sessions, cookies and password-reset tokens (SSO is the only way in, so there's no MFA to break), so
 # increasing `revision` to rotate it just logs everyone out. The Secret is named differently to the one Terraform used to

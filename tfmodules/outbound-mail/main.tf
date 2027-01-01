@@ -33,11 +33,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.mail
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 locals {
   # the DKIM selector, and the name of the domain within its DNS zone (e.g. "coven")
   dkim_selector = "mail"
