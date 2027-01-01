@@ -2,20 +2,10 @@
 prometheus-node-exporter:
   kubeRBACProxy:
     enabled: true
+  # Its ServiceMonitor is in prometheus.yaml
   prometheus:
     monitor:
-      scheme: https
-      bearerTokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
-      tlsConfig:
-        caFile: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
-        insecureSkipVerify: true
-      # Name the node, rather than its IP and port, in instance and node, so alerts can be matched up by node and
-      # location
-      relabelings:
-        - sourceLabels: [__meta_kubernetes_pod_node_name]
-          targetLabel: instance
-        - sourceLabels: [__meta_kubernetes_pod_node_name]
-          targetLabel: node
+      enabled: false
 
   extraArgs:
     # collect textfiles from the host

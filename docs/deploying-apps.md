@@ -116,16 +116,29 @@ CRDs. It only covers an operator's custom resources if a ClusterRole labelled
 | CloudNativePG | `rbac.aggregateClusterRoles` in [cnpg](../tfmodules/cnpg/) |
 | CloudNativePG backups (`ObjectStore`) | A ClusterRole in [cnpg](../tfmodules/cnpg/) |
 | Prometheus Operator | `global.rbac.createAggregateClusterRoles` in [kube-prometheus-stack](../tfmodules/kube-prometheus-stack/) |
-| Traefik (`IngressRoute`, `Middleware`, `ServersTransport`, `TraefikService`) | A ClusterRole in [stack-bootstrap](../tfmodules/stack-bootstrap/traefik.tf) |
+| Traefik (`IngressRoute`, `Middleware`, `ServersTransport`) | A ClusterRole in [stack-bootstrap](../tfmodules/stack-bootstrap/traefik.tf) |
 
 If a deploy fails with `forbidden` on a custom resource, its operator is missing from this list. When an app starts
 using a new operator, turn on the chart's option for aggregated roles if it has one, and otherwise add a ClusterRole with
 that label next to the operator, listing only the resources apps need.
 
+Some resources are refused, or ignored, because they could affect other namespaces:
+
+- **MariaDB**: `mariaDbRef` and `maxScaleRef` can only point at the app's own namespace.
+- **Traefik**: `forwardAuth` middlewares are refused, and so are `IngressRoute`s to Traefik's internal services, apart
+  from `noop@internal`.
+- **Monitoring**: use `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule`. Monitors can't use files, such as
+  `bearerTokenFile`: use a Secret instead. Every other kind, such as `ScrapeConfig` and `AlertmanagerConfig`, is ignored
+  without an error.
+- **NetworkPolicies**: the app can add its own, but can't change `default-deny-ingress`, `allow-same-namespace` or
+  `allow-acme-challenges`, or use those names.
+
+[admission-policies](../tfmodules/admission-policies/) has the policies that refuse these.
+
 ## Hostnames
 
 An app can only serve the hostnames in its `allowed_hostnames` list, in its file in `coven/apps/`. The list is empty by
-default, so a new app can't serve anything until it has one. [Admission policies](../tfmodules/hostname-policies/)
+default, so a new app can't serve anything until it has one. [Admission policies](../tfmodules/admission-policies/)
 refuse anything else when the app deploys, and the error says which rule it broke:
 
 - **`Ingress`**: every rule needs a `host` from the list, and so does everything in `tls.hosts`. `defaultBackend` isn't
@@ -134,6 +147,8 @@ refuse anything else when the app deploys, and the error says which rule it brok
   only add other matchers with `&&`. Use backticks, and a route for each host instead of `||`.
 - **external-dns annotations**: only `external-dns.kubernetes.io/hostname`, with hostnames from the list. Most apps
   don't need it, as external-dns uses the hosts in the `Ingress`.
+- **Certificates**: get them from cert-manager's `ClusterIssuer`s, for hostnames from the list or the app's own Services.
+  An `Issuer` is refused, and so is a Secret with a `tls.crt` from anything else, including External Secrets.
 
 To give an app another hostname, add it to the list and merge that before deploying the app with it. To take one away,
 remove it from the app first: the policies only check changes, so taking it off the list leaves existing routes
@@ -180,7 +195,7 @@ Websites don't need this, as they go through Traefik. For anything else, such as
 Service. First, in this repo:
 
 1. Add the port to `allowed_ports` in the app's file in `coven/apps/`, such as `["25565/TCP"]`. An
-   [admission policy](../tfmodules/port-policy/) refuses any other port, and all `NodePort` Services and `externalIPs`.
+   [admission policy](../tfmodules/admission-policies/) refuses any other port, and all `NodePort` Services and `externalIPs`.
 2. [Open it in the firewall](../roles/omelette.firewall/README.md#opening-a-port).
 
 Merge both before deploying the app with it.

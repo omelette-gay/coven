@@ -1,14 +1,3 @@
-terraform {
-  required_version = ">= 1.9.0"
-
-  required_providers {
-    kubernetes = {
-      source  = "hashicorp/kubernetes"
-      version = ">= 3.2.1"
-    }
-  }
-}
-
 locals {
   # The hostnames the object's namespace is allowed. Splitting an empty string gives a list with an empty string in it,
   # which would match a rule with no host, so leave that out
@@ -19,7 +8,7 @@ locals {
 
   allowed_message = "to allow it, add it to the namespace's omelette.gay/allowed-hostnames annotation in the coven repo (allowed_hostnames in the namespace module)."
 
-  policies = {
+  hostname_policies = {
     hostnames-ingress = {
       rules = [{
         apiGroups   = ["networking.k8s.io"]
@@ -27,6 +16,7 @@ locals {
         operations  = ["CREATE", "UPDATE"]
         resources   = ["ingresses"]
       }]
+      variables = [local.hostnames_variable]
       validations = [
         {
           expression = "!has(object.spec.defaultBackend)"
@@ -52,6 +42,7 @@ locals {
         operations  = ["CREATE", "UPDATE"]
         resources   = ["ingressroutes"]
       }]
+      variables = [local.hostnames_variable]
       validations = [
         {
           expression = "object.spec.routes.all(r, r.match.matches(r'^Host\\(`[^`]+`\\)( && !?[A-Za-z]+\\(`[^`]*`(, ?`[^`]*`)?\\))*$'))"
@@ -80,6 +71,7 @@ locals {
           resources   = ["services"]
         },
       ]
+      variables = [local.hostnames_variable]
       validations = [
         {
           # The prefix also covers external-dns's older annotations, external-dns.alpha.kubernetes.io/
@@ -91,43 +83,6 @@ locals {
           message    = "external-dns's hostnames must be ones this namespace is allowed to serve: ${local.allowed_message}"
         },
       ]
-    }
-  }
-}
-
-resource "kubernetes_manifest" "policy" {
-  for_each = local.policies
-
-  manifest = {
-    apiVersion = "admissionregistration.k8s.io/v1"
-    kind       = "ValidatingAdmissionPolicy"
-    metadata = {
-      name = each.key
-    }
-    spec = {
-      failurePolicy = "Fail"
-      matchConstraints = {
-        resourceRules = each.value.rules
-      }
-      variables   = [local.hostnames_variable]
-      validations = each.value.validations
-    }
-  }
-}
-
-# With no matchResources, these apply to every namespace
-resource "kubernetes_manifest" "binding" {
-  for_each = local.policies
-
-  manifest = {
-    apiVersion = "admissionregistration.k8s.io/v1"
-    kind       = "ValidatingAdmissionPolicyBinding"
-    metadata = {
-      name = each.key
-    }
-    spec = {
-      policyName        = kubernetes_manifest.policy[each.key].manifest.metadata.name
-      validationActions = ["Deny"]
     }
   }
 }

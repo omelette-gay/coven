@@ -16,7 +16,7 @@ which will redirect all http traffic to https.
 ## Which hostnames a namespace can serve
 
 Each namespace can only serve the hostnames in its `omelette.gay/allowed-hostnames` annotation, which Terraform sets
-where it creates the namespace. [Admission policies](../tfmodules/hostname-policies/) refuse an `Ingress`,
+where it creates the namespace. [Admission policies](../tfmodules/admission-policies/) refuse an `Ingress`,
 `IngressRoute` or external-dns annotation with any other hostname. In this repo, a service's module fills the annotation
 in from the service's hostname. A self-deploying app's hostnames are listed in `coven/apps/` (see [deploying
 apps](./deploying-apps.md#hostnames)).
@@ -57,7 +57,8 @@ Rather than creating and managing certificates ourselves, we can use [cert-manag
 For each certificate we want, we can then instead an annotation to the ingress of `cert-manager.io/cluster-issuer: letsencrypt`
 and then configure the `tls` option to specify the secret the cert will be stored in. Cert manager will then request a
 certificate and store it in this secret - when Traefik goes and looks at the Ingress definition, it will then read the
-certificate from the secret which is managed by cert-manager.
+certificate from the secret which is managed by cert-manager. Certificates can only be for
+[hostnames the namespace can serve](#which-hostnames-a-namespace-can-serve), and only cert-manager can write them.
 
 Finally, we will need to create DNS entries for our services. [external-dns](https://kubernetes-sigs.github.io/external-dns/)
 can be used to do this to create entries in Hetzner's DNS manager based on the hostnames specified in the Ingress.

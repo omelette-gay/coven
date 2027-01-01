@@ -16,7 +16,7 @@ Use a port below 30000 if you can. Kubernetes gives out 30000 to 32767 as NodePo
 app could claim the same number and be reachable from the internet when yours isn't running. Factorio's two ports are in
 that range, and we accept that.
 
-The app's namespace needs the port in its [allowed ports](../../tfmodules/port-policy/) too.
+The app's namespace needs the port in its [allowed ports](../../tfmodules/admission-policies/README.md#ports) too.
 
 When you remove an app, remove its ports here in the same pull request.
 

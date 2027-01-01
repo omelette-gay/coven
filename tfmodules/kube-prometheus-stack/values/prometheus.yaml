@@ -27,6 +27,10 @@ prometheus:
     serviceMonitorSelectorNilUsesHelmValues: false
     probeSelectorNilUsesHelmValues: false
 
+    # Stop apps' monitors sending files from Prometheus's pod, such as its service account token, to what they scrape
+    arbitraryFSAccessThroughSMs:
+      deny: true
+
     # Stop Prometheus filling the volume by deleting old blocks before the disk is full, as a safety net alongside the
     # time-based retention (10d, the chart default). 85% of 30Gi ≈ 25.5Gi, leaving room for compaction and the WAL.
     retentionSize: 25GB
@@ -39,6 +43,31 @@ prometheus:
           resources:
             requests:
               storage: 30Gi
+
+  # node-exporter's own chart can only give its ServiceMonitor a token from a file, which is denied above
+  additionalServiceMonitors:
+    node-exporter:
+      jobLabel: jobLabel
+      selector:
+        matchLabels:
+          app.kubernetes.io/instance: kube-prometheus
+          app.kubernetes.io/name: prometheus-node-exporter
+      endpoints:
+        - port: http-metrics
+          scheme: https
+          authorization:
+            credentials:
+              name: kube-prometheus-kube-prome-prometheus-token
+              key: token
+          tlsConfig:
+            insecureSkipVerify: true
+          # Name the node, rather than its IP and port, in instance and node, so alerts can be matched up by node and
+          # location
+          relabelings:
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: instance
+            - sourceLabels: [__meta_kubernetes_pod_node_name]
+              targetLabel: node
 
 defaultRules:
   rules:

@@ -71,6 +71,22 @@ locals {
     alertmanager = { alertmanagerSpec = { affinity = local.node_affinity } }
   }
 
+  # Apps' deploy roles can create every kind of monitoring resource, so only use these from our own namespace, as they can
+  # affect others. Apps' monitors, probes and rules still work.
+  own_namespace_only = {
+    prometheusOperator = {
+      prometheusInstanceNamespaces   = [var.namespace]
+      alertmanagerInstanceNamespaces = [var.namespace]
+      alertmanagerConfigNamespaces   = [var.namespace]
+      thanosRulerInstanceNamespaces  = [var.namespace]
+    }
+    prometheus = {
+      prometheusSpec = {
+        scrapeConfigNamespaceSelector = { matchLabels = { "kubernetes.io/metadata.name" = var.namespace } }
+      }
+    }
+  }
+
   # The config reloader setting covers both Prometheus's and Alertmanager's
   resources = {
     prometheus   = { prometheusSpec = { resources = { requests = { cpu = "70m", memory = var.prometheus_memory_request } } } }
@@ -293,6 +309,7 @@ resource "helm_release" "kube_prometheus_stack" {
       db_secret              = local.grafana_db_secret
     }),
     file("${path.module}/values/prometheus.yaml"),
+    yamlencode(local.own_namespace_only),
     yamlencode({ prometheus = { prometheusSpec = { additionalAlertRelabelConfigs = local.alert_relabelling } } }),
     yamlencode(local.k3s_components),
     file("${path.module}/values/node-exporter.yaml"),
