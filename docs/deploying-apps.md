@@ -125,7 +125,7 @@ that label next to the operator, listing only the resources apps need.
 ## Hostnames
 
 An app can only serve the hostnames in its `allowed_hostnames` list, in its file in `coven/apps/`. The list is empty by
-default, so a new app can't serve anything until it has one. [Admission policies](../tfmodules/hostname-policies/)
+default, so a new app can't serve anything until it has one. [Admission policies](../tfmodules/admission-policies/)
 refuse anything else when the app deploys, and the error says which rule it broke:
 
 - **`Ingress`**: every rule needs a `host` from the list, and so does everything in `tls.hosts`. `defaultBackend` isn't
@@ -180,7 +180,7 @@ Websites don't need this, as they go through Traefik. For anything else, such as
 Service. First, in this repo:
 
 1. Add the port to `allowed_ports` in the app's file in `coven/apps/`, such as `["25565/TCP"]`. An
-   [admission policy](../tfmodules/port-policy/) refuses any other port, and all `NodePort` Services and `externalIPs`.
+   [admission policy](../tfmodules/admission-policies/) refuses any other port, and all `NodePort` Services and `externalIPs`.
 2. [Open it in the firewall](../roles/omelette.firewall/README.md#opening-a-port).
 
 Merge both before deploying the app with it.

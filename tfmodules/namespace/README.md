@@ -6,7 +6,7 @@ it, for its own services and for self-deploying apps (see [deploying apps](../..
 Several repos can deploy into one namespace, so the namespace is separate from [github-deployment-role](../github-deployment-role/),
 which is per repo.
 
-`allowed_hostnames` lists every hostname the app can serve, and [hostname-policies](../hostname-policies/) refuses any
+`allowed_hostnames` lists every hostname the app can serve, and [admission-policies](../admission-policies/) refuses any
 others. It's empty by default, so the app can't serve anything until it's set.
 
 `allowed_ports` lists the ports its `LoadBalancer` Services can use, such as `25565/TCP`. It's empty by default, and most

@@ -16,7 +16,7 @@ which will redirect all http traffic to https.
 ## Which hostnames a namespace can serve
 
 Each namespace can only serve the hostnames in its `omelette.gay/allowed-hostnames` annotation, which Terraform sets
-where it creates the namespace. [Admission policies](../tfmodules/hostname-policies/) refuse an `Ingress`,
+where it creates the namespace. [Admission policies](../tfmodules/admission-policies/) refuse an `Ingress`,
 `IngressRoute` or external-dns annotation with any other hostname. In this repo, a service's module fills the annotation
 in from the service's hostname. A self-deploying app's hostnames are listed in `coven/apps/` (see [deploying
 apps](./deploying-apps.md#hostnames)).

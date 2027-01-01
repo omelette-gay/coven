@@ -1,35 +1,12 @@
-terraform {
-  required_version = ">= 1.9.0"
-
-  required_providers {
-    kubernetes = {
-      source  = "hashicorp/kubernetes"
-      version = ">= 3.2.1"
-    }
-  }
-}
-
 locals {
-  name = "service-ports"
-}
-
-resource "kubernetes_manifest" "policy" {
-  manifest = {
-    apiVersion = "admissionregistration.k8s.io/v1"
-    kind       = "ValidatingAdmissionPolicy"
-    metadata = {
-      name = local.name
-    }
-    spec = {
-      failurePolicy = "Fail"
-      matchConstraints = {
-        resourceRules = [{
-          apiGroups   = [""]
-          apiVersions = ["v1"]
-          operations  = ["CREATE", "UPDATE"]
-          resources   = ["services"]
-        }]
-      }
+  port_policies = {
+    service-ports = {
+      rules = [{
+        apiGroups   = [""]
+        apiVersions = ["v1"]
+        operations  = ["CREATE", "UPDATE"]
+        resources   = ["services"]
+      }]
       # Without this, taking a port off a namespace's list would block every other update to the Service using it,
       # including the one that lets it be deleted
       matchConditions = [{
@@ -54,21 +31,6 @@ resource "kubernetes_manifest" "policy" {
           message    = "Every LoadBalancer port must be one this namespace is allowed to use: to allow it, add it to the namespace's omelette.gay/allowed-ports annotation in the coven repo (allowed_ports in the namespace module)."
         },
       ]
-    }
-  }
-}
-
-# With no matchResources, this applies to every namespace
-resource "kubernetes_manifest" "binding" {
-  manifest = {
-    apiVersion = "admissionregistration.k8s.io/v1"
-    kind       = "ValidatingAdmissionPolicyBinding"
-    metadata = {
-      name = local.name
-    }
-    spec = {
-      policyName        = kubernetes_manifest.policy.manifest.metadata.name
-      validationActions = ["Deny"]
     }
   }
 }

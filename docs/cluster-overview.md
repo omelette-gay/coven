@@ -145,16 +145,16 @@ Jobs and Helm hooks that come and go.
 ### Hostnames
 
 A namespace can only serve the hostnames in its `omelette.gay/allowed-hostnames` annotation, which Terraform sets where
-it creates the namespace. The policies in [tfmodules/hostname-policies](../tfmodules/hostname-policies/) refuse routes
+it creates the namespace. The policies in [tfmodules/admission-policies](../tfmodules/admission-policies/) refuse routes
 and DNS names that aren't on the list, so a compromised app can't serve another's hostname. A namespace without the
 annotation can't serve any. See [HTTPS](./https.md#which-hostnames-a-namespace-can-serve).
 
 ### Published ports
 
 A namespace can only publish the ports in its `omelette.gay/allowed-ports` annotation, such as `31497/UDP`, which
-Terraform sets where it creates the namespace. The policy in [tfmodules/port-policy](../tfmodules/port-policy/) refuses a
-`LoadBalancer` Service on any other port, and all `NodePort` Services and `externalIPs`. The port also has to be [open in
-the firewall](../roles/omelette.firewall/README.md#opening-a-port).
+Terraform sets where it creates the namespace. The policies in
+[tfmodules/admission-policies](../tfmodules/admission-policies/) refuse a `LoadBalancer` Service on any other port, and
+all `NodePort` Services and `externalIPs`. The port also has to be [open in the firewall](../roles/omelette.firewall/README.md#opening-a-port).
 
 ### Extra networks
 
