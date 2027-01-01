@@ -312,8 +312,7 @@ resource "helm_release" "outline" {
       ingress = {
         outline = {
           annotations = {
-            "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-            "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
+            "cert-manager.io/cluster-issuer" = var.cluster_issuer
           }
           hosts = [{
             host  = var.host

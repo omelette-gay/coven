@@ -145,7 +145,6 @@ grafana:
       - "${grafana_host}"
     annotations:
       cert-manager.io/cluster-issuer: "${cluster_issuer}"
-      traefik.ingress.kubernetes.io/router.middlewares: "kube-system-redirect-https@kubernetescrd"
     tls:
       - hosts:
           - "${grafana_host}"

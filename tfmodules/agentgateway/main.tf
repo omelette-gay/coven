@@ -120,9 +120,6 @@ resource "kubernetes_ingress_v1" "agentgateway" {
   metadata {
     name      = var.name
     namespace = var.namespace
-    annotations = {
-      "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
-    }
   }
 
   spec {

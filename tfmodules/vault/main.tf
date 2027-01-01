@@ -69,8 +69,7 @@ resource "helm_release" "vault" {
         enabled = true
         hosts   = [{ host = var.host }]
         annotations = {
-          "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-          "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
+          "cert-manager.io/cluster-issuer" = var.cluster_issuer
         }
         tls = [{
           hosts      = [var.host]

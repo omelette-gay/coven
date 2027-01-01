@@ -10,9 +10,9 @@ to the right service based on this (each ingress usually registers a hostname an
 To finetune the Traefik configuration for a specific ingress, Traefik will look at the annotations on the Ingress
 object in k8s and alter its configuration accordingly. [The list of annotations that can be added to an Ingress is in the Traefik documentation](https://doc.traefik.io/traefik/routing/providers/kubernetes-ingress/).
 
-Traefik redirects all HTTP traffic to HTTPS, so an Ingress doesn't need to do anything for that. Older ones have a
-`traefik.ingress.kubernetes.io/router.middlewares: kube-system-redirect-https@kubernetescrd` annotation, which is no
-longer needed.
+Traefik redirects all HTTP traffic to HTTPS, so an Ingress doesn't need to do anything for that. Some self-deploying apps
+still have a `traefik.ingress.kubernetes.io/router.middlewares: kube-system-redirect-https@kubernetescrd` annotation from
+when they did. Remove it when you next change one.
 
 ## Which hostnames a namespace can serve
 
