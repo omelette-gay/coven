@@ -116,11 +116,24 @@ CRDs. It only covers an operator's custom resources if a ClusterRole labelled
 | CloudNativePG | `rbac.aggregateClusterRoles` in [cnpg](../tfmodules/cnpg/) |
 | CloudNativePG backups (`ObjectStore`) | A ClusterRole in [cnpg](../tfmodules/cnpg/) |
 | Prometheus Operator | `global.rbac.createAggregateClusterRoles` in [kube-prometheus-stack](../tfmodules/kube-prometheus-stack/) |
-| Traefik (`IngressRoute`, `Middleware`, `ServersTransport`, `TraefikService`) | A ClusterRole in [stack-bootstrap](../tfmodules/stack-bootstrap/traefik.tf) |
+| Traefik (`IngressRoute`, `Middleware`, `ServersTransport`) | A ClusterRole in [stack-bootstrap](../tfmodules/stack-bootstrap/traefik.tf) |
 
 If a deploy fails with `forbidden` on a custom resource, its operator is missing from this list. When an app starts
 using a new operator, turn on the chart's option for aggregated roles if it has one, and otherwise add a ClusterRole with
 that label next to the operator, listing only the resources apps need.
+
+Some resources are refused, or ignored, because they could affect other namespaces:
+
+- **MariaDB**: `mariaDbRef` and `maxScaleRef` can only point at the app's own namespace.
+- **Traefik**: `forwardAuth` middlewares are refused, and so are `IngressRoute`s to Traefik's internal services, apart
+  from `noop@internal`.
+- **Monitoring**: use `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule`. Monitors can't use files, such as
+  `bearerTokenFile`: use a Secret instead. Every other kind, such as `ScrapeConfig` and `AlertmanagerConfig`, is ignored
+  without an error.
+- **NetworkPolicies**: the app can add its own, but can't change `default-deny-ingress`, `allow-same-namespace` or
+  `allow-acme-challenges`, or use those names.
+
+[admission-policies](../tfmodules/admission-policies/) has the policies that refuse these.
 
 ## Hostnames
 

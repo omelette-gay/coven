@@ -15,7 +15,14 @@ locals {
   policies = merge(
     local.hostname_policies,
     local.port_policies,
+    local.database_policies,
+    local.traefik_policies,
+    local.network_policy_policies,
   )
+
+  # Whether the request is from Terraform, an admin, or Kubernetes deleting everything in a namespace that's being
+  # deleted. Apps can't delete their own Namespace
+  can_delete_namespace = "authorizer.group('').resource('namespaces').name(request.namespace).check('delete').allowed()"
 }
 
 resource "kubernetes_manifest" "policy" {

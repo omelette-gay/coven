@@ -38,3 +38,16 @@ in the same way: the game servers' modules fill it in from their own port, and s
 
 Taking a port off a list doesn't close it. The port also has to be
 [open in the firewall](../../roles/omelette.firewall/README.md#opening-a-port).
+
+## Other namespaces
+
+These stop what's deployed in one namespace from affecting others:
+
+| Policy | What it refuses |
+|---|---|
+| `mariadb-references` | MariaDB resources that point at a database in another namespace |
+| `traefik-forward-auth` | `forwardAuth` middlewares |
+| `traefik-internal-services` | `IngressRoute`s that use Traefik's internal services, such as its dashboard, apart from `noop@internal` |
+| `default-network-policies` | Changing or deleting the NetworkPolicies the [namespace](../namespace/) module creates, except by someone who can delete the namespace |
+
+The limits on monitoring resources are settings in [kube-prometheus-stack](../kube-prometheus-stack/).

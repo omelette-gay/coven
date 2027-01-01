@@ -96,7 +96,8 @@ resource "kubernetes_manifest" "redirect_https" {
 }
 
 # Adds Traefik's HTTP routing resources to the built-in admin role, which apps' deploy roles use (see
-# docs/deploying-apps.md). TLSOptions and TLSStores are left out, as one named "default" applies to the whole cluster.
+# docs/deploying-apps.md). TLSOptions and TLSStores are left out, as one named "default" applies to the whole cluster, and
+# so are TraefikServices, which could use Traefik's internal services.
 resource "kubernetes_cluster_role_v1" "traefik_admin" {
   metadata {
     name   = "traefik-admin"
@@ -105,7 +106,7 @@ resource "kubernetes_cluster_role_v1" "traefik_admin" {
 
   rule {
     api_groups = ["traefik.io"]
-    resources  = ["ingressroutes", "middlewares", "serverstransports", "traefikservices"]
+    resources  = ["ingressroutes", "middlewares", "serverstransports"]
     verbs      = ["get", "list", "watch", "create", "update", "patch", "delete", "deletecollection"]
   }
 }

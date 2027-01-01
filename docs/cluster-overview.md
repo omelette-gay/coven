@@ -275,7 +275,9 @@ Three things control traffic coming in:
   whoever deploys an app allows what it needs. We're still rolling this out, so not every namespace has its default deny
   yet (#139). See [ADR 017](./adr/017-deny-traffic-between-namespaces-by-default.md).
 - **Admission policies** decide what an app can ask for: the [hostnames](#hostnames) it serves, the
-  [ports](#published-ports) it publishes and the [extra networks](#extra-networks) it joins. Terraform lists these on the app's namespace, which the app can't change.
+  [ports](#published-ports) it publishes and the [extra networks](#extra-networks) it joins. Terraform lists these on the
+  app's namespace, which the app can't change. They also refuse [resources that could affect other
+  namespaces](./deploying-apps.md#what-a-deploy-can-manage).
 
 So a public website needs an allowed hostname, and a NetworkPolicy that lets Traefik in. A game server needs an
 allowed port, the same port [opened in the firewall](../roles/omelette.firewall/README.md#opening-a-port), and a
