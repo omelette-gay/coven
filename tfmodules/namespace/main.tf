@@ -15,6 +15,7 @@ locals {
     length(var.allowed_hostnames) == 0 ? {} : { "omelette.gay/allowed-hostnames" = join(",", var.allowed_hostnames) },
     length(var.allowed_ports) == 0 ? {} : { "omelette.gay/allowed-ports" = join(",", var.allowed_ports) },
     length(var.allowed_networks) == 0 ? {} : { "omelette.gay/allowed-networks" = join(",", var.allowed_networks) },
+    var.default_deny_egress ? { "omelette.gay/deny-egress" = "true" } : {},
   )
 }
 
@@ -58,6 +59,21 @@ resource "kubernetes_network_policy_v1" "allow_same_namespace" {
         pod_selector {}
       }
     }
+  }
+}
+
+# Pods can still answer requests. The annotation above stops apps adding policies that allow egress (ADR 017)
+resource "kubernetes_network_policy_v1" "default_deny_egress" {
+  count = var.default_deny_egress ? 1 : 0
+
+  metadata {
+    name      = "default-deny-egress"
+    namespace = kubernetes_namespace_v1.this.metadata[0].name
+  }
+
+  spec {
+    pod_selector {}
+    policy_types = ["Egress"]
   }
 }
 

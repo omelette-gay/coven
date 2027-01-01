@@ -14,6 +14,12 @@ Roll policies out one namespace, or a small group, at a time. After each one:
 If something stops connecting, see
 [Connections refused by a network policy](./diagnosing-issues.md#connections-refused-by-a-network-policy).
 
+## Denying egress
+
+Set `default_deny_egress` on a [namespace](../tfmodules/namespace/) if nothing in it ever connects out. It's all or
+nothing: if anything in the namespace does, leave it off. Apps can't add policies that allow egress while it's on, so if one
+starts needing to connect to something, turn it off here first.
+
 ## Removing a bad policy
 
 The fix is normally an allow in code. If it can't wait, delete the policy (ask a human first), and revert it in code

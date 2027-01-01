@@ -4,6 +4,7 @@ module "barcampmanchester_namespace" {
   name                 = "barcampmanchester"
   allowed_hostnames    = ["barcampmanchester.co.uk", "www.barcampmanchester.co.uk"]
   default_deny_ingress = false
+  default_deny_egress  = true
 }
 
 module "barcampmanchester_ghcr_credentials" {

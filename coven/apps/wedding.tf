@@ -4,6 +4,7 @@ module "wedding_namespace" {
   name                 = "wedding"
   allowed_hostnames    = ["wedding.omelette.gay"]
   default_deny_ingress = false
+  default_deny_egress  = true
 }
 
 module "wedding_ghcr_credentials" {

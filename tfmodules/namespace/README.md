@@ -23,3 +23,7 @@ services that need it. Apps can't change it themselves, as they can't edit their
 their allows yet: put those next to the workload, and deploy them before turning it on. With it on, pods in the same
 namespace can still reach each other unless `allow_same_namespace` is `false`, and Traefik can reach the pods
 cert-manager answers Let's Encrypt's challenges with.
+
+`default_deny_egress` stops the namespace's pods connecting to anything, including DNS. They can still answer requests, and
+[admission-policies](../admission-policies/) refuses any policy from the app that would allow egress. It's off by default,
+and only for namespaces where nothing connects out, such as static sites. If anything in the namespace does, leave it off.

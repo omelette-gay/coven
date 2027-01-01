@@ -4,6 +4,7 @@ module "moretobooks_namespace" {
   name                 = "moretobooks"
   allowed_hostnames    = ["moretobooks.com", "www.moretobooks.com"]
   default_deny_ingress = false
+  default_deny_egress  = true
 }
 
 module "moretobooks_ghcr_credentials" {
