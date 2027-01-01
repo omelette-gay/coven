@@ -20,11 +20,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.cert_manager
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 resource "helm_release" "cert_manager" {
   name        = "cert-manager"
   namespace   = module.namespace.name

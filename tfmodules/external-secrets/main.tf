@@ -20,11 +20,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.external_secrets
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # Syncs secrets from Vault into Kubernetes. It's here rather than in platform because platform creates SecretStores and
 # ExternalSecrets with kubernetes_manifest, which needs the CRDs to exist when platform is planned (see ADR 002).
 resource "helm_release" "external_secrets" {

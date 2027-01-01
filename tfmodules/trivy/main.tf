@@ -23,11 +23,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.trivy_system
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 resource "helm_release" "trivy_operator" {
   name             = "trivy-operator"
   repository       = "https://aquasecurity.github.io/helm-charts"

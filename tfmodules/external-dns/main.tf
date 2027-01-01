@@ -20,11 +20,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.external_dns
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 module "hetzner_token" {
   source = "../vault-k8s-secret"
 

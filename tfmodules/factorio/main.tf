@@ -34,11 +34,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.this
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 module "game_password" {
   source = "../vault-k8s-secret"
   count  = var.password_protected ? 1 : 0

@@ -65,11 +65,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.this
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # Vikunja's service.secret, kept in Vault and synced by External Secrets Operator, so it isn't in Terraform state. It
 # signs login sessions (JWTs), so increasing `revision` to rotate it logs everyone out.
 module "service_secret" {

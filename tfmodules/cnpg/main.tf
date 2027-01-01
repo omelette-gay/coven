@@ -24,11 +24,6 @@ module "namespace" {
   default_deny_ingress = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.cnpg
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 # The CloudNativePG operator, which runs every PostgreSQL cluster (each app installs its own with the `cluster` chart)
 resource "helm_release" "cnpg" {
   name        = "cnpg"

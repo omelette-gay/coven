@@ -22,11 +22,6 @@ module "namespace" {
   allow_same_namespace = false
 }
 
-moved {
-  from = kubernetes_namespace_v1.vault
-  to   = module.namespace.kubernetes_namespace_v1.this
-}
-
 locals {
   # Created by cert-manager for the Ingress, and also used by the router that blocks the metrics path
   tls_secret_name = "vault-tls"
