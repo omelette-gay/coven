@@ -44,6 +44,17 @@ resource "kubernetes_manifest" "traefik_config" {
             queryParameters:
               defaultMode: drop
 
+        # Redirect everything on port 80 to HTTPS. That includes Let's Encrypt's challenges, which follow redirects and
+        # ignore the certificate
+        ports:
+          web:
+            http:
+              redirections:
+                entryPoint:
+                  to: websecure
+                  scheme: https
+                  permanent: true
+
         # Keep clients' real IP addresses, so apps see them in X-Forwarded-For. With the default (Cluster), kube-proxy
         # rewrites the source address on the way to Traefik. Local only sends traffic to a Traefik pod on the node it
         # arrived at, so Traefik must run where ServiceLB does (only strix on coven).
@@ -77,7 +88,8 @@ resource "kubernetes_annotations" "kube_system_allowed_ports" {
   field_manager = "Terraform-allowed-ports"
 }
 
-# Redirects HTTP to HTTPS, for every ingress to use
+# Traefik redirects to HTTPS itself (above), so Ingresses no longer need this. Traefik drops routes whose middleware is
+# missing, so only remove it once nothing uses it, including self-deploying apps
 resource "kubernetes_manifest" "redirect_https" {
   manifest = {
     apiVersion = "traefik.io/v1alpha1"
