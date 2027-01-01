@@ -162,8 +162,7 @@ resource "helm_release" "keycloak" {
         paths = [{ path = "${local.base_path}/", pathType = "Prefix" }]
       }]
       annotations = {
-        "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-        "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
+        "cert-manager.io/cluster-issuer" = var.cluster_issuer
       }
       tls = [{
         hosts      = [local.host]

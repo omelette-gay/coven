@@ -540,8 +540,8 @@ Use the Traefik dashboard to find the router or middleware that's failing, and c
 kubectl -n kube-system logs deploy/traefik
 ```
 
-A typical cause is an Ingress referencing a middleware (e.g. `kube-system-redirect-https@kubernetescrd`) or secret
-that doesn't exist. Traefik is configured through a `HelmChartConfig` in
+A typical cause is an Ingress referencing a middleware (in its `traefik.ingress.kubernetes.io/router.middlewares`
+annotation) or secret that doesn't exist. Traefik is configured through a `HelmChartConfig` in
 [tfmodules/stack-bootstrap/traefik.tf](../tfmodules/stack-bootstrap/traefik.tf).
 
 ### `ExternalDnsErrors`

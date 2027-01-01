@@ -82,8 +82,7 @@ resource "helm_release" "this" {
           enabled  = var.host != null
           hostname = var.host
           annotations = var.host != null ? {
-            "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-            "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
+            "cert-manager.io/cluster-issuer" = var.cluster_issuer
           } : null
           tls = var.host != null ? [{
             hosts      = [var.host]

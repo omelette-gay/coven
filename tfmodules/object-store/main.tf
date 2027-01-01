@@ -245,8 +245,7 @@ resource "kubernetes_ingress_v1" "public_api" {
     name      = "${var.name}-object-store"
     namespace = var.namespace
     annotations = {
-      "cert-manager.io/cluster-issuer"                   = var.public_api.cluster_issuer
-      "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd"
+      "cert-manager.io/cluster-issuer" = var.public_api.cluster_issuer
     }
   }
 

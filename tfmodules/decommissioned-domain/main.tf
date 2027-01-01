@@ -59,7 +59,7 @@ resource "kubernetes_ingress_v1" "this" {
     namespace = module.namespace.name
     annotations = {
       "cert-manager.io/cluster-issuer"                   = var.cluster_issuer
-      "traefik.ingress.kubernetes.io/router.middlewares" = "kube-system-redirect-https@kubernetescrd,${module.namespace.name}-${kubernetes_manifest.redirect.manifest.metadata.name}@kubernetescrd"
+      "traefik.ingress.kubernetes.io/router.middlewares" = "${module.namespace.name}-${kubernetes_manifest.redirect.manifest.metadata.name}@kubernetescrd"
     }
   }
 

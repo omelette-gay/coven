@@ -17,7 +17,7 @@ the game data.
 
 The game service is a `LoadBalancer`. The server's web interface only returns its status (players, vessels and so on)
 as JSON. If `host` is set, it's exposed through Traefik there, with a certificate from `cluster_issuer` (default
-`letsencrypt`) and an HTTP to HTTPS redirect. If it isn't, there is no ingress. CPU and memory requests have
+`letsencrypt`). If it isn't, there is no ingress. CPU and memory requests have
 defaults based on observed usage (`cpu_request`, `memory_request`), with no limits.
 
 The server's config files that contain secrets go in `config`, as a map of file name to contents. Files that aren't set
