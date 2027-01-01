@@ -8,8 +8,11 @@ Roll policies out one namespace, or a small group, at a time. After each one:
 
 1. **Restart the namespace's workloads**, so that their connections reopen. Connections that were already open carry on,
    which hides a missing allow. Restarting Vault means unsealing it, so for Vault, restart what connects to it instead.
-2. **Check the app works**, including its login, its metrics in Prometheus, and any backups and scheduled jobs.
-3. **Watch the alerts for a day** before the next one.
+2. **Check the app works**, including its login and its metrics in Prometheus.
+3. **Run any backups and scheduled jobs by hand**, so that a missing allow shows now and not when they're next due.
+
+Then carry on with the next one. The operators, `longhorn-system` and `monitoring` are the exceptions, as a mistake
+there affects everything else or hides other problems. Leave those overnight first, so that the nightly backups run.
 
 If something stops connecting, see
 [Connections refused by a network policy](./diagnosing-issues.md#connections-refused-by-a-network-policy).
