@@ -1,8 +1,9 @@
 module "barcampmanchester_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "barcampmanchester"
-  allowed_hostnames = ["barcampmanchester.co.uk", "www.barcampmanchester.co.uk"]
+  name                 = "barcampmanchester"
+  allowed_hostnames    = ["barcampmanchester.co.uk", "www.barcampmanchester.co.uk"]
+  default_deny_ingress = false
 }
 
 module "barcampmanchester_ghcr_credentials" {

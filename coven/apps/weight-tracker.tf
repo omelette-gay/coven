@@ -1,8 +1,9 @@
 module "weight_tracker_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "weight-tracker"
-  allowed_hostnames = ["chris.weight-tracker.omelette.gay", "meg.weight-tracker.omelette.gay"]
+  name                 = "weight-tracker"
+  allowed_hostnames    = ["chris.weight-tracker.omelette.gay", "meg.weight-tracker.omelette.gay"]
+  default_deny_ingress = false
 }
 
 module "weight_tracker_deployment" {

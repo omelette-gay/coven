@@ -70,7 +70,8 @@ module "namespace" {
   name              = var.namespace
   allowed_hostnames = [var.host]
   # Grist's sandbox (gVisor) needs SYS_PTRACE, which `baseline` doesn't allow
-  pod_security = "privileged"
+  pod_security         = "privileged"
+  default_deny_ingress = false
 }
 
 moved {

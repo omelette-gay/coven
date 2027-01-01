@@ -7,7 +7,8 @@ module "monitoring_namespace" {
   allowed_hostnames = [var.grafana_host]
   # node-exporter uses the host's namespaces and mounts host paths to report on the node, and Alloy mounts host
   # paths to read pod logs
-  pod_security = "privileged"
+  pod_security         = "privileged"
+  default_deny_ingress = false
 }
 
 moved {

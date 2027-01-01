@@ -18,6 +18,8 @@ module "namespace" {
 
   name              = var.namespace
   allowed_hostnames = [var.host]
+  # Vault is the only thing here, and nothing else in the namespace connects to it
+  allow_same_namespace = false
 }
 
 moved {

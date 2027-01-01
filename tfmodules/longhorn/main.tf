@@ -18,7 +18,8 @@ module "namespace" {
 
   name = var.namespace
   # Longhorn's manager, engine and CSI pods are privileged and mount host paths, to manage disks on the node
-  pod_security = "privileged"
+  pod_security         = "privileged"
+  default_deny_ingress = false
 }
 
 moved {

@@ -1,8 +1,9 @@
 module "pling_org_uk_namespace" {
   source = "../../tfmodules/namespace"
 
-  name              = "pling-org-uk"
-  allowed_hostnames = ["pling.org.uk", "www.pling.org.uk"]
+  name                 = "pling-org-uk"
+  allowed_hostnames    = ["pling.org.uk", "www.pling.org.uk"]
+  default_deny_ingress = false
 }
 
 module "pling_org_uk_ghcr_credentials" {

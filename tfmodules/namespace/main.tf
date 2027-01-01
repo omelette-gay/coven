@@ -25,3 +25,71 @@ resource "kubernetes_namespace_v1" "this" {
     annotations = length(local.annotations) == 0 ? null : local.annotations
   }
 }
+
+# Refuses traffic from other namespaces unless another policy allows it (ADR 017)
+resource "kubernetes_network_policy_v1" "default_deny_ingress" {
+  count = var.default_deny_ingress ? 1 : 0
+
+  metadata {
+    name      = "default-deny-ingress"
+    namespace = kubernetes_namespace_v1.this.metadata[0].name
+  }
+
+  spec {
+    pod_selector {}
+    policy_types = ["Ingress"]
+  }
+}
+
+resource "kubernetes_network_policy_v1" "allow_same_namespace" {
+  count = var.default_deny_ingress && var.allow_same_namespace ? 1 : 0
+
+  metadata {
+    name      = "allow-same-namespace"
+    namespace = kubernetes_namespace_v1.this.metadata[0].name
+  }
+
+  spec {
+    pod_selector {}
+    policy_types = ["Ingress"]
+
+    ingress {
+      from {
+        pod_selector {}
+      }
+    }
+  }
+}
+
+# cert-manager runs a pod in the namespace to answer Let's Encrypt's challenge, each time a certificate is issued or
+# renewed. Without this, renewals would fail weeks after the deny was added
+resource "kubernetes_network_policy_v1" "allow_acme_challenges" {
+  count = var.default_deny_ingress ? 1 : 0
+
+  metadata {
+    name      = "allow-acme-challenges"
+    namespace = kubernetes_namespace_v1.this.metadata[0].name
+  }
+
+  spec {
+    pod_selector {
+      match_labels = { "acme.cert-manager.io/http01-solver" = "true" }
+    }
+    policy_types = ["Ingress"]
+
+    ingress {
+      from {
+        namespace_selector {
+          match_labels = { "kubernetes.io/metadata.name" = "kube-system" }
+        }
+        pod_selector {
+          match_labels = { "app.kubernetes.io/name" = "traefik" }
+        }
+      }
+      ports {
+        port     = "8089"
+        protocol = "TCP"
+      }
+    }
+  }
+}

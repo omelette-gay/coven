@@ -16,9 +16,10 @@ terraform {
 module "namespace" {
   source = "../namespace"
 
-  name              = var.namespace
-  allowed_hostnames = var.host == null ? [] : [var.host]
-  allowed_ports     = ["8800/UDP"] # the chart's default
+  name                 = var.namespace
+  allowed_hostnames    = var.host == null ? [] : [var.host]
+  allowed_ports        = ["8800/UDP"] # the chart's default
+  default_deny_ingress = false
 }
 
 moved {

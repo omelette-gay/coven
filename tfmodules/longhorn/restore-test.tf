@@ -5,8 +5,9 @@ module "restore_test_namespace" {
   source = "../namespace"
 
   # The volume-restore-test module refers to this by name
-  name         = "volume-restore-test"
-  pod_security = "restricted"
+  name                 = "volume-restore-test"
+  pod_security         = "restricted"
+  default_deny_ingress = false
 }
 
 moved {

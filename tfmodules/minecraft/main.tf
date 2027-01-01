@@ -32,9 +32,10 @@ locals {
 module "namespace" {
   source = "../namespace"
 
-  name              = "minecraft-${var.server_id}"
-  allowed_hostnames = var.dns == null ? [] : ["minecraft-svc.${var.dns.hostname}"]
-  allowed_ports     = ["${var.port}/TCP"]
+  name                 = "minecraft-${var.server_id}"
+  allowed_hostnames    = var.dns == null ? [] : ["minecraft-svc.${var.dns.hostname}"]
+  allowed_ports        = ["${var.port}/TCP"]
+  default_deny_ingress = false
 }
 
 moved {

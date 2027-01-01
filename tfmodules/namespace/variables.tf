@@ -46,3 +46,15 @@ variable "pod_security" {
     error_message = "pod_security must be restricted, baseline or privileged."
   }
 }
+
+variable "default_deny_ingress" {
+  description = "Refuse traffic from other namespaces unless a NetworkPolicy allows it. Only turn this off for a namespace whose allows aren't in place yet"
+  type        = bool
+  default     = true
+}
+
+variable "allow_same_namespace" {
+  description = "Let pods in the namespace connect to each other, when `default_deny_ingress` is on. Turn this off if the namespace has tighter policies, as it would undo them"
+  type        = bool
+  default     = true
+}

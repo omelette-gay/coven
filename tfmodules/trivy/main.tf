@@ -19,7 +19,8 @@ module "namespace" {
   name = "trivy-system"
   # Trivy's node-collector Jobs, which check node configuration for the CIS compliance report, use the host PID
   # namespace and mount host paths
-  pod_security = "privileged"
+  pod_security         = "privileged"
+  default_deny_ingress = false
 }
 
 moved {

@@ -12,8 +12,9 @@ locals {
 module "restore_test_namespace" {
   source = "../namespace"
 
-  name         = local.restore_test
-  pod_security = "restricted"
+  name                 = local.restore_test
+  pod_security         = "restricted"
+  default_deny_ingress = false
 }
 
 moved {

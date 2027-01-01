@@ -17,3 +17,9 @@ apps don't need any, as websites go through Traefik.
 
 `pod_security` sets the namespace's Pod Security level: `baseline` by default, `restricted`, or `privileged` for
 services that need it. Apps can't change it themselves, as they can't edit their `Namespace`.
+
+`default_deny_ingress` refuses traffic from other namespaces, unless a policy allows it (see
+[network policies](../../docs/network-policies.md)). It's on by default. Namespaces that set it to `false` don't have
+their allows yet: put those next to the workload, and deploy them before turning it on. With it on, pods in the same
+namespace can still reach each other unless `allow_same_namespace` is `false`, and Traefik can reach the pods
+cert-manager answers Let's Encrypt's challenges with.
