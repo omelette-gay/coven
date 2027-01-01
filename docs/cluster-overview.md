@@ -282,7 +282,7 @@ allowed port, the same port [opened in the firewall](../roles/omelette.firewall/
 NetworkPolicy that lets players in.
 
 **A pod's own address on the home network** has [its own policy](../tfmodules/home-network-address/), as neither the
-firewall nor NetworkPolicies see it. It's only logging what it would refuse for now (#416).
+firewall nor NetworkPolicies see it.
 
 ## Platform services
 
