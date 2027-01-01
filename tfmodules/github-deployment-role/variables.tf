@@ -1,5 +1,5 @@
 variable "github_repo" {
-  description = "GitHub repo that's allowed to deploy, as owner/name"
+  description = "GitHub repo that's allowed to deploy from its main branch, as owner/name"
   type        = string
   validation {
     condition     = can(regex("^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$", var.github_repo))

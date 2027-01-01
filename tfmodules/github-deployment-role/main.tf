@@ -33,7 +33,7 @@ resource "vault_policy" "this" {
   )
 }
 
-# Lets GitHub Actions in the repo log in to Vault with its OIDC token, and get the policy above
+# Lets GitHub Actions on the repo's main branch log in to Vault with its OIDC token, and get the policy above
 resource "vault_jwt_auth_backend_role" "this" {
   backend         = "github"
   role_name       = local.vault_name
@@ -42,7 +42,9 @@ resource "vault_jwt_auth_backend_role" "this" {
   token_policies  = [vault_policy.this.name]
   bound_audiences = ["https://github.com/${split("/", var.github_repo)[0]}"]
 
+  bound_claims_type = "string" # exact matches, not globs
   bound_claims = {
     repository = var.github_repo
+    ref        = "refs/heads/main"
   }
 }
