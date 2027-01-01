@@ -59,6 +59,9 @@ pods from their neighbours, so that one compromised pod can't reach the rest of 
 
 An existing app's allows are deployed before its namespace's deny is turned on.
 
+Egress is different, as an app's own allows would undo its limits. Where nothing in a namespace connects out, this repo
+denies all its egress, and an admission policy stops the app allowing any.
+
 ### Egress
 
 **Egress isn't denied by default**, but we limit it where that's cheap:

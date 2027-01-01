@@ -4,6 +4,7 @@ module "virtualflightonlinetransmitter_namespace" {
   name                 = "virtualflightonlinetransmitter"
   allowed_hostnames    = ["radar.omelette.gay"]
   default_deny_ingress = false
+  default_deny_egress  = true
 }
 
 module "virtualflightonlinetransmitter_deployment" {

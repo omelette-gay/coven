@@ -58,3 +58,9 @@ variable "allow_same_namespace" {
   type        = bool
   default     = true
 }
+
+variable "default_deny_egress" {
+  description = "Stop pods connecting to anything, including DNS, and stop apps adding NetworkPolicies that allow it. Only for namespaces where nothing connects out, such as static sites"
+  type        = bool
+  default     = false
+}

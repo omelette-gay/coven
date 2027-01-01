@@ -139,8 +139,9 @@ Some resources are refused, or ignored, because they could affect other namespac
 - **Monitoring**: use `ServiceMonitor`, `PodMonitor`, `Probe` and `PrometheusRule`. Monitors can't use files, such as
   `bearerTokenFile`: use a Secret instead. Every other kind, such as `ScrapeConfig` and `AlertmanagerConfig`, is ignored
   without an error.
-- **NetworkPolicies**: the app can add its own, but can't change `default-deny-ingress`, `allow-same-namespace` or
-  `allow-acme-challenges`, or use those names.
+- **NetworkPolicies**: the app can add its own, but can't change `default-deny-ingress`, `default-deny-egress`,
+  `allow-same-namespace` or `allow-acme-challenges`, or use those names. It can't allow egress if its namespace has
+  `default_deny_egress`.
 
 [admission-policies](../tfmodules/admission-policies/) has the policies that refuse these.
 
@@ -195,6 +196,9 @@ spec:
 
 For metrics, allow `monitoring` and `app.kubernetes.io/name: prometheus` in the same way. Pods in the same namespace can
 already reach each other, and Let's Encrypt's challenges work without an allow.
+
+If nothing in the namespace ever connects out, as with a static site, set `default_deny_egress = true` on it too. The app
+can't then add a policy that allows egress.
 
 Apps with `default_deny_ingress = false` in their file in `coven/apps/` don't have this yet.
 

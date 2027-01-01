@@ -65,6 +65,12 @@ These stop what's deployed in one namespace from affecting others:
 | `traefik-internal-services` | `IngressRoute`s that use Traefik's internal services, such as its dashboard, apart from `noop@internal` |
 | `default-network-policies` | Changing or deleting the NetworkPolicies the [namespace](../namespace/) module creates, except by someone who can delete the namespace |
 
+## Egress
+
+Where Terraform sets `omelette.gay/deny-egress` on a namespace, from `default_deny_egress` in [namespace](../namespace/),
+`network-policies-egress` refuses any NetworkPolicy with an egress rule. Policies only add access, so an app could
+otherwise undo the deny by adding one. Before turning it on for an existing app, check that it doesn't have one already.
+
 The limits on monitoring resources are settings in [kube-prometheus-stack](../kube-prometheus-stack/). They don't stop an
 app's monitors and rules from setting another namespace's labels on its metrics and alerts. We accept that, as preventing
 it would mean changing how Prometheus labels everything.

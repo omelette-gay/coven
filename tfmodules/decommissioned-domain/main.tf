@@ -15,6 +15,7 @@ module "namespace" {
   name                 = var.name
   allowed_hostnames    = var.hostnames
   default_deny_ingress = false
+  default_deny_egress  = true
 }
 
 # Traefik ignores an Ingress whose backend service doesn't exist, so the Ingresses point at this service, which has no
