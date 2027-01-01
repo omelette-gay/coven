@@ -4,7 +4,7 @@
 |---|---|
 | **Status** | Accepted |
 | **Date** | 2026-12-31 |
-| **Related** | #416 (the work), #129 (security hardening), [ADR 017](./017-deny-traffic-between-namespaces-by-default.md) (network policies), [ADR 018](./018-give-pods-home-network-addresses-with-multus.md) (pods on the home network) |
+| **Related** | #416 and #394 (the work), #129 (security hardening), [ADR 017](./017-deny-traffic-between-namespaces-by-default.md) (network policies), [ADR 018](./018-give-pods-home-network-addresses-with-multus.md) (pods on the home network) |
 
 ## Context
 
@@ -33,7 +33,10 @@ Some facts shape how a firewall can work here:
 - **What's open depends on the inventory group.** Every node accepts SSH from anywhere. Controllers also accept the
   Kubernetes API and the load balancers' ports. Everything else is only for the other nodes, by address and interface.
 - **Pods can only reach the ports on their node that they need**: the Kubernetes API, node-exporter and the kubelet.
-- **Outbound traffic isn't limited.**
+- **Pods can't connect to the home network.** The only way for a workload to reach it is its own address there, from the
+  [home-network-address](../../tfmodules/home-network-address/) module. The only exceptions are for the cluster itself: the
+  other nodes' kubelets and node-exporters, and DNS on janus. We don't add any for apps.
+- **Other outbound traffic isn't limited.**
 - **New rules remove themselves unless they're confirmed.** Ansible loads them, then has to make a new SSH connection and
   reach the other nodes. If it can't, a timer on the node puts the old rules back after five minutes.
 - **`firewall_mode: log` logs what would be refused** and lets it through, for finding out what a change would break.
@@ -56,6 +59,13 @@ being trusted by its address. It would put a second WireGuard tunnel inside the 
 link where we've already had to tune their size. What it adds is protection from a device at home that forges a node's
 address, and we accept that risk.
 
+**Block the home network with a NetworkPolicy in each namespace.** It could name the pods that are allowed. But policies
+only add access, so one that allows everything except the home network would undo any tighter policy in the same namespace,
+such as Grist's. Every namespace would need one, and an app could add its own policy to get round it.
+
+**Firewall exceptions for apps that need the home network.** The firewall can't tell which pod is connecting, so an
+exception for one would be for all of them.
+
 **Replace flannel with Cilium or Calico**, which have host firewalls. ADR 017 already rejected replacing the cluster's
 networking. It would be worth another look if we want outbound rules by hostname, add more nodes, find this too much to
 maintain, or rebuild the cluster anyway.
@@ -69,6 +79,11 @@ maintain, or rebuild the cluster anyway.
 - **A device on the home network that forges a node's address is trusted as that node.**
 - **The rules know k3s's and flannel's interface names** (`cni0` and `flannel.1`). If those change, pods are treated as
   outside traffic, which is refused.
+- **A compromised pod can't reach devices at home**, unless it has its own address there. New namespaces are covered
+  without doing anything, and an app's repo can't change it.
+- **A workload that needs the home network has to run on grimhilde**, and needs an address reserved in janus. If many
+  needed it, or one had to run on strix, this would be worth another look.
+- **If janus's address changes, the firewall has to change too**, or DNS stops working on grimhilde.
 - **Pods' own addresses on the home network aren't covered**, as that traffic doesn't pass through the node's rules. They
   have policies of their own ([ADR 018](./018-give-pods-home-network-addresses-with-multus.md)).
 - **The testlab has one node**, so it can't show that traffic between nodes still works. The log mode covers that on

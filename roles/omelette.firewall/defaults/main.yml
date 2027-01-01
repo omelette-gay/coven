@@ -5,6 +5,15 @@
 firewall_public_tcp_ports: []
 firewall_public_udp_ports: []
 
+# The home network, in CIDR form, which pods can't connect to. Leave it empty where there isn't one
+firewall_home_network: ""
+
+# `log` or `enforce`, like firewall_mode but only for the home network
+firewall_home_network_mode: enforce
+
+# DNS servers on the home network that CoreDNS uses
+firewall_home_network_dns_servers: []
+
 # Let the rules Multus puts inside pods write to the node's log
 firewall_log_pod_networks: false
 
