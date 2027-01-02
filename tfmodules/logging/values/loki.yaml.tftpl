@@ -29,7 +29,7 @@ loki:
       s3ForcePathStyle: true
       insecure: true
 
-  # trust all connections inside the cluster
+  # the NetworkPolicy in main.tf controls what can connect
   auth_enabled: false
 
   # force the system to be okay with only a single replica

@@ -25,6 +25,9 @@ Our own alert rules are in [values/alerts/](./values/alerts/), one file per rule
 `additionalPrometheusRulesMap`. To add alerts, add a file. Alerts that come with a chart, such as Loki's, stay in that
 chart.
 
+Alertmanager's NetworkPolicy only lets in Prometheus, Grafana and Loki, whose ruler sends alerts on logs.
+`kubectl port-forward` still works.
+
 Alert chains are in [values/chains/](./values/chains/), one file per chain, named after it. Each lists the chain's
 `causes`, the alerts `grouped` with them in Discord, and the alerts it `inhibits` while a cause fires, each set with
 the labels that must match (`scope`) or none. An entry in `causes` or `grouped` is an alert name, or

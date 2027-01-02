@@ -74,6 +74,32 @@ resource "kubernetes_manifest" "traefik_config" {
   }
 }
 
+# Leaves out the dashboard's port, which we only use through `kubectl port-forward`. kube-system has no default deny (ADR
+# 017), so everything else here stays open
+resource "kubernetes_network_policy_v1" "traefik" {
+  metadata {
+    name      = "traefik"
+    namespace = "kube-system"
+  }
+
+  spec {
+    pod_selector {
+      match_labels = { "app.kubernetes.io/name" = "traefik" }
+    }
+    policy_types = ["Ingress"]
+
+    ingress {
+      dynamic "ports" {
+        for_each = ["web", "websecure", "metrics"]
+        content {
+          port     = ports.value
+          protocol = "TCP"
+        }
+      }
+    }
+  }
+}
+
 # The ports Traefik's Service can use on the node. k3s creates the namespace, so this only adds the annotation
 resource "kubernetes_annotations" "kube_system_allowed_ports" {
   api_version = "v1"

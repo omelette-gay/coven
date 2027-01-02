@@ -27,5 +27,19 @@ locals {
         message    = "noop@internal is the only one of Traefik's internal services that routes can use."
       }]
     }
+
+    # These middlewares send requests to a service of their own, so could use the internal ones too
+    traefik-middleware-services = {
+      rules = [{
+        apiGroups   = ["traefik.io"]
+        apiVersions = ["*"]
+        operations  = ["CREATE", "UPDATE"]
+        resources   = ["middlewares"]
+      }]
+      validations = [{
+        expression = "[object.spec.?errors.?service, object.spec.?tap.?request.?service, object.spec.?tap.?response.?service].all(s, !s.?name.orValue('').contains('@'))"
+        message    = "Middlewares can't use Traefik's internal services."
+      }]
+    }
   }
 }
